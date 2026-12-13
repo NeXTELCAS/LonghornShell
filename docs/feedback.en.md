@@ -4,7 +4,8 @@
 
 [Open a bug report](https://github.com/NeXTELCAS/LonghornShell/issues/new?template=bug_report.md) for each reproducible issue. For taskbar issues, try [recovery](recovery.en.md) first.
 
-- Longhorn Shell version
+- Longhorn Shell version, EXE filename and control panel language
+- Did this happen in the controller or after clicking **Start Longhorn**? Which pack was selected (Jade, Longhorn or another custom pack)?
 - Windows 11 build, x64 or ARM64
 - Display scaling, monitors, VM or physical PC
 - Steps to reproduce

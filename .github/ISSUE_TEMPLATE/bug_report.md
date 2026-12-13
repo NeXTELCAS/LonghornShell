@@ -5,7 +5,9 @@ title: ""
 ---
 
 **Environment / 运行环境**
-- Longhorn Shell version / 软件版本
+- Version, EXE filename and control panel language / 版本、EXE 文件名与控制中心语言
+- Control panel only or desktop running / 只打开控制中心还是已启动桌面
+- Resource pack (Jade, Longhorn or other) / 素材包（Jade、Longhorn 或其他）
 - Windows build and architecture / 系统版本与架构
 - PC or VM, monitors and scaling / 设备、显示器和缩放比例
 
