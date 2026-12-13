@@ -1,0 +1,1255 @@
+/*
+ * sidebar.c - the 4074 Sidebar: a dark glass column at the right edge with stacked tiles (RSS feeds, contacts, the
+ * clock, a slide show, search, notifications and the notification area), the clock and calendar flyout, the tile
+ * pop-ups of the taskbar strip (Sidebar closed) and the volume pop-up.
+ * Metrics from shell.css (#sidebar, .sb-*), the clock from sidebar.js drawClock().
+ * Part of LonghornShell.exe; included by main.c.
+ */
+
+enum { TILE_FEEDS, TILE_CONTACTS, TILE_CLOCK, TILE_SLIDES, TILE_SEARCH, TILE_MSG, TILE_TRAY, TILE_COUNT };
+static const wchar_t *const TILE_ID[] = { L"feeds", L"contacts", L"clock", L"slideshow", L"search", L"messages", L"tray" };
+static const wchar_t *const TILE_NAME[] = { L"RSS Feeds", L"Contacts", L"Clock", L"Slide Show", L"Search", L"Notifications", L"Notification Area" };
+static const int TILE_H[] = { 100, 37, 102, 113, 45, 36, 70 };
+
+static int g_order[TILE_COUNT], g_norder;
+
+/* hit codes inside a tile view */
+#define SBH_MENU    1
+#define SBH_FEED    10   /* + 0, 1 */
+#define SBH_PIN     20
+#define SBH_CLOCK   30
+#define SBH_SLIDE   40
+#define SBH_SEARCH  50
+#define SBH_BUBBLE  60   /* + 0 (notifications), 1 (mail) */
+#define SBH_TRAY    70   /* + 0 browser, 1 show desktop, 2 network, 3 volume, 4 security, 5 Windows notification area */
+#define SBH_ICON    80
+#define SBH_TILE    100  /* + tile: anywhere else on a tile */
+
+typedef struct { RECT r; int code; } HitBox;
+
+typedef struct {
+    HWND h;
+    Canvas cv, base;
+    int list[TILE_COUNT], n;
+    BOOL topbar;
+    int hot, hot_tile;
+    int ytile[TILE_COUNT];
+    int x, y, w, hgt;
+    HitBox hb[48];
+    int nhb;
+} View;
+
+static View g_sbv, g_popv;
+static int g_pop_tile = -1;
+
+/* ---------------------------------------------------------------------------------------------------- tile state */
+static const wchar_t *const HEADLINES[][2] = {
+    { L"Visual Basic .NET Resource Kit CD", L"Free tools, components and samples for Visual Basic .NET developers." },
+    { L"Using C# Browser Controls", L"How to host the WebBrowser control in a Windows Forms application." },
+    { L"Longhorn SDK: Introducing \"Avalon\"", L"The presentation subsystem of Longhorn unifies documents, media and user interface." },
+    { L"WinFS Data Model Overview", L"Items, relationships and extensions: how the new storage subsystem organizes your data." },
+    { L"Indigo: Service-Oriented Programming", L"A preview of the communications subsystem that will ship with \"Longhorn\"." },
+    { L"WinHEC 2004: Hardware for \"Longhorn\"", L"What hardware makers need to know about the Desktop Window Manager." },
+    { L"Building Sidebar Tiles", L"Tiles are small applications that live in the Sidebar." },
+    { L"MSDN Magazine: The Longhorn Shell", L"A tour of the new Explorer, its views, its filters and the Start menu." },
+};
+#define NHEAD 8
+static int g_feed_at, g_feed_fade = 256; /* 0..256 opacity of the headlines */
+static BOOL g_feed_out;
+static Img g_slides[24];
+static int g_nslides, g_slide_at, g_slide_next = -1, g_slide_mix; /* mix 0..256 */
+static DWORD g_slide_t0;
+static Img g_bubble1, g_bubble2, g_tray_img[6], g_img_contact;
+static wchar_t g_search_text[256];
+
+static void tiles_load_order(void)
+{
+    wchar_t s[256];
+    reg_str(L"SidebarTiles", s, 256, L"feeds,contacts,clock,slideshow,search,messages,tray");
+    g_norder = 0;
+    wchar_t *ctx = NULL;
+    for (wchar_t *tok = wcstok(s, L",", &ctx); tok; tok = wcstok(NULL, L",", &ctx))
+        for (int t = 0; t < TILE_COUNT; t++)
+            if (!_wcsicmp(tok, TILE_ID[t])) {
+                BOOL dup = FALSE;
+                for (int k = 0; k < g_norder; k++) if (g_order[k] == t) dup = TRUE;
+                if (!dup) g_order[g_norder++] = t;
+            }
+}
+
+static void tiles_save_order(void)
+{
+    wchar_t s[256] = L"";
+    for (int k = 0; k < g_norder; k++) { if (k) wcscat(s, L","); wcscat(s, TILE_ID[g_order[k]]); }
+    reg_set_str(L"SidebarTiles", s);
+}
+
+/* ---------------------------------------------------------------------------------------------------- drawing helpers */
+typedef struct { double cx, cy, r0, dx, dy, dr; const Stop *st; int n; } RadialCtx;
+
+/* the two-circle radial gradient of canvas (createRadialGradient(x0, y0, r0, x1, y1, r1)) */
+static uint32_t pixc_radial(void *ctx, double x, double y)
+{
+    RadialCtx *g = (RadialCtx *)ctx;
+    double px = x - g->cx, py = y - g->cy;
+    double a = g->dx * g->dx + g->dy * g->dy - g->dr * g->dr;
+    double b = px * g->dx + py * g->dy + g->r0 * g->dr;
+    double c = px * px + py * py - g->r0 * g->r0;
+    double t;
+    if (fabs(a) < 1e-9) t = b != 0 ? c / (2 * b) : 0;
+    else {
+        double disc = b * b - a * c;
+        if (disc < 0) disc = 0;
+        double t1 = (b + sqrt(disc)) / a, t2 = (b - sqrt(disc)) / a;
+        t = t1 > t2 ? t1 : t2;
+        if (g->r0 + t * g->dr < 0) t = t1 < t2 ? t1 : t2;
+    }
+    if (t < 0) t = 0;
+    if (t > 1) t = 1;
+    return grad_at(g->st, g->n, (int)(t * 1000));
+}
+
+typedef struct { double x0, y0, x1, y1; const Stop *st; int n; } LinCtx;
+static uint32_t pixc_linear(void *ctx, double x, double y)
+{
+    LinCtx *g = (LinCtx *)ctx;
+    double dx = g->x1 - g->x0, dy = g->y1 - g->y0, len2 = dx * dx + dy * dy;
+    double t = len2 > 0 ? ((x - g->x0) * dx + (y - g->y0) * dy) / len2 : 0;
+    if (t < 0) t = 0;
+    if (t > 1) t = 1;
+    return grad_at(g->st, g->n, (int)(t * 1000));
+}
+
+/* a clock hand: rotated about the centre, from tail behind the centre to len in front of it */
+static void clock_hand(Canvas *c, double cx, double cy, double a, double len, double w, double tail, uint32_t col, double k)
+{
+    double sx = sin(a), sy = -cos(a);
+    double x0 = cx - sx * tail, y0 = cy - sy * tail, x1 = cx + sx * len, y1 = cy + sy * len;
+    /* shadow: rgba(0,0,0,.7), blur 3k, offset y 1.5k - two soft passes */
+    draw_line(c, x0, y0 + 1.5 * k, x1, y1 + 1.5 * k, w + 2.2 * k, 0x26000000, FALSE);
+    draw_line(c, x0, y0 + 1.5 * k, x1, y1 + 1.5 * k, w + 0.8 * k, 0x40000000, FALSE);
+    draw_line(c, x0, y0, x1, y1, w, col, FALSE);
+}
+
+/* the clock face of the 4074 Sidebar: a navy face with record-like grooves, a silver bezel, blue hour strokes */
+static void draw_clock(Canvas *c, double ox, double oy, double size, const SYSTEMTIME *t)
+{
+    double r = size / 2, k = size / 252, cx = ox + r, cy = oy + r;
+    fill_disc(c, cx, cy, r - .5, 0xFF05070C);
+    static const Stop bez[] = { { 0, 0xFFF4F7FB }, { 300, 0xFFA7B2C2 }, { 550, 0xFF3D4656 }, { 800, 0xFF8F9BAE }, { 1000, 0xFFE3E9F1 } };
+    LinCtx lg = { cx - r, cy - r, cx + r, cy + r, bez, 5 };
+    fill_disc_fn(c, cx, cy, r - 1.5 * k, pixc_linear, &lg);
+    fill_disc(c, cx, cy, r - 5 * k, 0xFF060B16);
+    static const Stop face[] = { { 0, 0xFF24478F }, { 500, 0xFF0D2259 }, { 1000, 0xFF030A1F } };
+    RadialCtx rg = { cx + r * .28, cy + r * .32, r * .05, -r * .28, -r * .32, r - r * .05, face, 3 };
+    fill_disc_fn(c, cx, cy, r - 6.5 * k, pixc_radial, &rg);
+    double lw = fmax(.5, .7 * k);
+    int i = 0;
+    for (double rad = r * .12; rad < r - 9 * k; rad += 2.3 * k, i++)
+        stroke_circle(c, cx, cy, rad, lw, (i % 3) ? 0x0B82AAF0 : 0x1782AAF0);
+    for (i = 0; i < 60; i++) {
+        double a = i / 60.0 * M_PI * 2, sx = sin(a), sy = -cos(a);
+        if (i % 5) fill_disc(c, cx + sx * r * .88, cy + sy * r * .88, fmax(.6, k), 0x8C96AFDC);
+        else draw_line(c, cx + sx * r * .79, cy + sy * r * .79, cx + sx * r * .9, cy + sy * r * .9, 2.6 * k, 0xFF4C82DC, FALSE);
+    }
+    double s = t->wSecond, mi = t->wMinute + s / 60, hr = t->wHour % 12 + mi / 60;
+    clock_hand(c, cx, cy, hr / 12 * M_PI * 2, r * .47, 4.4 * k, r * .1, 0xFFF2F6FC, k);
+    clock_hand(c, cx, cy, mi / 60 * M_PI * 2, r * .83, 2.6 * k, r * .12, 0xFFF2F6FC, k);
+    double sa = s / 60 * M_PI * 2;
+    if (cfg.clock_seconds) draw_line(c, cx - sin(sa) * r * .16, cy + cos(sa) * r * .16, cx + sin(sa) * r * .86, cy - cos(sa) * r * .86, 1.3 * k, 0xFF79A9E8, FALSE);
+    fill_disc(c, cx, cy, 3.2 * k, 0xFFE6EDF7);
+    /* a faint reflection on the upper left of the glass */
+    double ro = r - 7 * k, ri = r * .55;
+    int x0 = (int)floor(cx - ro), y0 = (int)floor(cy - ro), x1 = (int)ceil(cx), y1 = (int)ceil(cy + ro * .2);
+    for (int y = y0; y <= y1; y++)
+        for (int x = x0; x <= x1 + (int)(ro * .2); x++) {
+            double px = x + .5 - cx, py = y + .5 - cy, d = hypot(px, py);
+            if (d > ro + .5 || d < ri - .5) continue;
+            double ang = atan2(py, px);
+            if (ang < 0) ang += 2 * M_PI;
+            if (ang < M_PI * .95 || ang > M_PI * 1.55) continue;
+            double cov = fmin(1, ro + .5 - d) * fmin(1, d - (ri - .5));
+            double tt = ((px + r) + (py + r)) / (2 * r);
+            double al = .16 * (1 - fmin(1, fmax(0, tt)));
+            if (al > 0) plot_cov(c, x, y, 0xFFFFFFFF, cov * al);
+        }
+}
+
+/* ---------------------------------------------------------------------------------------------------- layout */
+static void hb_add(View *v, int l, int t, int r, int b, int code)
+{
+    if (v->nhb >= 48) return;
+    RECT rc = { l, t, r, b };
+    v->hb[v->nhb].r = rc;
+    v->hb[v->nhb].code = code;
+    v->nhb++;
+}
+
+static void view_layout(View *v)
+{
+    v->nhb = 0;
+    int y = v->topbar ? S(18) : 0;
+    int W = v->w;
+    if (v->topbar) hb_add(v, W - S(18), 0, W, S(16), SBH_MENU);
+    for (int k = 0; k < v->n; k++) {
+        int t = v->list[k];
+        v->ytile[k] = y;
+        int h = S(TILE_H[t]);
+        switch (t) {
+        case TILE_FEEDS:
+            hb_add(v, S(10), y + S(14), W - S(6), y + S(14 + 26), SBH_FEED);
+            hb_add(v, S(10), y + S(14 + 51), W - S(6), y + S(14 + 51 + 26), SBH_FEED + 1);
+            break;
+        case TILE_CONTACTS: {
+            SIZE sz = text_measure(font_u(12, FW_NORMAL), L"Pin a Contact to Bar...", 0, DT_SINGLELINE);
+            hb_add(v, S(6), y + S(18), S(6) + sz.cx, y + S(34), SBH_PIN);
+            break;
+        }
+        case TILE_CLOCK: hb_add(v, W / 2 - S(40), y + S(4), W / 2 + S(40), y + S(84), SBH_CLOCK); break;
+        case TILE_SLIDES: hb_add(v, 0, y, W, y + S(112), SBH_SLIDE); break;
+        case TILE_SEARCH: hb_add(v, S(7), y + S(11), W - S(15), y + S(37), SBH_SEARCH); break;
+        case TILE_MSG: {
+            int r1 = W - S(12), x1 = r1 - S(16), x2 = x1 - S(9) - S(20);
+            if (cfg.notifications) hb_add(v, x2 - S(2), y + S(10), x2 + S(22), y + S(31), SBH_BUBBLE);
+            hb_add(v, x1 - S(2), y + S(13), r1 + S(2), y + S(31), SBH_BUBBLE + 1);
+            break;
+        }
+        case TILE_TRAY: {
+            for (int i = 0; i < 2; i++) hb_add(v, S(7+i*27), y+S(6), S(31+i*27), y+S(30), SBH_TRAY+i);
+            hb_add(v, S(61), y+S(6), S(85), y+S(30), SBH_ICON+TR_CONTROL);
+            hb_add(v, W-S(31), y+S(6), W-S(7), y+S(30), SBH_ICON+TR_MORE);
+            for (int i = 0; i < tray_count; i++)
+                hb_add(v, S(7+i*27), y+S(40), S(31+i*27), y+S(64), SBH_ICON+tray_pins[i]);
+            break;
+        }
+        }
+        y += h;
+    }
+}
+
+static int view_hit(View *v, int x, int y, int *tile)
+{
+    *tile = -1;
+    for (int k = 0; k < v->n; k++) {
+        int y0 = v->ytile[k], y1 = y0 + S(TILE_H[v->list[k]]);
+        if (y >= y0 && y < y1) *tile = v->list[k];
+    }
+    for (int i = 0; i < v->nhb; i++) if (pt_in(&v->hb[i].r, x, y)) return v->hb[i].code;
+    if (*tile >= 0) return SBH_TILE + *tile;
+    return -1;
+}
+
+static RECT view_box(View *v, int code)
+{
+    for (int i = 0; i < v->nhb; i++) if (v->hb[i].code == code) return v->hb[i].r;
+    RECT r = { 0, 0, 0, 0 };
+    return r;
+}
+
+/* ---------------------------------------------------------------------------------------------------- painting */
+static void sb_background(Canvas *c, int W, int H, BOOL popup)
+{
+    if (g_maxmode && !popup) {
+        set_rect(c, 0, 0, W, H, 0xFF161616);
+        fill_rect(c, 0, 0, 1, H, 0x99000000);
+        fill_rect(c, 1, 0, 1, H, 0x33FFFFFF);
+        return;
+    }
+    for (int i = 0; i < W; i++) {
+        double x = (i + .5) / g_s, frac = x / 150.0;
+        double a;
+        if (frac < .14) a = .55 + (.74 - .55) * frac / .14;
+        else if (frac < .6) a = .74 + (.88 - .74) * (frac - .14) / .46;
+        else a = .88 + (.95 - .88) * (frac - .6) / .4;
+        double sh;
+        if (x < 20) sh = .2 - .05 * x / 20;
+        else if (x < 42) sh = .15 - .1 * (x - 20) / 22;
+        else if (x < 62) sh = .05 - .05 * (x - 42) / 20;
+        else sh = 0;
+        uint32_t base = premul(with_alpha(0, a));
+        uint32_t px = sh > 0 ? blend_px(base, premul(with_alpha(0xFFFFFF, sh))) : base;
+        for (int j = 0; j < H; j++) c->px[(size_t)j * c->w + i] = px;
+    }
+    if (!popup) {
+        fill_rect(c, 0, 0, 1, H, 0x99000000);  /* -1px 0 0 rgb(0 0 0 / .6) */
+        fill_rect(c, 1, 0, 1, H, 0x61FFFFFF);  /* border-left rgb(255 255 255 / .38) */
+        fill_rect(c, 2, 0, 1, H, 0x66000000);  /* inset 1px 0 0 rgb(0 0 0 / .4) */
+    } else {
+        frame_rect(c, 0, 0, W, H, 0x61FFFFFF);
+    }
+}
+
+static void tile_sep(Canvas *c, int y, int W)
+{
+    fill_rect(c, 0, y - 1, W, 1, 0x24FFFFFF);
+    fill_rect(c, 0, y, W, 1, 0xB3000000);
+}
+
+static void paint_feeds(View *v, Canvas *c, int y)
+{
+    HFONT f = font(11, FW_NORMAL), fu = font_u(11, FW_NORMAL);
+    for (int i = 0; i < 2; i++) {
+        RECT r = view_box(v, SBH_FEED + i);
+        BOOL hot = v->hot == SBH_FEED + i;
+        int op = g_feed_fade;
+        /* the bullet: radial #fff / #b8bcc0 / #6c7075 with a soft dark edge */
+        double bx = r.left + SF(4.5), by = r.top + SF(2) + SF(4.5);
+        static const Stop bs[] = { { 0, 0xFFFFFFFF }, { 450, 0xFFB8BCC0 }, { 1000, 0xFF6C7075 } };
+        RadialCtx rg = { bx - SF(1.35), by - SF(1.8), 0, SF(1.35), SF(1.8), SF(5.5), bs, 3 };
+        fill_disc(c, bx, by, SF(5.5), (uint32_t)(op * 0x50 / 256) << 24);
+        fill_disc_fn(c, bx, by, SF(4.5), pixc_radial, &rg);
+        const wchar_t *head = HEADLINES[(g_feed_at + i) % NHEAD][0];
+        TextFx fx = { 0, 0, 0, 0x80000000, 0, S(1), 0 };
+        RECT tr = { r.left + S(17), r.top, r.right, r.bottom };
+        uint32_t ink = ((uint32_t)(op > 255 ? 255 : op) << 24) | 0xFFFFFF;
+        text_fx(c, hot ? fu : f, head, tr, DT_WORDBREAK | DT_END_ELLIPSIS, ink, &fx);
+    }
+    (void)y;
+}
+
+static void paint_tile(View *v, Canvas *c, int k)
+{
+    int t = v->list[k], y = v->ytile[k], W = v->w, h = S(TILE_H[t]);
+    if (v->hot_tile == t) fill_rect(c, 0, y, W, h - 1, 0x0AFFFFFF);
+    TextFx fx = { 0, 0, 0, 0xFF000000, 0, S(1), S(1) };
+    switch (t) {
+    case TILE_FEEDS: paint_feeds(v, c, y); break;
+    case TILE_CONTACTS: {
+        BOOL hot = v->hot == SBH_PIN;
+        RECT r = view_box(v, SBH_PIN);
+        text_at(c, font_u(12, FW_NORMAL), L"Pin a Contact to Bar...", r.left, r.top, r.right - r.left + S(4), r.bottom - r.top,
+                DT_SINGLELINE | DT_VCENTER, hot ? 0xFFCFE3FF : 0xFFFFFFFF);
+        break;
+    }
+    case TILE_CLOCK: {
+        SYSTEMTIME st;
+        GetLocalTime(&st);
+        draw_clock(c, W / 2.0 - SF(40), y + SF(4), SF(80), &st);
+        wchar_t tm[64], dt[64], line[140];
+        GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &st, NULL, tm, 64);
+        GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &st, L"MMM d", dt, 64, NULL);
+        _snwprintf(line, 140, L"%s, %s", tm, dt);
+        RECT r = { 0, y + S(85), W, y + S(98) };
+        text_fx(c, font(11, FW_NORMAL), line, r, DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFFFFFFFF, &fx);
+        break;
+    }
+    case TILE_SLIDES: {
+        int hh = S(112);
+        set_rect(c, 0, y, W, hh, 0xFF000000);
+        if (g_nslides) {
+            Img *a = &g_slides[g_slide_at % g_nslides];
+            draw_img_at(c, a, 0, y, W, hh, 255);
+            if (g_slide_next >= 0 && g_slide_mix > 0) draw_img_at(c, &g_slides[g_slide_next % g_nslides], 0, y, W, hh, g_slide_mix >= 256 ? 255 : g_slide_mix);
+        }
+        break;
+    }
+    case TILE_SEARCH: {
+        RECT r = view_box(v, SBH_SEARCH);
+        int w = r.right - r.left, hh = r.bottom - r.top;
+        stroke_rrect(c, r.left - 1, r.top - 1, w + 2, hh + 2, SF(5), 0x59000000);
+        fill_rrect(c, r.left, r.top, w, hh, SF(4), 0xFF767879);
+        fill_rrect(c, r.left + 1, r.top + 1, w - 2, hh - 2, SF(3), 0xFF565D5F);
+        fill_rect(c, r.left + S(3), r.top + 1, w - S(6), 1, 0x40000000);
+        BOOL editing = g_search && IsWindowVisible(g_search);
+        if (!editing)
+            text_at(c, font(12, FW_NORMAL), g_search_text[0] ? g_search_text : L"Search for...", r.left + S(6), r.top, w - S(10), hh,
+                    DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFFE6E8EA);
+        break;
+    }
+    case TILE_MSG: {
+        RECT b2 = view_box(v, SBH_BUBBLE), b1 = view_box(v, SBH_BUBBLE + 1);
+        /* the bubbles carry a 2 px shadow margin */
+        if (cfg.notifications) draw_img_at(c, &g_bubble2, b2.left + S(2) - S(2), b2.top + S(2) - S(2), S(24), S(22), v->hot == SBH_BUBBLE ? 255 : 235);
+        draw_img_at(c, &g_bubble1, b1.left + S(2) - S(2), b1.top + S(5) - S(2) - S(3), S(20), S(19), v->hot == SBH_BUBBLE + 1 ? 255 : 235);
+        if (v->hot == SBH_BUBBLE) fill_disc(c, (b2.left + b2.right) / 2.0, (b2.top + b2.bottom) / 2.0, SF(12), 0x14FFFFFF);
+        if (v->hot == SBH_BUBBLE + 1) fill_disc(c, (b1.left + b1.right) / 2.0, (b1.top + b1.bottom) / 2.0, SF(11), 0x14FFFFFF);
+        break;
+    }
+    case TILE_TRAY: {
+        fill_rect(c, 0, y + S(34), W, 1, 0x1AFFFFFF);
+        for (int i = 0; i < 2; i++) {
+            RECT r = view_box(v, SBH_TRAY+i);
+            if (v->hot == SBH_TRAY+i) fill_rrect(c, r.left, r.top, r.right-r.left, r.bottom-r.top, SF(3), 0x44FFFFFF);
+            draw_img_at(c, &g_tray_img[i], r.left + S(4), r.top + S(4), S(16), S(16), 255);
+        }
+        for (int i = 0; i < v->nhb; i++) if (v->hb[i].code >= SBH_ICON)
+            tray_draw(c, v->hb[i].r, v->hb[i].code-SBH_ICON, v->hot == v->hb[i].code);
+        break;
+    }
+    }
+    tile_sep(c, y + h, W);
+}
+
+static void view_paint(View *v, BOOL popup)
+{
+    if (!v->h) return;
+    int W = v->w, H = v->hgt;
+    if (!canvas_make(&v->cv, W, H)) return;
+    Canvas *c = &v->cv;
+    sb_background(c, W, H, popup);
+    if (v->topbar) {
+        fill_rect(c, 0, S(18) - 1, W, 1, 0x1FFFFFFF);
+        fill_rect(c, 0, S(18), W, 1, 0x99000000);
+        double ax = W - S(18) + SF(5), ay = SF(6);
+        fill_tri(c, ax, ay, ax + SF(8), ay, ax + SF(4), ay + SF(5), v->hot == SBH_MENU ? 0xFFFFFFFF : 0xFFC8CCD0);
+    }
+    for (int k = 0; k < v->n; k++) paint_tile(v, c, k);
+    layered_update(v->h, c, v->x, v->y, 255);
+}
+
+static void sidebar_paint(void)
+{
+    if (!g_sb || !g_sidebar_on) return;
+    view_paint(&g_sbv, FALSE);
+}
+
+static void tiles_repaint_kind(int tile)
+{
+    for (int k = 0; k < g_sbv.n; k++) if (g_sbv.list[k] == tile) { sidebar_paint(); break; }
+    if (g_fly && IsWindowVisible(g_fly) && tile == TILE_CLOCK) { /* the flyout ticks on its own */ }
+    if (g_pop_tile == tile && g_popv.h && IsWindowVisible(g_popv.h)) view_paint(&g_popv, TRUE);
+}
+
+/* ---------------------------------------------------------------------------------------------------- flyout */
+static Canvas g_fly_cv;
+static int g_fly_y, g_cal_month, g_cal_year, g_fly_hot;
+
+static void fly_paint(void)
+{
+    if (!g_fly) return;
+    int W = S(505), H = S(330), pad = S(10);
+    if (!canvas_make(&g_fly_cv, W + pad, H + pad)) return;
+    Canvas *c = &g_fly_cv;
+    canvas_clear(c);
+    /* 0 2px 10px rgb(0 0 0 / .35) */
+    uint8_t *a = (uint8_t *)calloc((size_t)c->w * c->h, 1);
+    if (a) {
+        for (int j = S(2); j < H + S(2) && j < c->h; j++) memset(a + (size_t)j * c->w, 255, (size_t)W);
+        box_blur(a, c->w, c->h, S(5));
+        coverage_paint(c, a, c->w, c->h, 0, 0, 0x5A000000, 16);
+        free(a);
+    }
+    static const Stop bg[] = { { 0, 0x9E282C28 }, { 1000, 0xB30A0C0A } };
+    for (int j = 0; j < H; j++) set_rect(c, 0, j, W, 1, 0);
+    fill_vgrad(c, 0, 0, W, H, bg, 2);
+    frame_rect(c, 0, 0, W, H, 0x5CFFFFFF);
+    frame_rect(c, 1, 1, W - 2, H - 2, 0x73000000);
+    fill_tri(c, W - SF(4) - SF(6), SF(4), W - SF(4), SF(4), W - SF(7), SF(8), 0xFFD8DCD8);
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    draw_clock(c, (S(276) - S(252)) / 2.0, S(19), SF(252), &st);
+    wchar_t tm[64];
+    GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &st, NULL, tm, 64);
+    TextFx fx = { 0, 0, 0, 0x99000000, 0, S(1), S(1) };
+    RECT tr = { 0, S(19 + 252 + 10), S(276), S(19 + 252 + 10 + 26) };
+    text_fx(c, font(22, FW_NORMAL), tm, tr, DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFFFFFFFF, &fx);
+    /* the white card: the current picture over a month calendar */
+    int cx = S(276), cy = S(19), cw = S(218), ch = S(291);
+    fill_rect(c, cx, cy + S(1), cw, ch, 0x60000000);
+    fill_rrect(c, cx, cy, cw, ch, SF(3), 0xFFFFFFFF);
+    /* 4074: every month has its own picture (cal-01 ... cal-12); the slide show is the fallback */
+    static Img month_img[12];
+    static BOOL month_tried[12];
+    BOOL monthly = reg_dword(L"CalendarMonthPictures", 1) != 0;
+    if (monthly && !month_tried[g_cal_month]) {
+        wchar_t n[16];
+        _snwprintf(n, 16, L"cal-%02d", g_cal_month + 1);
+        img_load(n, &month_img[g_cal_month]);
+        month_tried[g_cal_month] = TRUE;
+    }
+    if (monthly && month_img[g_cal_month].px) {
+        Img *im = &month_img[g_cal_month];
+        draw_img(c, im, cx, cy, cw, S(110), 0, 0, im->w, im->h, 255);
+    } else if (g_nslides) {
+        Img *im = &g_slides[g_slide_at % g_nslides];
+        /* object-fit: cover into 218 x 110 */
+        double sw = im->w, sh = im->w * 110.0 / 218.0;
+        if (sh > im->h) { sh = im->h; sw = im->h * 218.0 / 110.0; }
+        draw_img(c, im, cx, cy, cw, S(110), (int)((im->w - sw) / 2), (int)((im->h - sh) / 2), (int)sw, (int)sh, 255);
+    }
+    int y = cy + S(110) + S(8);
+    /* head: round back / forward buttons around "MONTH, YEAR" */
+    static const wchar_t *const MON[] = { L"JANUARY", L"FEBRUARY", L"MARCH", L"APRIL", L"MAY", L"JUNE", L"JULY", L"AUGUST", L"SEPTEMBER",
+                                         L"OCTOBER", L"NOVEMBER", L"DECEMBER" };
+    wchar_t head[40];
+    if (g_cal_year != st.wYear) _snwprintf(head, 40, L"%s, %d", MON[g_cal_month], g_cal_year);
+    else _snwprintf(head, 40, L"%s", MON[g_cal_month]);
+    text_at(c, font(11.5, FW_BOLD), head, cx + S(18), y, cw - S(36), S(26), DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFF8190AD);
+    for (int b = 0; b < 2; b++) {
+        double bx = b ? cx + cw - S(16) - SF(9.5) : cx + S(18) + SF(9.5), by = y + SF(13);
+        static const Stop ns[] = { { 0, 0xFFFFFFFF }, { 600, 0xFFDFE3E8 }, { 1000, 0xFFC3C9D0 } };
+        static const Stop nsh[] = { { 0, 0xFFFFFFFF }, { 600, 0xFFFFEEBA }, { 1000, 0xFFE9AA4C } };
+        BOOL hot = g_fly_hot == 1 + b;
+        RadialCtx rg = { bx, by - SF(9.5) * .4, 0, 0, SF(9.5) * .4, SF(11), hot ? nsh : ns, 3 };
+        fill_disc(c, bx, by, SF(9.5), hot ? 0xFF6F8EA4 : 0xFF9BA3AD);
+        fill_disc_fn(c, bx, by, SF(8.5), pixc_radial, &rg);
+        if (!b) {
+            fill_tri(c, bx - SF(3.5), by, bx + SF(2.5), by - SF(4), bx + SF(2.5), by + SF(4), 0xFF2A2F36);
+            fill_rect(c, (int)(bx - SF(5.5)), (int)(by - SF(4)), S(2), S(8), 0xFF2A2F36);
+        } else {
+            fill_tri(c, bx + SF(3.5), by, bx - SF(2.5), by - SF(4), bx - SF(2.5), by + SF(4), 0xFF2A2F36);
+            fill_rect(c, (int)(bx + SF(3.5)), (int)(by - SF(4)), S(2), S(8), 0xFF2A2F36);
+        }
+    }
+    y += S(26) + S(2);
+    static const wchar_t *const DOW[] = { L"Sun", L"Mon", L"Tue", L"Wed", L"Thu", L"Fri", L"Sat" };
+    HFONT f = font(11, FW_NORMAL);
+    int gx = cx + (cw - S(7 * 26)) / 2, lh = (int)SF(17.75);
+    for (int d = 0; d < 7; d++) text_at(c, f, DOW[d], gx + d * S(26), y, S(26), lh, DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFF6C7178);
+    SYSTEMTIME first;
+    memset(&first, 0, sizeof(first));
+    first.wYear = (WORD)g_cal_year;
+    first.wMonth = (WORD)(g_cal_month + 1);
+    first.wDay = 1;
+    FILETIME ft;
+    SystemTimeToFileTime(&first, &ft);
+    FileTimeToSystemTime(&ft, &first); /* fills wDayOfWeek */
+    static const int MDAYS[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    int days = MDAYS[g_cal_month] + (g_cal_month == 1 && ((g_cal_year % 4 == 0 && g_cal_year % 100) || g_cal_year % 400 == 0));
+    int pm = (g_cal_month + 11) % 12, py = g_cal_month ? g_cal_year : g_cal_year - 1;
+    int pdays = MDAYS[pm] + (pm == 1 && ((py % 4 == 0 && py % 100) || py % 400 == 0));
+    int weeks = (first.wDayOfWeek + days + 6) / 7;
+    for (int i = 0; i < weeks * 7; i++) {
+        int day = i - first.wDayOfWeek + 1;
+        BOOL other = day < 1 || day > days;
+        int shown = day < 1 ? pdays + day : (day > days ? day - days : day);
+        BOOL today = !other && day == st.wDay && g_cal_month + 1 == st.wMonth && g_cal_year == st.wYear;
+        int x = gx + (i % 7) * S(26), yy = y + (i / 7 + 1) * lh;
+        wchar_t n[4];
+        _snwprintf(n, 4, L"%d", shown);
+        if (today) fill_rrect(c, x + S(2), yy, S(22), lh, SF(2), 0xFF6D8FBF);
+        text_at(c, f, n, x, yy, S(26), lh, DT_SINGLELINE | DT_CENTER | DT_VCENTER, today ? 0xFFFFFFFF : (other ? 0xFFA8ACB2 : 0xFF333333));
+    }
+    layered_update(g_fly, c, g_fly_x, g_fly_y, 255);
+}
+
+static void fly_open(void)
+{
+    if (!g_fly || IsWindowVisible(g_fly)) return;
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    g_cal_month = st.wMonth - 1;
+    g_cal_year = st.wYear;
+    g_fly_hot = 0;
+    int top = g_sbv.y + S(4);
+    for (int k = 0; k < g_sbv.n; k++)
+        if (g_sbv.list[k] == TILE_CLOCK || g_sbv.list[k] == TILE_SLIDES) { top = g_sbv.y + g_sbv.ytile[k] - S(2); break; }
+    if (!g_sidebar_on) top = g_tb_y - S(340);
+    if (top + S(340) > g_scr_h) top = g_scr_h - S(340);
+    if (top < S(4)) top = S(4);
+    int x = max(0, g_scr_w - S(515));
+    g_fly_x = x;
+    g_fly_y = top;
+    SetWindowPos(g_fly, HWND_TOPMOST, x, top, S(515), S(340), SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    fly_paint();
+    SetTimer(g_fly, T_CLOCK, 1000, NULL);
+}
+
+static void fly_close(void)
+{
+    if (!g_fly || !IsWindowVisible(g_fly)) return;
+    KillTimer(g_fly, T_CLOCK);
+    ShowWindow(g_fly, SW_HIDE);
+}
+
+static LRESULT CALLBACK fly_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    switch (msg) {
+    case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+    case WM_TIMER:
+        if (wp == T_CLOCK) fly_paint();
+        else if (wp == T_HOVER) {
+            POINT pt;
+            GetCursorPos(&pt);
+            RECT r, s;
+            GetWindowRect(h, &r);
+            GetWindowRect(g_sidebar_on ? g_sb : g_tb, &s);
+            if (!pt_in(&r, pt.x, pt.y) && !pt_in(&s, pt.x, pt.y)) { KillTimer(h, T_HOVER); fly_close(); }
+        }
+        return 0;
+    case WM_MOUSEMOVE: {
+        int x = (short)LOWORD(lp), y = (short)HIWORD(lp);
+        int hot = 0;
+        int by = S(19) + S(110) + S(8);
+        if (y >= by && y < by + S(26)) {
+            if (x >= S(276) && x < S(276) + S(40)) hot = 1;
+            else if (x >= S(276) + S(218) - S(40) && x < S(276) + S(218)) hot = 2;
+        }
+        if (hot != g_fly_hot) { g_fly_hot = hot; fly_paint(); }
+        SetTimer(h, T_HOVER, 350, NULL);
+        return 0;
+    }
+    case WM_LBUTTONUP:
+        if (g_fly_hot == 1) { if (--g_cal_month < 0) { if (g_cal_year > 1601) { g_cal_month = 11; g_cal_year--; } else g_cal_month = 0; } fly_paint(); }
+        else if (g_fly_hot == 2) { if (++g_cal_month > 11) { if (g_cal_year < 9999) { g_cal_month = 0; g_cal_year++; } else g_cal_month = 11; } fly_paint(); }
+        return 0;
+    case WM_LBUTTONDBLCLK:
+        fly_close();
+        launch(L"ms-settings:dateandtime", NULL);
+        return 0;
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+
+/* ---------------------------------------------------------------------------------------------------- volume */
+static const GUID CLSID_MMDeviceEnumerator_ = { 0xBCDE0395, 0xE52F, 0x467C, { 0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E } };
+static const GUID IID_IMMDeviceEnumerator_ = { 0xA95664D2, 0x9614, 0x4F35, { 0xA7, 0x46, 0xDE, 0x8D, 0xB6, 0x36, 0x17, 0xE6 } };
+static const GUID IID_IAudioEndpointVolume_ = { 0x5CDF2C82, 0x841E, 0x4546, { 0x97, 0x22, 0x0C, 0xF7, 0x40, 0x78, 0x22, 0x9A } };
+
+static IAudioEndpointVolume *vol_endpoint(void)
+{
+    IMMDeviceEnumerator *en = NULL;
+    IMMDevice *dev = NULL;
+    IAudioEndpointVolume *ev = NULL;
+    if (FAILED(CoCreateInstance(&CLSID_MMDeviceEnumerator_, NULL, CLSCTX_ALL, &IID_IMMDeviceEnumerator_, (void **)&en)) || !en) return NULL;
+    if (SUCCEEDED(IMMDeviceEnumerator_GetDefaultAudioEndpoint(en, eRender, eMultimedia, &dev)) && dev) {
+        IMMDevice_Activate(dev, &IID_IAudioEndpointVolume_, CLSCTX_ALL, NULL, (void **)&ev);
+        IMMDevice_Release(dev);
+    }
+    IMMDeviceEnumerator_Release(en);
+    return ev;
+}
+
+static HWND g_vol;
+static Canvas g_vol_cv;
+static float g_vol_level = .5f;
+static BOOL g_vol_mute, g_vol_drag;
+static int g_vol_x, g_vol_y;
+
+static void vol_read(void)
+{
+    IAudioEndpointVolume *ev = vol_endpoint();
+    if (!ev) return;
+    IAudioEndpointVolume_GetMasterVolumeLevelScalar(ev, &g_vol_level);
+    BOOL m = FALSE;
+    IAudioEndpointVolume_GetMute(ev, &m);
+    g_vol_mute = m;
+    IAudioEndpointVolume_Release(ev);
+}
+
+static void vol_write(void)
+{
+    IAudioEndpointVolume *ev = vol_endpoint();
+    if (!ev) return;
+    IAudioEndpointVolume_SetMasterVolumeLevelScalar(ev, g_vol_level, NULL);
+    IAudioEndpointVolume_SetMute(ev, g_vol_mute, NULL);
+    IAudioEndpointVolume_Release(ev);
+}
+
+#define VOL_W 68
+#define VOL_H 150
+static void vol_paint(void)
+{
+    int W = S(VOL_W), H = S(VOL_H);
+    if (!canvas_make(&g_vol_cv, W + S(4), H + S(4))) return;
+    Canvas *c = &g_vol_cv;
+    canvas_clear(c);
+    fill_rect(c, S(3), S(3), W, H, 0x30000000);
+    set_rect(c, 0, 0, W, H, 0xFFF3F3F3);
+    frame_rect(c, 0, 0, W, H, 0xFF66696C);
+    frame_rect(c, 1, 1, W - 2, H - 2, 0xFFFFFFFF);
+    text_at(c, font(12, FW_NORMAL), L"Volume", 0, S(6), W, S(16), DT_SINGLELINE | DT_CENTER, 0xFF00025C);
+    /* the track and the thumb */
+    int tx = W / 2, ty0 = S(30), ty1 = S(112);
+    fill_rect(c, tx - S(2), ty0, S(4), ty1 - ty0, 0xFFB9BDC3);
+    fill_rect(c, tx - S(1), ty0 + 1, S(2), ty1 - ty0 - 2, 0xFFFFFFFF);
+    for (int i = 0; i <= 10; i++) fill_rect(c, tx + S(8), ty0 + (ty1 - ty0) * i / 10, S(4), 1, 0xFF8E9399);
+    int thy = ty1 - (int)((ty1 - ty0) * g_vol_level);
+    static const Stop th[] = { { 0, 0xFFFFFFFF }, { 500, 0xFFE4ECF3 }, { 1000, 0xFFB9CADB } };
+    fill_rrect(c, tx - S(11), thy - S(5), S(22), S(10), SF(2), 0xFF4C6A86);
+    fill_rrect_vgrad(c, tx - S(10), thy - S(4), S(20), S(8), SF(1.5), th, 3);
+    /* Mute */
+    int bx = S(8), by = S(124);
+    set_rect(c, bx, by, S(13), S(13), 0xFF1C5180);
+    set_rect(c, bx + 1, by + 1, S(13) - 2, S(13) - 2, 0xFFFFFFFF);
+    if (g_vol_mute) {
+        draw_line(c, bx + SF(3), by + SF(6.5), bx + SF(5.5), by + SF(9.5), SF(1.8), 0xFF21A121, FALSE);
+        draw_line(c, bx + SF(5.2), by + SF(9.5), bx + SF(10), by + SF(3.5), SF(1.8), 0xFF21A121, FALSE);
+    }
+    text_at(c, font(12, FW_NORMAL), L"Mute", bx + S(18), by - S(2), W - bx - S(18), S(17), DT_SINGLELINE | DT_VCENTER, 0xFF00025C);
+    layered_update(g_vol, c, g_vol_x, g_vol_y, 255);
+}
+
+static void volume_popup(int x, int y)
+{
+    if (!g_vol) return;
+    if (IsWindowVisible(g_vol)) { ShowWindow(g_vol, SW_HIDE); return; }
+    if (!g_demo) vol_read();
+    g_vol_x = x - S(VOL_W) / 2;
+    g_vol_y = y - S(VOL_H) - S(6);
+    if (g_vol_x + S(VOL_W) > g_scr_w) g_vol_x = g_scr_w - S(VOL_W) - S(2);
+    if (g_vol_y < 0) g_vol_y = y + S(24);
+    SetWindowPos(g_vol, HWND_TOPMOST, g_vol_x, g_vol_y, S(VOL_W) + S(4), S(VOL_H) + S(4), SWP_SHOWWINDOW);
+    vol_paint();
+    force_foreground(g_vol);
+}
+
+static void vol_set_from(int y)
+{
+    int ty0 = S(30), ty1 = S(112);
+    double v = (double)(ty1 - y) / (ty1 - ty0);
+    if (v < 0) v = 0;
+    if (v > 1) v = 1;
+    g_vol_level = (float)v;
+    if (!g_demo) vol_write();
+    vol_paint();
+}
+
+static LRESULT CALLBACK vol_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    switch (msg) {
+    case WM_ACTIVATE:
+        if (LOWORD(wp) == WA_INACTIVE) ShowWindow(h, SW_HIDE);
+        return 0;
+    case WM_LBUTTONDOWN: {
+        int x = (short)LOWORD(lp), y = (short)HIWORD(lp);
+        if (y >= S(120) && y < S(142)) { g_vol_mute = !g_vol_mute; if (!g_demo) vol_write(); vol_paint(); play_sound(L"menu", FALSE); return 0; }
+        if (y >= S(24) && y < S(118) && abs(x - S(VOL_W) / 2) < S(16)) { g_vol_drag = TRUE; SetCapture(h); vol_set_from(y); }
+        return 0;
+    }
+    case WM_MOUSEMOVE:
+        if (g_vol_drag) vol_set_from((short)HIWORD(lp));
+        return 0;
+    case WM_LBUTTONUP:
+        if (g_vol_drag) { g_vol_drag = FALSE; ReleaseCapture(); MessageBeep(MB_OK); }
+        return 0;
+    case WM_MOUSEWHEEL: {
+        int d = GET_WHEEL_DELTA_WPARAM(wp);
+        g_vol_level += d > 0 ? .02f : -.02f;
+        if (g_vol_level < 0) g_vol_level = 0;
+        if (g_vol_level > 1) g_vol_level = 1;
+        if (!g_demo) vol_write();
+        vol_paint();
+        return 0;
+    }
+    case WM_KEYDOWN:
+        if (wp == VK_ESCAPE) ShowWindow(h, SW_HIDE);
+        return 0;
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+
+static void net_open(void) { launch(L"ms-settings:network-status", NULL); }
+
+static void win_notifications(void)
+{
+    if (g_demo) { LOG(L"notification center"); return; }
+    INPUT in[4];
+    memset(in, 0, sizeof(in));
+    for (int i = 0; i < 4; i++) in[i].type = INPUT_KEYBOARD;
+    in[0].ki.wVk = VK_LWIN;
+    in[1].ki.wVk = 'N';
+    in[2].ki.wVk = 'N'; in[2].ki.dwFlags = KEYEVENTF_KEYUP;
+    in[3].ki.wVk = VK_LWIN; in[3].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(4, in, sizeof(INPUT));
+}
+
+static void tray_activate(int item, int x, int y)
+{
+    switch (item) {
+    case TR_NET: net_open(); break;
+    case TR_VOL: volume_popup(x, y); break;
+    case TR_SECURITY: launch(L"windowsdefender:", NULL); break;
+    case TR_CONTROL: open_control(); break;
+    case TR_MORE: tray_menu(x, y, -1); break;
+    case TR_CLOCK:
+        if (IsWindowVisible(g_fly)) fly_close();
+        else { fly_open(); SetTimer(g_fly, T_HOVER, 500, NULL); }
+        break;
+    case TR_NOTIFY: win_notifications(); break;
+    default:
+        if (item >= TR_APP && item < TR_COUNT) {
+            const wchar_t *path = tray_paths[item-TR_APP];
+            if (file_exists(path)) launch(path, NULL);
+            else MessageBoxW(NULL, L"The pinned program has moved. Right-click its icon to unpin it.", L"Longhorn", MB_ICONINFORMATION);
+        }
+        break;
+    }
+}
+
+/* ---------------------------------------------------------------------------------------------------- search box */
+static HWND g_search_edit;
+static WNDPROC g_edit_old;
+
+static void search_hide(void)
+{
+    if (g_search && IsWindowVisible(g_search)) ShowWindow(g_search, SW_HIDE);
+    sidebar_paint();
+}
+
+static LRESULT CALLBACK edit_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    if (msg == WM_KEYDOWN && wp == VK_RETURN) {
+        wchar_t q[256], url[600];
+        GetWindowTextW(h, q, 256);
+        if (q[0]) {
+            /* search-ms: wants the query escaped */
+            wchar_t esc[700];
+            DWORD n = 700;
+            if (UrlEscapeW(q, esc, &n, URL_ESCAPE_SEGMENT_ONLY | URL_ESCAPE_PERCENT) != S_OK) str_copy(esc, q, 700);
+            _snwprintf(url, 600, L"search-ms:query=%s&crumb=location:%%USERPROFILE%%", esc);
+            wchar_t ex[700];
+            ExpandEnvironmentStringsW(url, ex, 700);
+            launch_explorer(ex);   /* the results in the Longhorn Explorer, or in Windows' when that is off */
+        }
+        SetWindowTextW(h, L"");
+        search_hide();
+        return 0;
+    }
+    if (msg == WM_KEYDOWN && wp == VK_ESCAPE) { SetWindowTextW(h, L""); search_hide(); return 0; }
+    if (msg == WM_CHAR && (wp == VK_RETURN || wp == VK_ESCAPE)) return 0;
+    if (msg == WM_KILLFOCUS) { LRESULT r = CallWindowProcW(g_edit_old, h, msg, wp, lp); search_hide(); return r; }
+    return CallWindowProcW(g_edit_old, h, msg, wp, lp);
+}
+
+static LRESULT CALLBACK search_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    switch (msg) {
+    case WM_CTLCOLOREDIT:
+        SetTextColor((HDC)wp, RGB(0, 0, 0));
+        SetBkColor((HDC)wp, RGB(255, 255, 255));
+        return (LRESULT)GetStockObject(WHITE_BRUSH);
+    case WM_ACTIVATE:
+        if (LOWORD(wp) == WA_INACTIVE) search_hide();
+        else if (g_search_edit) SetFocus(g_search_edit);
+        return 0;
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        HDC dc = BeginPaint(h, &ps);
+        RECT r;
+        GetClientRect(h, &r);
+        HBRUSH b = CreateSolidBrush(RGB(255, 255, 255));
+        FillRect(dc, &r, b);
+        DeleteObject(b);
+        HPEN p = CreatePen(PS_SOLID, 1, RGB(118, 120, 121));
+        HGDIOBJ op = SelectObject(dc, p), ob = SelectObject(dc, GetStockObject(NULL_BRUSH));
+        RoundRect(dc, 0, 0, r.right, r.bottom, S(8), S(8));
+        SelectObject(dc, op);
+        SelectObject(dc, ob);
+        DeleteObject(p);
+        EndPaint(h, &ps);
+        return 0;
+    }
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+
+static void search_show(View *v)
+{
+    if (!g_search) return;
+    RECT r = view_box(v, SBH_SEARCH);
+    int x = v->x + r.left, y = v->y + r.top, w = r.right - r.left, h = r.bottom - r.top;
+    SetWindowPos(g_search, HWND_TOPMOST, x, y, w, h, SWP_SHOWWINDOW);
+    HRGN rgn = CreateRoundRectRgn(0, 0, w + 1, h + 1, S(8), S(8));
+    SetWindowRgn(g_search, rgn, TRUE);
+    if (g_search_edit) {
+        SendMessageW(g_search_edit, WM_SETFONT, (WPARAM)font(12, FW_NORMAL), TRUE);
+        int eh = S(16);
+        SetWindowPos(g_search_edit, NULL, S(5), (h - eh) / 2, w - S(10), eh, SWP_NOZORDER);
+        SendMessageW(g_search_edit, EM_SETCUEBANNER, TRUE, (LPARAM)L"Search for...");
+    }
+    force_foreground(g_search);
+    SetFocus(g_search_edit);
+    view_paint(v, v == &g_popv);
+}
+
+/* ---------------------------------------------------------------------------------------------------- menus */
+#define SBM_ADD      200   /* + tile */
+#define SBM_ONTOP    1
+#define SBM_CLOSE    2
+#define SBM_REFRESH  3
+#define SBM_DATETIME 4
+#define SBM_FOLDER   5
+#define SBM_REMOVE   6
+#define SBM_UP       7
+#define SBM_DOWN     8
+#define SBM_WINTRAY  9
+#define SBM_SHOW     10
+#define SBM_PROPERTIES 11
+#define SBM_CONTROL 12
+
+static int g_menu_tile = -1;
+static void view_relayout(void);
+
+static void sb_menu_cb(int id, MenuItem *it)
+{
+    (void)it;
+    int t = g_menu_tile;
+    if (id >= SBM_ADD && id < SBM_ADD + TILE_COUNT) {
+        int tile = id - SBM_ADD, at = -1;
+        for (int k = 0; k < g_norder; k++) if (g_order[k] == tile) at = k;
+        if (at >= 0) { memmove(&g_order[at], &g_order[at + 1], (size_t)(g_norder - at - 1) * sizeof(int)); g_norder--; }
+        else {
+            /* new tiles go above the notification area, as in the Web Windows Sidebar */
+            int pos = g_norder;
+            for (int k = 0; k < g_norder; k++) if (g_order[k] == TILE_TRAY) pos = k;
+            memmove(&g_order[pos + 1], &g_order[pos], (size_t)(g_norder - pos) * sizeof(int));
+            g_order[pos] = tile;
+            g_norder++;
+        }
+        tiles_save_order();
+        view_relayout();
+        return;
+    }
+    switch (id) {
+    case SBM_ONTOP: cfg.sidebar_top = !cfg.sidebar_top; reg_set_dword(L"SidebarOnTop", cfg.sidebar_top); apply_layout(); break;
+    case SBM_CLOSE: sidebar_set_open(FALSE); break;
+    case SBM_SHOW: sidebar_set_open(TRUE); break;
+    case SBM_CONTROL: open_control(); break;
+    case SBM_PROPERTIES: lh_run(L"/properties sidebar"); break;
+    case SBM_REFRESH: g_feed_at = (g_feed_at + 2) % NHEAD; tiles_repaint_kind(TILE_FEEDS); break;
+    case SBM_DATETIME: launch(L"ms-settings:dateandtime", NULL); break;
+    case SBM_FOLDER: { launch_explorer(L"pictures"); break; }
+    case SBM_WINTRAY: win_taskbar_peek(); break;
+    case SBM_REMOVE: case SBM_UP: case SBM_DOWN: {
+        int at = -1;
+        for (int k = 0; k < g_norder; k++) if (g_order[k] == t) at = k;
+        if (at < 0) break;
+        if (id == SBM_REMOVE) { memmove(&g_order[at], &g_order[at + 1], (size_t)(g_norder - at - 1) * sizeof(int)); g_norder--; }
+        else {
+            int to = at + (id == SBM_UP ? -1 : 1);
+            if (to < 0 || to >= g_norder) break;
+            int tmp = g_order[at]; g_order[at] = g_order[to]; g_order[to] = tmp;
+        }
+        tiles_save_order();
+        view_relayout();
+        break;
+    }
+    }
+}
+
+static void sb_menu_common(MenuDef *m)
+{
+    MenuDef *sub = menu_new(MK_STATIC, FALSE);
+    MenuItem *add = menu_add(m, L"Add Tiles", 0, 0);
+    if (add && sub) {
+        add->sub = sub;
+        for (int t = 0; t < TILE_COUNT; t++) {
+            BOOL on = FALSE;
+            for (int k = 0; k < g_norder; k++) if (g_order[k] == t) on = TRUE;
+            menu_add(sub, TILE_NAME[t], SBM_ADD + t, on ? MI_CHECK : 0);
+        }
+        sub->minw = 170;
+    }
+    menu_sep(m);
+    menu_add(m, L"Keep Sidebar on top of other windows", SBM_ONTOP, cfg.sidebar_top ? MI_CHECK : 0);
+    menu_add(m, L"Longhorn Control...", SBM_CONTROL, 0);
+    menu_add(m, L"Show Windows Notification Area", SBM_WINTRAY, 0);
+    menu_sep(m);
+    menu_add(m, L"P&roperties", SBM_PROPERTIES, 0);
+    menu_add(m, L"Close Sidebar", SBM_CLOSE, 0);
+}
+
+static void sb_menu(int x, int y, int tile)
+{
+    static MenuDef *m;
+    menu_free(m);
+    m = menu_new(MK_STATIC, FALSE);
+    if (!m) return;
+    g_menu_tile = tile;
+    if (tile >= 0) {
+        if (tile == TILE_CLOCK) menu_add(m, L"Adjust Date/Time", SBM_DATETIME, 0);
+        if (tile == TILE_SLIDES) menu_add(m, L"Open Pictures", SBM_FOLDER, 0);
+        if (tile == TILE_FEEDS) menu_add(m, L"Refresh", SBM_REFRESH, 0);
+        if (tile == TILE_CLOCK || tile == TILE_SLIDES || tile == TILE_FEEDS) menu_sep(m);
+        int at = -1;
+        for (int k = 0; k < g_norder; k++) if (g_order[k] == tile) at = k;
+        menu_add(m, L"Remove Tile", SBM_REMOVE, 0);
+        menu_add(m, L"Move Up", SBM_UP, at <= 0 ? MI_DISABLED : 0);
+        menu_add(m, L"Move Down", SBM_DOWN, at < 0 || at >= g_norder - 1 ? MI_DISABLED : 0);
+        menu_sep(m);
+    }
+    sb_menu_common(m);
+    m->minw = 150;
+    menu_show(m, x, y, FALSE, sb_menu_cb, g_sb);
+}
+
+/* ---------------------------------------------------------------------------------------------------- actions */
+static void view_click(View *v, int code)
+{
+    switch (code) {
+    case SBH_MENU: {
+        RECT r = view_box(v, SBH_MENU);
+        sb_menu(v->x + r.right - S(150), v->y + r.bottom, -1);
+        break;
+    }
+    case SBH_FEED: case SBH_FEED + 1: {
+        const wchar_t *head = HEADLINES[(g_feed_at + code - SBH_FEED) % NHEAD][0];
+        wchar_t esc[300], url[400];
+        DWORD n = 300;
+        if (UrlEscapeW(head, esc, &n, URL_ESCAPE_SEGMENT_ONLY | URL_ESCAPE_PERCENT) != S_OK) str_copy(esc, L"Longhorn", 300);
+        _snwprintf(url, 400, L"https://learn.microsoft.com/search/?terms=%s", esc);
+        launch(url, NULL);
+        break;
+    }
+    case SBH_PIN: launch_explorer(L"shell:Contacts"); break;
+    case SBH_SEARCH: search_show(v); break;
+    case SBH_BUBBLE: win_notifications(); break;
+    case SBH_BUBBLE + 1: { const wchar_t *t[] = { L"outlookmail:", L"ms-outlook:", L"mailto:" }; launch_any(t, 3); break; }
+    case SBH_TRAY: { const wchar_t *t[] = { L"msedge.exe", L"microsoft-edge:" }; wchar_t exe[MAX_PATH]; DWORD n = MAX_PATH;
+        if (!g_demo && AssocQueryStringW(0, ASSOCSTR_EXECUTABLE, L"http", L"open", exe, &n) == S_OK && file_exists(exe) && launch(exe, NULL)) break;
+        launch_any(t, 2); break; }
+    case SBH_TRAY + 1: show_desktop(); break;
+    default:
+        if (code >= SBH_ICON && code < SBH_TILE) {
+            RECT r = view_box(v, code);
+            tray_activate(code-SBH_ICON, v->x + (r.left+r.right)/2, v->y + r.top);
+        }
+        break;
+    }
+}
+
+static void view_dblclick(View *v, int code)
+{
+    (void)v;
+    if (code == SBH_CLOCK) launch(L"ms-settings:dateandtime", NULL);
+    else if (code == SBH_SLIDE) { launch_explorer(L"pictures"); }
+}
+
+static const wchar_t *view_tip(int code)
+{
+    static wchar_t buf[300];
+    switch (code) {
+    case SBH_FEED: case SBH_FEED + 1: return HEADLINES[(g_feed_at + code - SBH_FEED) % NHEAD][1];
+    case SBH_CLOCK: {
+        SYSTEMTIME st;
+        GetLocalTime(&st);
+        GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_LONGDATE, &st, NULL, buf, 300, NULL);
+        return buf;
+    }
+    case SBH_BUBBLE: return L"Notifications\nClick to see your Windows notifications.";
+    case SBH_BUBBLE + 1: return L"E-mail\nClick to open your mail.";
+    case SBH_TRAY: return L"Launch Internet Browser";
+    case SBH_TRAY + 1: return L"Show Desktop";
+    default:
+        if (code >= SBH_ICON && code < SBH_TILE) return tray_name(code-SBH_ICON);
+    }
+    return NULL;
+}
+
+/* ---------------------------------------------------------------------------------------------------- windows */
+static LRESULT view_proc(View *v, BOOL popup, HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    switch (msg) {
+    case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+    case WM_MOUSEMOVE: {
+        TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, h, 0 };
+        TrackMouseEvent(&tme);
+        int tile;
+        int hit = view_hit(v, (short)LOWORD(lp), (short)HIWORD(lp), &tile);
+        if (hit != v->hot || tile != v->hot_tile) {
+            BOOL tile_changed = tile != v->hot_tile;
+            v->hot = hit;
+            v->hot_tile = tile;
+            tip_hide();
+            view_paint(v, popup);
+            KillTimer(h, T_TIP);
+            if (hit >= 0) SetTimer(h, T_TIP, 600, NULL);
+            if (!popup && tile_changed) {
+                KillTimer(h, T_HOVER);
+                if (tile == TILE_CLOCK || tile == TILE_SLIDES) SetTimer(h, T_HOVER, 450, NULL);
+            }
+        }
+        return 0;
+    }
+    case WM_MOUSELEAVE:
+        if (v->hot >= 0 || v->hot_tile >= 0) { v->hot = -1; v->hot_tile = -1; view_paint(v, popup); }
+        KillTimer(h, T_TIP);
+        tip_hide();
+        if (!popup && g_fly && IsWindowVisible(g_fly)) SetTimer(g_fly, T_HOVER, 350, NULL);
+        if (!popup) KillTimer(h, T_HOVER);
+        return 0;
+    case WM_TIMER:
+        if (wp == T_TIP) {
+            KillTimer(h, T_TIP);
+            const wchar_t *t = view_tip(v->hot);
+            if (t && !menus_open()) {
+                POINT pt;
+                GetCursorPos(&pt);
+                tip_show(t, pt.x, pt.y, FALSE);
+            }
+        } else if (wp == T_HOVER) {
+            KillTimer(h, T_HOVER);
+            if (v->hot_tile == TILE_CLOCK || v->hot_tile == TILE_SLIDES) fly_open();
+        }
+        return 0;
+    case WM_LBUTTONUP: {
+        int tile;
+        int hit = view_hit(v, (short)LOWORD(lp), (short)HIWORD(lp), &tile);
+        tip_hide();
+        menu_close_all();
+        if (hit >= 0 && hit < SBH_TILE) view_click(v, hit);
+        return 0;
+    }
+    case WM_LBUTTONDBLCLK: {
+        int tile;
+        int hit = view_hit(v, (short)LOWORD(lp), (short)HIWORD(lp), &tile);
+        view_dblclick(v, hit);
+        return 0;
+    }
+    case WM_RBUTTONUP: {
+        int tile;
+        int hit = view_hit(v, (short)LOWORD(lp), (short)HIWORD(lp), &tile);
+        POINT pt = { (short)LOWORD(lp), (short)HIWORD(lp) };
+        ClientToScreen(h, &pt);
+        tip_hide();
+        menu_close_all();
+        if (hit >= SBH_ICON && hit < SBH_TILE) tray_menu(pt.x, pt.y, hit-SBH_ICON);
+        else sb_menu(pt.x, pt.y, tile);
+        return 0;
+    }
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+
+static LRESULT CALLBACK sb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    if (msg == WM_APPBAR) {
+        if (wp == ABN_POSCHANGED && g_tb) SetTimer(g_tb, T_ANIM, 150, NULL);   /* see the taskbar's WM_APPBAR */
+        return 0;
+    }
+    if (msg == WM_TIMER && wp == T_CLOCK) {
+        /* the clock, the headlines and the slide show */
+        SYSTEMTIME st;
+        GetLocalTime(&st);
+        static int last_sec = -1;
+        if (st.wSecond != last_sec) { last_sec = st.wSecond; tiles_repaint_kind(TILE_CLOCK); }
+        return 0;
+    }
+    if (msg == WM_TIMER && wp == T_FEEDS) {
+        if (g_feed_out) {
+            g_feed_fade -= 40;
+            if (g_feed_fade <= 0) { g_feed_fade = 0; g_feed_at = (g_feed_at + 2) % NHEAD; g_feed_out = FALSE; KillTimer(h, T_FEEDS); SetTimer(h, T_FEEDS + 100, 30, NULL); }
+            tiles_repaint_kind(TILE_FEEDS);
+        } else KillTimer(h, T_FEEDS);
+        return 0;
+    }
+    if (msg == WM_TIMER && wp == T_FEEDS + 100) {
+        g_feed_fade += 40;
+        if (g_feed_fade >= 256) { g_feed_fade = 256; KillTimer(h, T_FEEDS + 100); }
+        tiles_repaint_kind(TILE_FEEDS);
+        return 0;
+    }
+    if (msg == WM_TIMER && wp == T_SLIDE) {
+        if (g_nslides > 1) { g_slide_next = (g_slide_at + 1) % g_nslides; g_slide_mix = 0; g_slide_t0 = GetTickCount(); SetTimer(h, T_ANIM, 30, NULL); }
+        return 0;
+    }
+    if (msg == WM_TIMER && wp == T_FEEDS + 200) {
+        /* the headlines rotate every 15 s with a short fade */
+        g_feed_out = TRUE;
+        SetTimer(h, T_FEEDS, 30, NULL);
+        return 0;
+    }
+    if (msg == WM_TIMER && wp == T_ANIM) {
+        DWORD el = GetTickCount() - g_slide_t0;
+        g_slide_mix = (int)(el * 256 / 1200);
+        if (g_slide_mix >= 256) { g_slide_at = g_slide_next; g_slide_next = -1; g_slide_mix = 0; KillTimer(h, T_ANIM); }
+        tiles_repaint_kind(TILE_SLIDES);
+        if (g_fly && IsWindowVisible(g_fly) && g_slide_next < 0) fly_paint();
+        return 0;
+    }
+    return view_proc(&g_sbv, FALSE, h, msg, wp, lp);
+}
+
+static LRESULT CALLBACK pop_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    if (msg == WM_ACTIVATE) return 0;
+    if (msg == WM_RBUTTONUP) {
+        /* the pop-up's menu: show the Sidebar or remove the tile */
+        static MenuDef *m;
+        menu_free(m);
+        m = menu_new(MK_STATIC, FALSE);
+        if (!m) return 0;
+        g_menu_tile = g_pop_tile;
+        menu_add(m, L"Show Sidebar", SBM_SHOW, MI_BOLD);
+        menu_sep(m);
+        menu_add(m, L"Remove Tile", SBM_REMOVE, 0);
+        POINT pt = { (short)LOWORD(lp), (short)HIWORD(lp) };
+        ClientToScreen(h, &pt);
+        menu_show(m, pt.x, pt.y, FALSE, sb_menu_cb, h);
+        return 0;
+    }
+    return view_proc(&g_popv, TRUE, h, msg, wp, lp);
+}
+
+/* a tile above its cell of the taskbar strip (the Sidebar is closed) */
+static void pop_close(void)
+{
+    if (g_popv.h && IsWindowVisible(g_popv.h)) ShowWindow(g_popv.h, SW_HIDE);
+    g_pop_tile = -1;
+}
+
+static void tiles_pop(int cell)
+{
+    static const int CELL_TILE[] = { TILE_FEEDS, TILE_CONTACTS, TILE_CLOCK, TILE_SLIDES, TILE_SEARCH, TILE_MSG };
+    if (cell < 0 || cell > 5 || !g_popv.h) return;
+    int tile = CELL_TILE[cell];
+    BOOL same = g_pop_tile == tile && IsWindowVisible(g_popv.h);
+    pop_close();
+    if (same) return;
+    g_pop_tile = tile;
+    g_popv.list[0] = tile;
+    g_popv.n = 1;
+    g_popv.topbar = FALSE;
+    g_popv.w = SB_W;
+    g_popv.hgt = S(TILE_H[tile]);
+    int cx = g_tb_x + g_strip.left + cell * S(32) + S(32);
+    g_popv.x = cx - g_popv.w;
+    if (g_popv.x + g_popv.w > g_scr_w - S(2)) g_popv.x = g_scr_w - S(2) - g_popv.w;
+    g_popv.y = g_tb_y - S(3) - g_popv.hgt;
+    g_popv.hot = g_popv.hot_tile = -1;
+    view_layout(&g_popv);
+    SetWindowPos(g_popv.h, HWND_TOPMOST, g_popv.x, g_popv.y, g_popv.w, g_popv.hgt, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    view_paint(&g_popv, TRUE);
+}
+
+/* ---------------------------------------------------------------------------------------------------- open / close */
+static void view_relayout(void)
+{
+    g_sbv.n = g_norder;
+    for (int k = 0; k < g_norder; k++) g_sbv.list[k] = g_order[k];
+    /* Keep the tray reachable on short screens without rewriting the user's tile order. */
+    for (int t = 0; t < g_sbv.n; t++) {
+        if (g_sbv.list[t] != TILE_TRAY) continue;
+        int total = S(18);
+        for (int k = 0; k <= t; k++) total += S(TILE_H[g_sbv.list[k]]);
+        if (total > g_sbv.hgt) {
+            memmove(g_sbv.list+1, g_sbv.list, (size_t)t * sizeof(int));
+            g_sbv.list[0] = TILE_TRAY;
+        }
+        break;
+    }
+    g_sbv.topbar = TRUE;
+    view_layout(&g_sbv);
+    sidebar_paint();
+}
+
+static void tiles_init(void)
+{
+    tiles_load_order();
+    img_load(L"bubble1", &g_bubble1);
+    img_load(L"bubble2", &g_bubble2);
+    static const wchar_t *const TRAY[] = { L"t-ie", L"t-showdesk", L"t-net", L"t-vol", L"t-security", NULL };
+    for (int i = 0; i < 6; i++) if (TRAY[i]) img_load(TRAY[i], &g_tray_img[i]);
+    for (int k = 0; k < 9; k++) img_load(CELL_ICON[k], &g_cell_img[k]);
+    g_nslides = 0;
+    for (int i = 1; i <= 20 && g_nslides < 24; i++) {
+        wchar_t n[16];
+        _snwprintf(n, 16, L"slide%02d", i);
+        if (img_load(n, &g_slides[g_nslides])) g_nslides++;
+    }
+    g_slide_at = g_nslides ? (int)(GetTickCount() / 1000 % g_nslides) : 0;
+    g_feed_at = (int)(GetTickCount() / 7000 % 4) * 2;
+}
+
+static void sidebar_set_open(BOOL on)
+{
+    if (on == g_sidebar_on && (!on || (g_sb && IsWindowVisible(g_sb)))) return;
+    g_sidebar_on = on;
+    cfg.sidebar = on;
+    reg_set_dword(L"Sidebar", on);
+    pop_close();
+    fly_close();
+    apply_layout();
+    play_sound(on ? L"sidebar-open" : L"sidebar-close", FALSE);
+}
