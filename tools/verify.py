@@ -1,0 +1,43 @@
+"""Check both portable binaries, then compare (or generate) SHA256SUMS.txt."""
+import argparse
+import hashlib
+from pathlib import Path
+import struct
+
+DIST = Path(__file__).resolve().parent.parent / 'dist'
+
+
+def check(arch, machine):
+    path = DIST / f'LonghornShell-v0.1.0-{arch}.exe'
+    data = path.read_bytes()
+    pe = struct.unpack_from('<I', data, 60)[0]
+    if data[:2] != b'MZ' or data[pe:pe+4] != b'PE\0\0':
+        raise ValueError(f'Invalid PE file: {path}')
+    if struct.unpack_from('<H', data, pe+4)[0] != machine or struct.unpack_from('<H', data, pe+92)[0] != 2:
+        raise ValueError(f'Unexpected CPU or subsystem: {path}')
+    vi = data.index(struct.pack('<I', 0xfeef04bd))
+    if struct.unpack_from('<4I', data, vi+8) != (1, 4074)*2:
+        raise ValueError(f'Unexpected numeric version in {path}')
+    for field in ['0.1.0.4074', '0.1.0', 'NeXTELCAS', 'SettingsGlass', 'Exit Longhorn Shell', 'Find a setting']:
+        if (field+'\0').encode('utf-16le') not in data:
+            raise ValueError(f'Missing field {field}')
+    if b'level="asInvoker"' not in data:
+        raise ValueError('Expected a non-elevating manifest')
+    for value in ['LH4074PK', '3.3.0.4074', 'ApplyUser.ps1', 'UpdateGuard.ps1', 'LonghornControl.exe',
+                  'powershell.exe', '/Users/', 'Desktop/']:
+        if any(value.encode(enc) in data for enc in ('utf-8','utf-16le')):
+            raise ValueError(f'Unexpected content in {path.name}: {value}')
+    return f'{hashlib.sha256(data).hexdigest()}  {path.name}\n'
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--write', action='store_true', help='generate checksums after a build')
+    args = parser.parse_args()
+    sums = check('x64', 0x8664) + check('arm64', 0xaa64)
+    output = DIST / 'SHA256SUMS.txt'
+    if args.write:
+        output.write_text(sums)
+    if output.read_text() != sums:
+        raise SystemExit('Checksum mismatch')
+    print(sums, end='')
