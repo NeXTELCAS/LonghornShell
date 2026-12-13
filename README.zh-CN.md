@@ -1,6 +1,6 @@
 # Longhorn Shell
 
-[English](README.md) · [版本说明](docs/v0.1.0.md) · [恢复桌面](docs/recovery.md)
+[English](README.en.md) · [版本说明](docs/v0.1.0.md) · [恢复桌面](docs/recovery.md)
 
 给 Windows 11 换上 Windows Longhorn Build 4074 的复古界面。下载一个 EXE，双击就能用上双栏开始菜单、深色任务栏、侧边栏和 Jade 玻璃窗口。**无需安装，无需管理员权限。**
 
