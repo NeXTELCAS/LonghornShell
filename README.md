@@ -2,7 +2,7 @@
 
 > **Longhorn 素材声明 · 仅供学习与研究使用。**　可选的 `Longhorn-4074-v0.1.1.zip` 由爱好者整理，包含多个 Longhorn 版本的壁纸、侧边栏图片、图标和音效，部分图标从截图提取。素材权利归微软及其他原权利人所有，**再分发授权尚未核实**。项目的 Apache-2.0 许可覆盖代码和原创 Jade 包，不涵盖这份第三方合集。程序使用的 Aero 旗帜图标、四色开始标志及预览图中的第三方内容也不在代码许可范围内。
 
-[![GitHub · x64](docs/x64.svg)](https://github.com/NeXTELCAS/LonghornShell/releases/latest/download/LonghornShell-x64.exe)  [![GitHub · arm64](docs/arm64.svg)](https://github.com/NeXTELCAS/LonghornShell/releases/latest/download/LonghornShell-arm64.exe)
+[![Download Windows x64](https://img.shields.io/badge/Download-Windows%20x64-518AF7?style=for-the-badge&logo=github&logoColor=white&labelColor=202432)](https://github.com/NeXTELCAS/LonghornShell/releases/latest/download/LonghornShell-x64.exe)  [![Download Windows arm64](https://img.shields.io/badge/Download-Windows%20arm64-518AF7?style=for-the-badge&logo=github&logoColor=white&labelColor=202432)](https://github.com/NeXTELCAS/LonghornShell/releases/latest/download/LonghornShell-arm64.exe)
 
 [English](README.en.md) · [使用指南](docs/README.md) · [版本说明](docs/v0.1.2.md) · [恢复桌面](docs/recovery.md)
 

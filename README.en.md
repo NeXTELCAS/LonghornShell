@@ -2,7 +2,7 @@
 
 > **Longhorn asset notice · For study and research only.** The optional `Longhorn-4074-v0.1.1.zip` is a fan collection of wallpapers, Sidebar images, icons and sounds from several Longhorn builds. Some icons were extracted from screenshots. Microsoft and other rights holders retain their rights. **Redistribution permission has not been verified.** Apache-2.0 covers the code and original Jade pack. It does not cover this third-party collection. The restored Aero flag, the four-color Start flag and third-party imagery in previews are also excluded from the code license.
 
-[![GitHub · x64](docs/x64.svg)](https://github.com/NeXTELCAS/LonghornShell/releases/latest/download/LonghornShell-x64.exe)  [![GitHub · arm64](docs/arm64.svg)](https://github.com/NeXTELCAS/LonghornShell/releases/latest/download/LonghornShell-arm64.exe)
+[![Download Windows x64](https://img.shields.io/badge/Download-Windows%20x64-518AF7?style=for-the-badge&logo=github&logoColor=white&labelColor=202432)](https://github.com/NeXTELCAS/LonghornShell/releases/latest/download/LonghornShell-x64.exe)  [![Download Windows arm64](https://img.shields.io/badge/Download-Windows%20arm64-518AF7?style=for-the-badge&logo=github&logoColor=white&labelColor=202432)](https://github.com/NeXTELCAS/LonghornShell/releases/latest/download/LonghornShell-arm64.exe)
 
 [简体中文](README.md) · [Guides](docs/README.en.md) · [Release notes](docs/v0.1.2.en.md) · [Recovery](docs/recovery.en.md)
 

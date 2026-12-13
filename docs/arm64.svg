@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="168" height="40" role="img" aria-label="GitHub · arm64">
-  <rect width="168" height="40" fill="#202934"/>
-  <rect width="40" height="40" fill="#175998"/>
-  <path d="M20 10v14m-6-6 6 6 6-6M11 25v5h18v-5" fill="none" stroke="white" stroke-width="2"/>
-  <text x="104" y="26" font-family="Segoe UI,Arial,sans-serif" font-size="16" font-weight="600" text-anchor="middle" fill="white">GitHub · arm64</text>
-</svg>
