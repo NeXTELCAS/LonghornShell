@@ -774,7 +774,7 @@ static void taskbar_menu(int x, int y)
     menu_add(m, tr(L"Sidebar"), TBM_SIDEBAR, g_sidebar_on ? MI_CHECK : 0);
     menu_add(m, tr(L"Longhorn Control..."), TBM_CONTROL, 0);
     menu_add(m, tr(L"Show Windows Notification Area"), TBM_WINTRAY, 0);
-    menu_add(m, tr(L"Open Windows 11 Start"), TBM_WINSTART, 0);
+    menu_add(m, tr(is_win11() ? L"Open Windows 11 Start" : L"Open Windows 10 Start"), TBM_WINSTART, 0);
     menu_sep(m);
     MenuItem *lh = menu_add(m, tr(L"Longhorn"), 0, 0);
     if (lh && sub) {

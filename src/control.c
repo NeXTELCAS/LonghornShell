@@ -39,23 +39,25 @@ static void control_log(const wchar_t *msg)
 static void control_os_info(wchar_t *out,size_t n)
 {
     HKEY k;
-    DWORD build=0;
-    wchar_t bstr[32]={0}, disp[32]={0};
+    DWORD build=win_build_number();
+    wchar_t disp[32]={0};
     if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion",0,KEY_READ,&k)==ERROR_SUCCESS) {
-        DWORD cb=sizeof(bstr), type=0;
-        if (RegQueryValueExW(k,L"CurrentBuild",NULL,&type,(BYTE*)bstr,&cb)==ERROR_SUCCESS) build=(DWORD)_wtoi(bstr);
-        cb=sizeof(disp);
-        RegQueryValueExW(k,L"DisplayVersion",NULL,&type,(BYTE*)disp,&cb);
+        DWORD cb=sizeof(disp), type=0;
+        if (RegQueryValueExW(k,L"DisplayVersion",NULL,&type,(BYTE*)disp,&cb)!=ERROR_SUCCESS || !disp[0]) {
+            cb=sizeof(disp);
+            RegQueryValueExW(k,L"ReleaseId",NULL,&type,(BYTE*)disp,&cb);
+        }
         RegCloseKey(k);
     }
+    const wchar_t *osname=is_win11()?L"Windows 11":L"Windows 10";
     const wchar_t *arch=
 #if defined(_M_ARM64) || defined(__aarch64__)
         L"ARM64";
 #else
         L"x64";
 #endif
-    _snwprintf(out,n,BI("System: Windows 11 %s (Build %lu, %s)  ·  Portable","系统环境：Windows 11 %s (Build %lu, %s)  ·  免安装便携版"),
-        disp[0]?disp:L"",(unsigned long)build,arch);
+    _snwprintf(out,n,BI("System: %s%s%s (Build %lu, %s)  ·  Portable","系统环境：%s%s%s (Build %lu, %s)  ·  免安装便携版"),
+        osname,disp[0]?L" ":L"",disp[0]?disp:L"",(unsigned long)build,arch);
     out[n-1]=0;
 }
 
@@ -151,12 +153,12 @@ typedef struct { const wchar_t *key,*en,*zh,*hen,*hzh; int def,group; BOOL prese
 enum { TAB_COUNT=5 };
 static const Option options[]={
     /* Group 0: Taskbar & Start menu (10 items) */
-    {L"HideWindowsTaskbar",L"Use Longhorn taskbar (uncheck for Win11)",L"使用 Longhorn 任务栏（取消恢复 Win11）",
-     L"Replaces the Windows 11 taskbar with the Build 4074 Jade taskbar while the shell is running. Uncheck to keep the native Windows 11 taskbar alongside Longhorn Sidebar and Explorer.",
-     L"运行外壳时隐藏 Windows 11 原生任务栏并显示 Longhorn 4074 Jade 任务栏。取消勾选可保留原生任务栏，仅使用 Longhorn 侧边栏与资源管理器。",1,0,FALSE},
+    {L"HideWindowsTaskbar",L"Use Longhorn taskbar (uncheck for Windows)",L"使用 Longhorn 任务栏（取消恢复原生）",
+     L"Replaces the Windows 10/11 taskbar with the Build 4074 Jade taskbar while the shell is running. Uncheck to keep the native Windows taskbar alongside Longhorn Sidebar and Explorer.",
+     L"运行外壳时隐藏 Windows 10/11 原生任务栏并显示 Longhorn 4074 Jade 任务栏。取消勾选可保留原生任务栏，仅使用 Longhorn 侧边栏与资源管理器。",1,0,FALSE},
     {L"WindowsKeyOpensLonghornStart",L"Win key opens Longhorn Start menu",L"Win 键打开 Longhorn 开始菜单",
-     L"Intercepts the single Windows key press so it opens the Longhorn 4074 Start menu instead of the Windows 11 Start menu. Combo shortcuts like Win+R or Win+D continue working normally.",
-     L"按下单独的 Windows 键时弹出 Longhorn 4074 开始菜单，而非 Windows 11 开始菜单；Win+R、Win+D 等组合键仍按系统原样工作。",1,0,FALSE},
+     L"Intercepts the single Windows key press so it opens the Longhorn 4074 Start menu instead of the Windows 10/11 Start menu. Combo shortcuts like Win+R or Win+D continue working normally.",
+     L"按下单独的 Windows 键时弹出 Longhorn 4074 开始菜单，而非 Windows 10/11 原生开始菜单；Win+R、Win+D 等组合键仍按系统原样工作。",1,0,FALSE},
     {L"StartSearch",L"Start menu search box",L"开始菜单搜索框",
      L"Adds a quick search bar inside the Longhorn Start menu so you can filter installed apps and jump directly to Windows search results without leaving the menu.",
      L"在 Longhorn 开始菜单底部显示搜索栏，可直接输入关键词快速查找已安装程序或跳转系统文件搜索，适合习惯现代搜索流的用户。",1,0,TRUE},
@@ -167,7 +169,7 @@ static const Option options[]={
      L"Displays a dedicated magnifier search button next to the Start pill on the Longhorn taskbar for quick access to system search.",
      L"在 Longhorn 任务栏的 Start 按钮旁增加一个独立的搜索图标，点击即可快速唤出搜索界面。",1,0,TRUE},
     {L"TaskbarDesktops",L"Taskbar virtual desktops button",L"任务栏虚拟桌面按钮",
-     L"Adds a Task View / Virtual Desktops switcher button on the Longhorn taskbar so you can manage Windows 11 virtual desktops with one click.",
+     L"Adds a Task View / Virtual Desktops switcher button on the Longhorn taskbar so you can manage Windows 10/11 virtual desktops with one click.",
      L"在 Longhorn 任务栏上显示虚拟桌面/任务视图切换按钮，方便在多工作区之间一键切换。",1,0,TRUE},
     {L"TrayOnTaskbar",L"Show tray on taskbar when Sidebar closed",L"收起侧边栏时在任务栏显示托盘",
      L"Moves the notification tray icons onto the bottom taskbar whenever the Longhorn Sidebar is hidden or collapsed, ensuring tray apps stay accessible.",
@@ -176,8 +178,8 @@ static const Option options[]={
      L"Displays a compact digital clock on the bottom taskbar whenever the Longhorn Sidebar (which hosts the analog Jade clock) is turned off.",
      L"收起或关闭带有模拟时钟的 Longhorn 侧边栏时，在底部任务栏右下角显示简洁的数字时钟。",0,0,TRUE},
     {L"NotificationCenter",L"Show Notification Center button",L"显示通知中心按钮",
-     L"Shows a Windows 11 Notification Center toggle icon on the taskbar/tray strip so you can open toast history and quick settings.",
-     L"在任务栏或托盘区域保留 Windows 11 通知中心入口按钮，点击可快速查看系统通知与快捷开关。",0,0,TRUE},
+     L"Shows a Notification / Action Center toggle icon on the taskbar/tray strip (Win+N on Windows 11, Win+A on Windows 10).",
+     L"在任务栏或托盘区域保留系统通知/操作中心入口按钮（Windows 11 为 Win+N，Windows 10 为 Win+A）。",0,0,TRUE},
     {L"ControlTrayIcon",L"Show Control Center icon in tray",L"在托盘显示 Longhorn 控制中心",
      L"Places a small Longhorn flag icon in the system notification area so you can reopen this Control Center or restore Windows with a right-click.",
      L"在系统托盘区显示一个 Longhorn 旗帜图标，方便随时双击重新打开本控制中心，或右键快速恢复 Windows 原生桌面。",1,0,FALSE},
@@ -194,15 +196,15 @@ static const Option options[]={
     {L"CalendarMonthPictures",L"Monthly calendar pictures",L"日历每月配图",
      L"Shows the Longhorn 4074 seasonal banner picture at the top of the clock/calendar flyout when clicking the Sidebar clock.",
      L"点击侧边栏时钟弹出日历浮层时，在顶部显示对应月份的 Longhorn 4074 风格主题配图。",1,1,FALSE},
-    {L"JadeFrames",L"Jade colors for system title bars",L"系统标题栏使用 Jade 配色和边框",
-     L"Applies matching Jade blue-teal accent colors to standard Windows DWM title bars and window borders so third-party apps blend with the shell.",
-     L"为常规 Windows 应用程序的 DWM 标题栏和边框套用与 Longhorn Jade 一致的蓝绿色调，让系统整体视觉更统一。",1,1,FALSE},
+    {L"JadeFrames",L"Jade colors for system title bars (Win11)",L"系统标题栏使用 Jade 配色和边框 (Win11)",
+     L"Applies matching Jade blue-teal accent colors to standard Windows 11 DWM title bars and borders (Windows 10 does not expose per-window DWM caption tinting; Longhorn windows still use Jade glass).",
+     L"为 Windows 11 常规应用程序的 DWM 标题栏和边框套用与 Longhorn Jade 一致的蓝绿色调（Windows 10 不支持单窗口 DWM 标题栏着色，但 Longhorn 自带窗口仍正常使用 Jade 玻璃）。",1,1,FALSE},
     {L"LonghornExplorer",L"Use Longhorn Explorer (Win+E)",L"使用 Longhorn 资源管理器 (Win+E)",
      L"Opens the built-in Longhorn 4074 File Explorer (with glass header, blue Aurora band, filter pane, and tabs) when pressing Win+E or opening folders from the shell.",
      L"按 Win+E 或从外壳打开文件夹时，启动内置的 Longhorn 4074 资源管理器（含玻璃顶栏、v3.3 蓝色极光横幅、筛选栏与多标签页）。",1,1,FALSE},
     {L"LonghornSettings",L"Use Longhorn Settings (Win+I)",L"使用 Longhorn 设置 (Win+I)",
-     L"Routes Win+I and shell settings links to the Longhorn Jade Settings window instead of the default Windows 11 Settings app.",
-     L"按 Win+I 或从开始菜单点击“设置”时，打开 Longhorn 风格的 Jade 设置窗口，而非 Windows 11 默认现代设置。",1,1,FALSE},
+     L"Routes Win+I and shell settings links to the Longhorn Jade Settings window instead of the default Windows 10/11 Settings app.",
+     L"按 Win+I 或从开始菜单点击“设置”时，打开 Longhorn 风格的 Jade 设置窗口，而非 Windows 10/11 默认现代设置。",1,1,FALSE},
     {L"SettingsGlass",L"Transparent Settings window",L"设置窗口独立使用清透玻璃",
      L"Keeps the Longhorn Settings window rendered with an independent clear layered glass surface even when Explorer panes are set to opaque.",
      L"让 Longhorn 设置窗口独立启用清透分层玻璃效果，即使资源管理器主体面板使用原版实色背景也不受影响。",1,1,FALSE},
@@ -254,8 +256,8 @@ static void hover_info(int id, const wchar_t **title, const wchar_t **desc, BOOL
     switch (id) {
     case IDC_NAV+0:
         *title=BI("Overview","概览");
-        *desc=BI("Shows your Windows 11 version, active shell status, loaded resource pack, quick actions, one-click presets, and live activity log.",
-                 "查看当前 Windows 11 系统信息、外壳运行状态、已加载素材包与更新状态，提供一键启停、预设切换以及实时操作日志。");
+        *desc=BI("Shows your Windows 10/11 version, active shell status, loaded resource pack, quick actions, one-click presets, and live activity log.",
+                 "查看当前 Windows 10/11 系统信息、外壳运行状态、已加载素材包与更新状态，提供一键启停、预设切换以及实时操作日志。");
         return;
     case IDC_NAV+1:
         *title=BI("Desktop & windows","桌面与窗口");
@@ -285,8 +287,8 @@ static void hover_info(int id, const wchar_t **title, const wchar_t **desc, BOOL
         return;
     case 913:
         *title=BI("Restore Windows","恢复 Windows");
-        *desc=BI("Cleanly exits the Longhorn shell and immediately brings back the native Windows 11 taskbar and desktop environment.",
-                 "安全退出 Longhorn 桌面外壳并立即恢复 Windows 11 原生任务栏与默认桌面环境，任何时候都可一键还原。");
+        *desc=BI("Cleanly exits the Longhorn shell and immediately brings back the native Windows 10/11 taskbar and desktop environment.",
+                 "安全退出 Longhorn 桌面外壳并立即恢复 Windows 10/11 原生任务栏与默认桌面环境，任何时候都可一键还原。");
         return;
     case 902:
         *title=BI("Switch Language","切换界面语言");
@@ -315,7 +317,7 @@ static void hover_info(int id, const wchar_t **title, const wchar_t **desc, BOOL
         return;
     case 955:
         *title=BI("Preset: Modern layout","预设：现代布局");
-        *desc=BI("Enables quality-of-life Windows 11 conveniences on top of Longhorn: Start search box, A–Z program list, taskbar search, virtual desktops, and Notification Center.",
+        *desc=BI("Enables quality-of-life Windows 10/11 conveniences on top of Longhorn: Start search box, A–Z program list, taskbar search, virtual desktops, and Notification Center.",
                  "在 Longhorn 外观基础上开启现代高效特性：开始菜单搜索框、A–Z 程序列表、任务栏搜索/虚拟桌面按钮、托盘与通知中心。");
         return;
     case 958:
@@ -356,8 +358,8 @@ static void hover_info(int id, const wchar_t **title, const wchar_t **desc, BOOL
         return;
     case 949:
         *title=BI("Longhorn window glass","Longhorn 窗口玻璃");
-        *desc=BI("Selects the compositor material behind Longhorn Explorer and Settings frames: Clear Jade (no blur, closest to 4074), Blur, or Windows 11 Acrylic.",
-                 "选择 Longhorn 窗口玻璃边框的合成材质：Jade 清透（无模糊，最接近 4074 原版）、模糊玻璃 (Blur) 或 Windows 11 亚克力磨砂 (Acrylic)。");
+        *desc=BI("Selects the compositor material behind Longhorn Explorer and Settings frames: Clear Jade (no blur, closest to 4074), Blur, or Windows 10/11 Acrylic.",
+                 "选择 Longhorn 窗口玻璃边框的合成材质：Jade 清透（无模糊，最接近 4074 原版）、模糊玻璃 (Blur) 或 Windows 10/11 亚克力磨砂 (Acrylic)。");
         return;
     case 941:
         *title=BI("Download / Use Longhorn 4074 pack","下载 / 使用 Longhorn 4074 素材包");
@@ -418,8 +420,8 @@ static void hover_info(int id, const wchar_t **title, const wchar_t **desc, BOOL
         return;
     case 986:
         *title=BI("Open Windows Sign-in & Lock Screen Settings","打开 Windows 登录与锁屏设置");
-        *desc=BI("Opens the native Windows 11 Lock Screen & Sign-in settings page where you can safely set a Longhorn Aurora lock screen background without modifying system binaries.",
-                 "打开 Windows 11 系统原生的锁屏界面设置，可安全更换 Longhorn Aurora 极光锁屏壁纸，无任何系统崩溃风险。");
+        *desc=BI("Opens the native Windows 10/11 Lock Screen & Sign-in settings page where you can safely set a Longhorn Aurora lock screen background without modifying system binaries.",
+                 "打开 Windows 10/11 系统原生的锁屏界面设置，可安全更换 Longhorn Aurora 极光锁屏壁纸，无任何系统崩溃风险。");
         return;
     case 983:
         *danger=TRUE;
@@ -1213,7 +1215,7 @@ static int control_main(void)
     g_rim=CreateWindowExW(WS_EX_LAYERED|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,L"LonghornControlRim",L"",WS_POPUP,0,0,1,1,g_hwnd,NULL,g_inst,NULL);
     if (!g_rim) return 1;
     control_log(BI("Longhorn Control v0.1.3 ready. Click Start Longhorn to switch desktops.","Longhorn 控制中心 v0.1.3 已就绪。点击“启动 Longhorn”才会切换桌面。"));
-    control_size(NULL,GetDpiForWindow(g_hwnd));
+    control_size(NULL,lh_dpi_window(g_hwnd));
     ShowWindow(g_hwnd,SW_SHOW); jade_rim(TRUE); SetTimer(g_hwnd,1,1200,NULL);
     if (reg_dword(L"AutoUpdate",0)) check_update();
     PostMessageW(g_hwnd,OFFER_MESSAGE,0,0);

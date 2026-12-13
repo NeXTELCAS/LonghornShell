@@ -94,15 +94,7 @@ static void layout_metrics(void)
     if (g_force_w) { g_scr_w = g_force_w; g_scr_h = g_force_h; }
     else { g_scr_w = GetSystemMetrics(SM_CXSCREEN); g_scr_h = GetSystemMetrics(SM_CYSCREEN); }
     double s = g_force_scale;
-    if (s <= 0) {
-        UINT dpi = 96;
-        HMODULE u = GetModuleHandleW(L"user32.dll");
-        typedef UINT (WINAPI *GetDpiForSystem_t)(void);
-        GetDpiForSystem_t gd = u ? (GetDpiForSystem_t)(void *)GetProcAddress(u, "GetDpiForSystem") : NULL;
-        if (gd) dpi = gd();
-        else { HDC dc = GetDC(NULL); dpi = (UINT)GetDeviceCaps(dc, LOGPIXELSY); ReleaseDC(NULL, dc); }
-        s = dpi / 96.0;
-    }
+    if (s <= 0) s = lh_dpi_system() / 96.0;
     if (s != g_s || !g_img_flag.px) {
         /* fonts and images are made for one scale */
         for (int i = 0; i < g_nfonts; i++) DeleteObject(g_fonts[i].f);
@@ -468,7 +460,7 @@ static void run_shots(void)
     }
     /* 12: a tooltip and the balloon */
     tip_show(L"Untitled - Notepad", g_tasks[2].x + g_tasks[2].w / 2, g_tb_y, TRUE);
-    toast_show(L"Welcome to Longhorn", L"This is the build 4074 desktop on Windows 11. Right-click the taskbar to open Longhorn Control.", L"t-winbar", 0);
+    toast_show(L"Welcome to Longhorn", L"This is the build 4074 desktop on Windows 10/11. Right-click the taskbar to open Longhorn Control.", L"t-winbar", 0);
     shot_desktop(L"12-balloon", TRUE);
     shot_layer(L"12-balloon", L"6tip", &g_tip_cv, g_tip_x, g_tip_y);
     shot_layer(L"12-balloon", L"7toast", &g_toast_cv, g_toast_x, g_toast_y);
@@ -607,7 +599,7 @@ static int explorer_main(const wchar_t *mode, const wchar_t *arg)
     g_scr_w = GetSystemMetrics(SM_CXSCREEN);
     g_scr_h = GetSystemMetrics(SM_CYSCREEN);
     {
-        UINT dpi = GetDpiForSystem();
+        UINT dpi = lh_dpi_system();
         g_s = g_force_scale > 0 ? g_force_scale : dpi / 96.0;
     }
     WNDCLASSEXW wc;

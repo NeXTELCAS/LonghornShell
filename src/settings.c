@@ -316,6 +316,7 @@ static void set_fact(const wchar_t *what, wchar_t *out, int n)
         wchar_t disp[32], build[32];
         DWORD ubr = 0, cb = sizeof(ubr);
         set_reg_str(HKEY_LOCAL_MACHINE, NT, L"DisplayVersion", disp, 32);
+        if (!disp[0]) set_reg_str(HKEY_LOCAL_MACHINE, NT, L"ReleaseId", disp, 32);
         set_reg_str(HKEY_LOCAL_MACHINE, NT, L"CurrentBuild", build, 32);
         RegGetValueW(HKEY_LOCAL_MACHINE, NT, L"UBR", RRF_RT_REG_DWORD, NULL, &ubr, &cb);
         _snwprintf(out, (size_t)n, tr(L"%s%s(OS build %s.%lu)"), disp, disp[0] ? L" " : L"", build, ubr);
@@ -729,7 +730,7 @@ static void about_paint(HDC dc)
     if (!name[0]) { DWORD cch = 128; GetUserNameW(name, &cch); }
     int x = cl.left + S(18), y = cl.top + bh + S(16);
     const int lh = S(17);
-    text_at(c, ft, tr(L"Longhorn Shell for Windows 11"), x, y, w - S(36), lh, DT_SINGLELINE | DT_VCENTER, 0xFF000000); y += lh;
+    text_at(c, ft, tr(L"Longhorn Shell for Windows 10/11"), x, y, w - S(36), lh, DT_SINGLELINE | DT_VCENTER, 0xFF000000); y += lh;
     text_at(c, ft, tr(L"Inspired by Build 4074.idx02.040425-1535"), x, y, w - S(36), lh, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF000000); y += lh;
     _snwprintf(line, 400, tr(L"Longhorn desktop %s on %s %s"), LH_SHELL_VERSION, os, build);
     text_at(c, ft, line, x, y, w - S(36), lh, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF000000); y += lh;

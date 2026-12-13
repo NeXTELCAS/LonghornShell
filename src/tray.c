@@ -19,7 +19,7 @@ static const wchar_t *tray_name(int i)
     if (i < TR_APP) return tr(tray_builtin[i]);
     if (i < TR_COUNT) return PathFindFileNameW(tray_paths[i - TR_APP]);
     switch (i) {
-    case TR_NOTIFY: return tr(L"Notification Center  (Win+N)");
+    case TR_NOTIFY: return tr(is_win11() ? L"Notification Center  (Win+N)" : L"Notification Center  (Win+A)");
     case TR_CONTROL: return tr(L"Longhorn Control");
     case TR_CLOCK: return tr(L"Clock and calendar");
     default: return tr(L"Expand notification area");

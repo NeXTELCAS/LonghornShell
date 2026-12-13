@@ -174,6 +174,56 @@ static void str_copy(wchar_t *dst, const wchar_t *src, size_t n)
 
 static BOOL pt_in(const RECT *r, int x, int y) { return x >= r->left && x < r->right && y >= r->top && y < r->bottom; }
 
+static DWORD win_build_number(void)
+{
+    static DWORD cached;
+    if (!cached) {
+        wchar_t b[32] = {0};
+        DWORD cb = sizeof(b);
+        if (RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion",
+                         L"CurrentBuild", RRF_RT_REG_SZ, NULL, b, &cb) == ERROR_SUCCESS)
+            cached = (DWORD)_wtoi(b);
+        if (!cached) cached = 19041;
+    }
+    return cached;
+}
+
+static BOOL is_win11(void) { return win_build_number() >= 22000; }
+
+static UINT lh_dpi_system(void)
+{
+    typedef UINT (WINAPI *GetDpiForSystem_t)(void);
+    static GetDpiForSystem_t fn;
+    static BOOL looked;
+    if (!looked) {
+        looked = TRUE;
+        HMODULE u = GetModuleHandleW(L"user32.dll");
+        fn = u ? (GetDpiForSystem_t)(void *)GetProcAddress(u, "GetDpiForSystem") : NULL;
+    }
+    if (fn) return fn();
+    HDC dc = GetDC(NULL);
+    UINT dpi = dc ? (UINT)GetDeviceCaps(dc, LOGPIXELSY) : 96;
+    if (dc) ReleaseDC(NULL, dc);
+    return dpi ? dpi : 96;
+}
+
+static UINT lh_dpi_window(HWND h)
+{
+    typedef UINT (WINAPI *GetDpiForWindow_t)(HWND);
+    static GetDpiForWindow_t fn;
+    static BOOL looked;
+    if (!looked) {
+        looked = TRUE;
+        HMODULE u = GetModuleHandleW(L"user32.dll");
+        fn = u ? (GetDpiForWindow_t)(void *)GetProcAddress(u, "GetDpiForWindow") : NULL;
+    }
+    if (fn && h) {
+        UINT dpi = fn(h);
+        if (dpi) return dpi;
+    }
+    return lh_dpi_system();
+}
+
 static const wchar_t *pack_audio(const wchar_t *name);
 static void play_sound(const wchar_t *name, BOOL wait)
 {
@@ -359,13 +409,17 @@ static BOOL window_of(HWND h, const wchar_t *exe)
    these among them; FindWindowEx does not.) */
 static HWND windows_start_open(HWND fg)
 {
-    if (!window_of(fg, L"StartMenuExperienceHost.exe") && !window_of(fg, L"SearchHost.exe")) return NULL;
+    BOOL match = window_of(fg, L"StartMenuExperienceHost.exe") || window_of(fg, L"SearchHost.exe") ||
+                 (!is_win11() && (window_of(fg, L"ShellExperienceHost.exe") ||
+                                  window_of(fg, L"SearchApp.exe") || window_of(fg, L"SearchUI.exe")));
+    if (!match) return NULL;
     for (HWND h = FindWindowExW(NULL, NULL, L"Windows.UI.Core.CoreWindow", NULL); h;
          h = FindWindowExW(NULL, h, L"Windows.UI.Core.CoreWindow", NULL)) {
         DWORD cloaked = 0;
         if (!IsWindowVisible(h)) continue;
         if (SUCCEEDED(DwmGetWindowAttribute(h, 14 /* DWMWA_CLOAKED */, &cloaked, sizeof(cloaked))) && cloaked) continue;
-        if (window_of(h, L"StartMenuExperienceHost.exe")) return h;
+        if (window_of(h, L"StartMenuExperienceHost.exe") ||
+            (!is_win11() && window_of(h, L"ShellExperienceHost.exe"))) return h;
     }
     return NULL;
 }
@@ -533,7 +587,7 @@ static int g_ntinted;
 
 static void frame_tint(HWND h)
 {
-    if (!cfg.frames || !h || !IsWindow(h)) return;
+    if (!is_win11() || !cfg.frames || !h || !IsWindow(h)) return;
     LONG style = GetWindowLongW(h, GWL_STYLE);
     if ((style & WS_CAPTION) != WS_CAPTION || (style & WS_CHILD)) return;
     if (h == g_tb || h == g_sm || h == g_sb) return;
@@ -574,6 +628,7 @@ static void frame_tint(HWND h)
 
 static void frames_untint_all(void)
 {
+    if (!is_win11()) { g_last_active = NULL; g_ntinted = 0; return; }
     for (int i = 0; i < g_ntinted; ++i) {
         TintEntry *entry = &g_tinted[i];
         DWORD pid = 0;

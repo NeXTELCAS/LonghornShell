@@ -54,8 +54,23 @@ static void frame_blur(HWND h, DWORD mode, BOOL on)
         swca = u ? (SetWindowCompositionAttribute_t)(void *)GetProcAddress(u, "SetWindowCompositionAttribute") : NULL;
     }
     if (mode == 2) {
-        DWORD bd = on ? 3 /* DWMSBT_TRANSIENTWINDOW */ : 1 /* DWMSBT_NONE */;
-        DwmSetWindowAttribute(h, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &bd, sizeof(bd));
+        if (is_win11()) {
+            DWORD bd = on ? 3 /* DWMSBT_TRANSIENTWINDOW */ : 1 /* DWMSBT_NONE */;
+            if (SUCCEEDED(DwmSetWindowAttribute(h, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &bd, sizeof(bd)))) return;
+        }
+        if (!swca) return;
+        AccentPolicy ap = { 0, 0, 0, 0 };
+        if (on) {
+            if (win_build_number() >= 17134) {
+                ap.AccentState = 4; /* ACCENT_ENABLE_ACRYLICBLURBEHIND (Win10 1803+) */
+                ap.AccentFlags = 2;
+                ap.GradientColor = (int)0x99EEF4F6u;
+            } else {
+                ap.AccentState = 3; /* ACCENT_ENABLE_BLURBEHIND (Win10 1507-1709) */
+            }
+        }
+        WinCompAttrData d = { 19 /* WCA_ACCENT_POLICY */, &ap, sizeof(ap) };
+        swca(h, &d);
         return;
     }
     if (!swca) return;
@@ -135,12 +150,15 @@ static void frame_attach(Frame *f)
 {
     LONG_PTR style = GetWindowLongPtrW(f->h, GWL_STYLE);
     if (style & WS_CAPTION) SetWindowLongPtrW(f->h, GWL_STYLE, style & ~((LONG_PTR)WS_CAPTION));
-    DWORD corner = 2;                 /* DWMWCP_ROUND: DWM clips the glass to rounded corners */
-    DwmSetWindowAttribute(f->h, 33, &corner, sizeof(corner));
-    DWORD none = 0xFFFFFFFE;          /* DWMWA_COLOR_NONE: no Windows 11 border line, the frame draws its own */
-    DwmSetWindowAttribute(f->h, 34, &none, sizeof(none));
+    if (is_win11()) {
+        DWORD corner = 2;             /* DWMWCP_ROUND: DWM clips the glass to rounded corners */
+        DwmSetWindowAttribute(f->h, 33, &corner, sizeof(corner));
+        DWORD none = 0xFFFFFFFE;      /* DWMWA_COLOR_NONE: no Windows 11 border line, the frame draws its own */
+        DwmSetWindowAttribute(f->h, 34, &none, sizeof(none));
+    }
     BOOL dark = FALSE;
-    DwmSetWindowAttribute(f->h, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
+    if (FAILED(DwmSetWindowAttribute(f->h, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark))))
+        DwmSetWindowAttribute(f->h, 19 /* Win10 1809-1909 dark mode */, &dark, sizeof(dark));
     frame_glass(f, reg_dword(L"GlassBlur", 0));
 }
 

@@ -734,12 +734,13 @@ static void net_open(void) { launch(L"ms-settings:network-status", NULL); }
 static void win_notifications(void)
 {
     if (g_demo) { LOG(L"notification center"); return; }
+    WORD key = is_win11() ? 'N' : 'A';
     INPUT in[4];
     memset(in, 0, sizeof(in));
     for (int i = 0; i < 4; i++) in[i].type = INPUT_KEYBOARD;
     in[0].ki.wVk = VK_LWIN;
-    in[1].ki.wVk = 'N';
-    in[2].ki.wVk = 'N'; in[2].ki.dwFlags = KEYEVENTF_KEYUP;
+    in[1].ki.wVk = key;
+    in[2].ki.wVk = key; in[2].ki.dwFlags = KEYEVENTF_KEYUP;
     in[3].ki.wVk = VK_LWIN; in[3].ki.dwFlags = KEYEVENTF_KEYUP;
     SendInput(4, in, sizeof(INPUT));
 }
