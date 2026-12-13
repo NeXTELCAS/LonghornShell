@@ -10,8 +10,8 @@ Open **Longhorn Shell**. Switch languages in **Overview**. Selecting a pack leav
 
 | Pack | Wallpapers | Slides | Icons | Sounds |
 | --- | ---: | ---: | ---: | ---: |
-| [Longhorn-4074-v0.1.1.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.2/Longhorn-4074-v0.1.1.zip) | 24 | 20 | 12 | 5 |
-| Built-in Jade ([optional template ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.2/Jade-v0.1.1.zip)) | 1 | 2 | 1 | 1 |
+| [Theme-Longhorn-4074-v0.1.1.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.2/Theme-Longhorn-4074-v0.1.1.zip) | 24 | 20 | 12 | 5 |
+| Built-in Jade ([optional template ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.2/Theme-Jade-v0.1.1.zip)) | 1 | 2 | 1 | 1 |
 
 Jade is the default on a fresh profile. Existing selections are preserved. The Longhorn collection includes third-party media and icons extracted from screenshots. Their owners retain their rights. Apache-2.0 excludes this collection, and redistribution permission has not been verified. Only import trusted files you have permission to use.
 

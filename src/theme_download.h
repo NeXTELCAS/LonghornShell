@@ -2,7 +2,7 @@
 #pragma once
 #include <winhttp.h>
 
-#define ORIGINAL_ZIP L"Longhorn-4074-v0.1.1.zip"
+#define ORIGINAL_ZIP L"Theme-Longhorn-4074-v0.1.1.zip"
 #define ORIGINAL_PATH L"/NeXTELCAS/LonghornShell/releases/download/v0.1.2/" ORIGINAL_ZIP
 #define PACK_REMIND L"RecommendLonghorn"
 #define OFFER_MESSAGE (WM_APP+201)

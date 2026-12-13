@@ -1,6 +1,6 @@
 # Longhorn Shell guides
 
-> **Longhorn asset notice · For study and research only.** The optional `Longhorn-4074-v0.1.1.zip` is a fan collection of wallpapers, Sidebar images, icons and sounds from several Longhorn builds. Some icons were extracted from screenshots. Microsoft and other rights holders retain their rights. **Redistribution permission has not been verified.** Apache-2.0 covers the code and original Jade pack. It does not cover this third-party collection. The restored Aero flag, the four-color Start flag and third-party imagery in previews are also excluded from the code license.
+> **Longhorn asset notice · For study and research only.** The optional `Theme-Longhorn-4074-v0.1.1.zip` is a fan collection of wallpapers, Sidebar images, icons and sounds from several Longhorn builds. Some icons were extracted from screenshots. Microsoft and other rights holders retain their rights. **Redistribution permission has not been verified.** Apache-2.0 covers the code and original Jade pack. It does not cover this third-party collection. The restored Aero flag, the four-color Start flag and third-party imagery in previews are also excluded from the code license.
 
 [简体中文](README.md) · [Project](../README.en.md)
 

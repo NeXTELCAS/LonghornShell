@@ -9,7 +9,7 @@ import zlib
 import hashlib
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / 'dist' / 'Jade-v0.1.1.zip'
+OUT = ROOT / 'dist' / 'Theme-Jade-v0.1.1.zip'
 
 
 def chunk(tag, data):

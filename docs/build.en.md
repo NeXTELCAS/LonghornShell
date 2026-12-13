@@ -15,7 +15,7 @@ The build embeds Jade and LICENSE in both EXEs. Verification checks the PE archi
 
 Both architectures use **src/LonghornShell.ico**. The renderer in `src/artwork.h` uses native stock icons and draws the decorative backgrounds. No Windows disc or external art pack is needed.
 
-For a release, run `python3 tools/stage-release.py /path/to/Longhorn-4074-v0.1.1.zip dist/release` with a new output directory. Upload all five files. Keep both EXE names stable for the Latest links.
+For a release, run `python3 tools/stage-release.py /path/to/Theme-Longhorn-4074-v0.1.1.zip dist/release` with a new output directory. Upload all five files. Keep both EXE names stable for the Latest links.
 
 ## Preview and manual checks
 
@@ -24,12 +24,12 @@ To render a sample desktop on Windows, run this in the project folder. The rende
 ```powershell
 .\dist\LonghornShell-x64.exe "/preview=$PWD\jade.bmp"
 # Optional pack / 可选素材包
-.\dist\LonghornShell-x64.exe "/pack=$PWD\Longhorn-4074-v0.1.1.zip" "/preview=$PWD\longhorn.bmp"
+.\dist\LonghornShell-x64.exe "/pack=$PWD\Theme-Longhorn-4074-v0.1.1.zip" "/preview=$PWD\longhorn.bmp"
 ```
 
 ### Repeatable Windows checks
 
-Use a disposable English Windows 11 VM with a clean user profile and default settings. Close other programs and leave the test session in the foreground. Choose the EXE for the test architecture. Keep `Jade-v0.1.1.zip` beside the EXE for the resource test.
+Use a disposable English Windows 11 VM with a clean user profile and default settings. Close other programs and leave the test session in the foreground. Choose the EXE for the test architecture. Keep `Theme-Jade-v0.1.1.zip` beside the EXE for the resource test.
 
 ```powershell
 $exe = (Resolve-Path .\dist\LonghornShell-arm64.exe).Path

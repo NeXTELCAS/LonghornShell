@@ -47,7 +47,7 @@ if __name__ == '__main__':
     parser.add_argument('--write', action='store_true', help='generate checksums after a build')
     args = parser.parse_args()
     sums = '# LonghornShell 0.1.2\n' + executable_hash('x64', 0x8664) + executable_hash('arm64', 0xaa64)
-    sample = DIST / 'Jade-v0.1.1.zip'
+    sample = DIST / 'Theme-Jade-v0.1.1.zip'
     sums += f'{hashlib.sha256(sample.read_bytes()).hexdigest()}  {sample.name}\n'
     output = DIST / 'SHA256SUMS.txt'
     if args.write:

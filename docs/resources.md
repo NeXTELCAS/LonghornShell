@@ -10,8 +10,8 @@
 
 | 素材包 | 壁纸 | 轮播图 | 图标 | 音效 |
 | --- | ---: | ---: | ---: | ---: |
-| [Longhorn-4074-v0.1.1.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.2/Longhorn-4074-v0.1.1.zip) | 24 | 20 | 12 | 5 |
-| 内置 Jade（[可选模板 ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.2/Jade-v0.1.1.zip)） | 1 | 2 | 1 | 1 |
+| [Theme-Longhorn-4074-v0.1.1.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.2/Theme-Longhorn-4074-v0.1.1.zip) | 24 | 20 | 12 | 5 |
+| 内置 Jade（[可选模板 ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.2/Theme-Jade-v0.1.1.zip)） | 1 | 2 | 1 | 1 |
 
 首次使用默认选中 Jade。已有的自定义选择会保留。Longhorn 合集含第三方素材及截图提取图标，权利归各自权利人所有，不适用项目的 Apache-2.0 许可，再分发授权尚未核实。请只导入你信任且有权使用的文件。
 
