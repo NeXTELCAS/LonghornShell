@@ -6,7 +6,7 @@
 2. 找不到退出入口时，按 **Ctrl+Shift+Esc** 打开任务管理器，选择“运行新任务”。浏览并选中免安装 EXE，在路径末尾的引号后加一个空格和 `/restore`，以当前用户运行。也可在下载目录的 PowerShell 里执行以下命令。Arm 设备请换成 Arm 版文件名。
 
    ```powershell
-   .\LonghornShell-v0.1.1-x64.exe /restore
+   .\LonghornShell-v0.1.0-x64.exe /restore
    ```
 
 3. 如果仍然没有任务栏，请先保存工作，再注销并重新登录。在 **设置 → 个性化 → 任务栏 → 任务栏行为** 中检查自动隐藏选项。
@@ -22,4 +22,6 @@
 
 删除 EXE 后，上述数据会保留。日志可能包含路径、搜索词和账户名，请检查后再分享。恢复命令处理任务栏，你主动执行的文件操作或系统设置改动需要自行还原。
 
-素材目录记录在偏好设置的 `ResourceFolder` 中。选择 **Longhorn Control → Use defaults** 可断开关联。要更换已应用的壁纸，请打开 Windows **设置 → 个性化 → 背景**。
+素材目录记录在偏好设置的 `ResourceFolder` 中。选择 **Longhorn Control → Use Jade** 可断开关联。要更换已应用的壁纸，请打开 Windows **设置 → 个性化 → 背景**。
+
+ZIP 导入的媒体副本保存在 `%LOCALAPPDATA%\LonghornShellPortable\Packs`。切回 Jade 后仍会保留。

@@ -2,7 +2,7 @@
 param([Parameter(Mandatory=$true)][string]$Shell)
 $ErrorActionPreference='Stop'
 $Shell=(Resolve-Path $Shell).Path
-$sample=Join-Path (Split-Path $Shell) 'Jade-Sample-v0.1.1.zip'
+$sample=Join-Path (Split-Path $Shell) 'Jade-v0.1.0.zip'
 $work=Join-Path $env:TEMP ('Jade '+[guid]::NewGuid().ToString('N'))
 $key='HKCU:\Software\NeXTELCAS\LonghornShell'
 function Read-Pack {
@@ -15,6 +15,16 @@ function Test-Media([string]$path,[int]$expected) {
 }
 $before=Read-Pack
 try {
+    Test-Media '@jade' 15
+    Test-Media $sample 15
+    New-Item -ItemType Directory -Path $work -Force | Out-Null
+    $bad=Join-Path $work 'bad.zip'
+    Set-Content $bad 'invalid archive'
+    Test-Media $bad 0
+    $corrupt=[IO.File]::ReadAllBytes($sample)
+    $corrupt[[int]($corrupt.Length/2)]=$corrupt[[int]($corrupt.Length/2)] -bxor 32
+    [IO.File]::WriteAllBytes($bad,$corrupt)
+    Test-Media $bad 0
     Expand-Archive -LiteralPath $sample -DestinationPath $work
     $pack=Join-Path $work 'Jade'
     Test-Media $pack 15
@@ -29,7 +39,7 @@ try {
     Set-Content "$pack\sounds\menu.wav" 'not a wave'
     Test-Media $pack 0
     if((Read-Pack) -ne $before){ throw 'ResourceFolder changed during read-only scan' }
-    Write-Host 'PASS sample pack, loose wallpaper, missing path, corrupt media, slot names and read-only scan'
+    Write-Host 'PASS embedded Jade, ZIP, corrupt archive, sample pack, loose wallpaper, missing path, corrupt media, slot names and read-only scan'
 } finally {
     if(Test-Path $work){ Remove-Item -LiteralPath $work -Force -Recurse }
 }

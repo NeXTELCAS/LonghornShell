@@ -11,7 +11,6 @@
 | Report an issue | [Feedback and privacy](feedback.en.md) |
 | Compile, generate the sample or run checks | [Build and test](build.en.md) |
 
-## Release history
+## Release notes
 
-- [v0.1.1 · Local resources and Jade sample pack](v0.1.1.en.md)
-- [v0.1.0 · First public preview](v0.1.0.en.md)
+[v0.1.0 · Built-in Jade and ZIP import](v0.1.0.en.md)

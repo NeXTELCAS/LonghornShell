@@ -1,9 +1,10 @@
 #include <windows.h>
 1 ICON "LonghornShell.ico"
 1 RT_MANIFEST "LonghornShell.manifest"
+701 RCDATA "../dist/Jade-v0.1.0.zip"
 1 VERSIONINFO
-FILEVERSION 0,1,1,4074
-PRODUCTVERSION 0,1,1,4074
+FILEVERSION 0,1,0,4074
+PRODUCTVERSION 0,1,0,4074
 FILEOS 0x40004
 FILETYPE 0x1
 BEGIN
@@ -13,9 +14,9 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "NeXTELCAS"
       VALUE "FileDescription", "Longhorn Shell (build 4074 desktop for Windows 11)"
-      VALUE "FileVersion", "0.1.1.4074"
+      VALUE "FileVersion", "0.1.0.4074"
       VALUE "ProductName", "Longhorn 4074 for Windows 11"
-      VALUE "ProductVersion", "0.1.1"
+      VALUE "ProductVersion", "0.1.0"
       VALUE "OriginalFilename", "LonghornShell.exe"
       VALUE "LegalCopyright", "Copyright (c) 2026 NeXTELCAS"
     END

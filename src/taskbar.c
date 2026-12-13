@@ -555,6 +555,7 @@ static BOOL CALLBACK maxmode_enum(HWND h, LPARAM lp)
 }
 
 static void sidebar_paint(void);
+static void reload_slides(void);
 static void sidebar_set_open(BOOL on);
 static void tiles_pop(int cell);
 static void volume_popup(int x, int y);
@@ -1043,6 +1044,16 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         }
         return 0;
     case WM_APP_RELOAD: {
+        if (wp==1 && !g_demo) {
+            pack_load();
+            img_free(&g_img_flag);
+            img_load(L"startflag",&g_img_flag);
+            make_flag_glow();
+            img_free(&g_ico_folder);
+            img_load(L"m-folder",&g_ico_folder);
+            reload_slides();
+            if (g_sidebar_on) sidebar_paint();
+        }
         /* Longhorn Settings changed something */
         BOOL sidebar_was = cfg.sidebar, top_was = cfg.sidebar_top, wm_was = cfg.watermark;
         BOOL was_hidden = cfg.hide_win_taskbar, frames = cfg.frames;

@@ -2,15 +2,19 @@
 
 [简体中文](resources.md) · [All guides](README.en.md) · [Project](../README.en.md)
 
-Since v0.1.1 you can link a folder of trusted media that you have permission to use. Import works offline. The shell remembers the folder path and leaves your files in place.
+**Jade** is active by default on a fresh profile. Existing linked folders take priority. Use trusted media that you have permission to use.
 
-## Try the Jade sample
+## Switch packs in Longhorn Control
 
-1. [Download the sample ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Jade-Sample-v0.1.1.zip), [verify its hash](../README.en.md) and choose **Extract All** in Windows.
-2. Open **Start → Longhorn Control → Import Longhorn Resources**. Select **Jade**, the folder containing the four subfolders. You can also search Settings for `Import`.
-3. Expect one wallpaper, two Sidebar images, one icon and one sound. Select **Yes** to link the folder or **No** to keep your preferences.
-4. Preview thumbnails under **Win+I → Personalization → Imported wallpapers**. Selecting a picture and confirming changes your Windows background. This step is optional.
-5. Close all Longhorn folder and Settings windows, exit the shell and launch the EXE again. Look for a teal star on Start and two new slides in the Sidebar. Menu audio depends on your sound settings and device.
+1. Open **Start → Longhorn Control**. The **Resource packs** section shows the active selection and media counts.
+2. Choose **Import ZIP...** and select a local archive directly. **Link folder...** reads files in place instead. Keep a linked folder at its original path.
+3. Check the counts and choose **Yes**. The Start icon, Sidebar slides and sound selection refresh without restarting. Cancel to keep the previous pack.
+4. Select **Choose wallpaper...** and click a thumbnail to set a Windows background. This requires separate confirmation and persists when the shell exits.
+5. Select **Use Jade** to restore the bundled pack. It includes a wallpaper, two slides, a Start icon and a menu sound.
+
+## ZIP requirements
+
+Use a standard unencrypted ZIP (stored or Deflate, UTF-8 names) with up to 512 entries. Both the archive and total imported data must fit within 128 MiB. Place the following folders at the archive root or under a single pack folder. Use one file per icon slot. ZIP pictures follow archive order. The optional [Jade template](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.0/Jade-v0.1.0.zip) shows the layout.
 
 ## Create a pack
 
@@ -36,10 +40,10 @@ Supported icon names without extensions are `start`, `computer`, `documents`, `p
 
 Supported sound names without extensions are `menu`, `nav`, `balloon`, `sidebar-open`, `sidebar-close`, `logoff`, `shutdown`. Use `nav.wav` for folder navigation.
 
-## Troubleshooting and reset
+## Storage and recovery
 
-- Use a regular folder on a local fixed disk. Avoid ZIP files, network shares, links, online-only files and long paths. Each picture folder is scanned up to 2,048 entries without recursion. Images are limited to 16,384 pixels per side and 64 megapixels. Extreme aspect ratios may not preview.
-- If you move the pack, import it again. A failed import keeps the previous selection. Missing icons and sounds fall back to built-in or system resources.
-- Choose **Longhorn Control → Use defaults**, confirm, close all Longhorn windows and restart the shell. Your files stay in place. A wallpaper you applied persists in Windows. Change it in **Settings → Personalization → Background**.
+ZIP imports keep local media copies under `%LOCALAPPDATA%\LonghornShellPortable\Packs`. You can move the original ZIP after import. Switching packs leaves prior copies in place, including wallpapers Windows may still use. Folder links only store the source path.
 
-The [sample generator](../tools/sample-pack.py) produces original media under [Apache-2.0](../LICENSE). Leave restricted third-party media out of public reports.
+Use a local fixed disk and short paths. Avoid network drives, links and online-only files. The folder scanner checks at most 2,048 entries per picture directory without recursion. Images are limited to 16,384 pixels per side and 64 megapixels. If a ZIP fails, check file types or extract it yourself and link its folder. To change your wallpaper, open Windows **Settings → Personalization → Background**.
+
+The [Jade generator](../tools/sample-pack.py) creates original media under [Apache-2.0](../LICENSE).

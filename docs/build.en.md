@@ -10,7 +10,7 @@ python3 tools/verify.py
 (cd dist && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-The build cross-compiles x64 and ARM64 executables, generates the Jade sample ZIP with `tools/sample-pack.py` and writes `dist/SHA256SUMS.txt`. Verification checks the PE target, GUI subsystem, version, manifest, selected strings and checksums. It cannot confirm desktop behavior.
+The build generates the Jade ZIP with `tools/sample-pack.py`, embeds it in the x64 and ARM64 executables and writes `dist/SHA256SUMS.txt`. Verification checks the PE target, GUI subsystem, version, manifest, selected strings and checksums. It cannot confirm desktop behavior.
 
 The application icon is included in source. To regenerate it, run `node tools/icon.mjs`. The renderer in `src/artwork.h` uses native stock icons and draws the decorative backgrounds. No Windows disc or external art pack is needed.
 
@@ -19,7 +19,7 @@ The application icon is included in source. To regenerate it, run `node tools/ic
 To generate the README scene on Windows, run this in the project folder. The renderer uses demo data and writes a bitmap to the specified path.
 
 ```powershell
-.\dist\LonghornShell-v0.1.1-x64.exe "/preview=$PWD\preview.bmp"
+.\dist\LonghornShell-v0.1.0-x64.exe "/preview=$PWD\preview.bmp"
 ```
 
 ### Repeatable Windows checks
@@ -27,7 +27,7 @@ To generate the README scene on Windows, run this in the project folder. The ren
 Use a disposable English Windows 11 VM with a clean user profile and default settings. Close other programs and leave the test session in the foreground. Choose the EXE for the test architecture.
 
 ```powershell
-$exe = (Resolve-Path .\dist\LonghornShell-v0.1.1-arm64.exe).Path
+$exe = (Resolve-Path .\dist\LonghornShell-v0.1.0-arm64.exe).Path
 .\tools\test-resources.ps1 -Shell $exe
 .\tools\test-glass.ps1 -Shell $exe
 .\tools\test-desktop.ps1 -Shell $exe -DisposableVM
@@ -47,4 +47,4 @@ Before a release, test on Windows 11 x64 and ARM64 using a separate user account
 - Check the exit menu with the Sidebar both visible and hidden. Verify that Windows shortcuts, title bars and taskbar auto-hide return to their previous state.
 - Test `/restore` and a second launch. Confirm that signing in again does not launch the portable shell automatically.
 
-- Follow the [import guide](resources.en.md), cancel the picker, preview a wallpaper, restart with the sample and disconnect it. Verify that original files are unchanged.
+- Follow the [import guide](resources.en.md), cancel the picker, preview a wallpaper, check live refresh and switch back to Jade. Verify that original files are unchanged.

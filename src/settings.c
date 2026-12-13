@@ -11,7 +11,7 @@
  * Part of LonghornShell.exe; included by main.c after explorer.c.
  */
 
-#define LH_SHELL_VERSION L"0.1.1"
+#define LH_SHELL_VERSION L"0.1.0"
 
 enum { SP_HOME, SP_SYSTEM, SP_DEVICES, SP_NETWORK, SP_APPEARANCE, SP_PROGRAMS, SP_USERS, SP_TIME, SP_GAMING, SP_ACCESS, SP_PRIVACY, SP_UPDATE, SP_LONGHORN, SP_SOUNDS, SP_ABOUT, SP_COUNT };
 
@@ -59,17 +59,19 @@ static const SetDef SET_DEFS[] = {
     { SP_HOME, SD_PAGE, L"Desktop and glass settings", NULL, SP_LONGHORN },
 
     /* ---- Longhorn */
+    { SP_LONGHORN, SD_HEAD, L"Resource packs" },
+    { SP_LONGHORN, SD_INFO, L"Active", NULL, 0, L"resources" },
+    { SP_LONGHORN, SD_BUTTON, L"Import ZIP...", NULL, 0, L"import" },
+    { SP_LONGHORN, SD_BUTTON, L"Link folder...", NULL, 0, L"folder" },
+    { SP_LONGHORN, SD_BUTTON, L"Use Jade", NULL, 0, L"reset" },
+    { SP_LONGHORN, SD_NOTE, L"Icons, slides and sounds update immediately. Pick a background separately." },
+    { SP_LONGHORN, SD_BUTTON, L"Choose wallpaper...", NULL, 0, L"gallery" },
     { SP_LONGHORN, SD_HEAD, L"Glass of the Longhorn windows" },
     { SP_LONGHORN, SD_RADIO, L"Clear Jade glass (no blur)", L"GlassBlur", 0, NULL, 0 },
     { SP_LONGHORN, SD_RADIO, L"Blurred glass", L"GlassBlur", 1, NULL, 0 },
     { SP_LONGHORN, SD_RADIO, L"Frosted glass (the acrylic of Windows)", L"GlassBlur", 2, NULL, 0 },
     { SP_LONGHORN, SD_CHECK, L"Use clear glass throughout Settings", L"SettingsGlass", 1 },
     { SP_LONGHORN, SD_CHECK, L"Use Jade colors on standard Windows title bars", L"JadeFrames", 1 },
-    { SP_LONGHORN, SD_HEAD, L"Local resources" },
-    { SP_LONGHORN, SD_BUTTON, L"Import Longhorn Resources", NULL, 0, L"import" },
-    { SP_LONGHORN, SD_BUTTON, L"Use defaults", NULL, 0, L"reset" },
-    { SP_LONGHORN, SD_INFO, L"Folder", NULL, 0, L"resources" },
-    { SP_LONGHORN, SD_NOTE, L"Choose wallpapers under Personalization. Restart Longhorn Shell to refresh icons, slides and sounds." },
     { SP_LONGHORN, SD_HEAD, L"Clear Jade options" },
     { SP_LONGHORN, SD_CHECK, L"Translucent folder and Control Panel panes", L"GlassPanes", 0 },
     { SP_LONGHORN, SD_CHECK, L"Translucent dark title bar when maximized", L"GlassMaximized", 0 },
@@ -160,6 +162,9 @@ static const SetDef SET_DEFS[] = {
     { SP_NETWORK, SD_TASK, L"Network Connections", NULL, 0, L"ncpa.cpl" },
     { SP_NETWORK, SD_TASK, L"Internet Options", NULL, 0, L"inetcpl.cpl" },
 
+    { SP_APPEARANCE, SD_HEAD, L"Pack wallpapers" },
+    { SP_APPEARANCE, SD_BUTTON, L"Import ZIP...", NULL, 0, L"import" },
+    { SP_APPEARANCE, SD_WALLS, L"Wallpaper gallery" },
     { SP_APPEARANCE, SD_TASK, L"Background", NULL, 0, L"ms-settings:personalization-background" },
     { SP_APPEARANCE, SD_TASK, L"Colors", NULL, 0, L"ms-settings:colors" },
     { SP_APPEARANCE, SD_TASK, L"Themes", NULL, 0, L"ms-settings:themes" },
@@ -171,9 +176,6 @@ static const SetDef SET_DEFS[] = {
     { SP_APPEARANCE, SD_TASK, L"Fonts", NULL, 0, L"ms-settings:fonts" },
     { SP_APPEARANCE, SD_TASK, L"Device usage", NULL, 0, L"ms-settings:deviceusage" },
     { SP_APPEARANCE, SD_PAGE, L"Longhorn glass", NULL, SP_LONGHORN },
-    { SP_APPEARANCE, SD_HEAD, L"Imported wallpapers" },
-    { SP_APPEARANCE, SD_BUTTON, L"Import Longhorn Resources", NULL, 0, L"import" },
-    { SP_APPEARANCE, SD_WALLS, L"Wallpaper gallery" },
     { SP_APPEARANCE, SD_HEAD, L"More personalization options" },
     { SP_APPEARANCE, SD_TASK, L"Display Properties...", NULL, 0, L"lh:props:desktop" },
     { SP_APPEARANCE, SD_TASK, L"Choose a screen saver", NULL, 0, L"control.exe|desk.cpl,,@screensaver" },
@@ -370,7 +372,10 @@ static void set_fact(const wchar_t *what, wchar_t *out, int n)
     out[0] = 0;
     static const wchar_t *const NT = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
     if (!wcscmp(what,L"resources")) {
-        str_copy(out,pack.root[0]?pack.root:L"Built-in resources",n);
+        if (!pack.root[0]) str_copy(out,L"Built-in graphics",n);
+        else _snwprintf(out,n,L"%s  ·  %d background%s, %d slide%s, %d icon%s, %d sound%s",
+            pack.jade?L"Jade":L"Custom",pack.nw,pack.nw==1?L"":L"s",pack.ns,pack.ns==1?L"":L"s",
+            pack.ni,pack.ni==1?L"":L"s",pack.na,pack.na==1?L"":L"s");
         return;
     }
     if (g_ex_shots && !wcscmp(what, L"name")) { str_copy(out, L"JADE-PC", n); return; }
@@ -438,10 +443,12 @@ static Img *set_wall_thumb(int i, int w, int h)
     return wl->thumb.px ? &wl->thumb : NULL;
 }
 
-static void set_resources(HWND owner,BOOL reset)
+static void set_resources(HWND owner,const wchar_t *action)
 {
     if (g_demo || g_shotdir[0]) return;
+    BOOL reset=!wcscmp(action,L"reset"), zip=!wcscmp(action,L"import");
     const wchar_t *title=L"Longhorn Resources";
+    PackStage tmp={0};
     ResourcePack *next=calloc(1,sizeof(*next));
     if (!next) return;
     if (!reset) {
@@ -453,8 +460,11 @@ static void set_resources(HWND owner,BOOL reset)
             MessageBoxW(owner,L"Windows could not open the folder picker.",title,MB_ICONERROR);
             goto done;
         }
-        IFileOpenDialog_SetTitle(dlg,L"Select a local resource pack or wallpaper folder");
-        IFileOpenDialog_SetOptions(dlg,FOS_PICKFOLDERS|FOS_FORCEFILESYSTEM|FOS_PATHMUSTEXIST|FOS_DONTADDTORECENT);
+        IFileOpenDialog_SetTitle(dlg,zip?L"Import a resource pack":L"Link a local resource folder");
+        COMDLG_FILTERSPEC types[]={{L"Resource packs (*.zip)",L"*.zip"}};
+        if (zip) IFileOpenDialog_SetFileTypes(dlg,1,types);
+        IFileOpenDialog_SetOptions(dlg,(zip?FOS_FILEMUSTEXIST:FOS_PICKFOLDERS)|FOS_FORCEFILESYSTEM|FOS_PATHMUSTEXIST|FOS_DONTADDTORECENT);
+        IFileOpenDialog_SetOkButtonLabel(dlg,zip?L"Import":L"Link folder");
         if (SUCCEEDED(IFileOpenDialog_Show(dlg,owner)) && SUCCEEDED(IFileOpenDialog_GetResult(dlg,&item))) {
             IShellItem_GetDisplayName(item,SIGDN_FILESYSPATH,&path);
             IShellItem_Release(item);
@@ -462,17 +472,26 @@ static void set_resources(HWND owner,BOOL reset)
         IFileOpenDialog_Release(dlg);
         if (!path) goto done;
         HCURSOR old=SetCursor(LoadCursorW(NULL,IDC_WAIT));
-        BOOL ok=pack_scan(next,path,TRUE);
+        BOOL ok=zip?pack_archive(next,path,&tmp):pack_scan(next,path,TRUE);
+        wchar_t source[MAX_PATH];
+        str_copy(source,path,MAX_PATH);
         SetCursor(old);
         CoTaskMemFree(path);
         if (!ok) {
-            MessageBoxW(owner,L"No usable media found. Choose an extracted folder on a local disk with JPG or PNG pictures, or wallpapers, sidebar, icons and sounds subfolders. Shorten long paths and avoid links.",title,MB_ICONWARNING);
+            MessageBoxW(owner,zip?L"Could not import this ZIP. Use a local, unencrypted ZIP with supported pictures, icons or WAV files (128 MiB maximum). Check the pack layout and file formats.":L"Choose a local folder containing JPG or PNG pictures or a supported resource pack.",title,MB_ICONWARNING);
             goto done;
         }
-        wchar_t prompt[768];
-        _snwprintf(prompt,ARRAYSIZE(prompt),L"%s\n\nWallpapers: %d     Sidebar pictures: %d\nIcons: %d     Sounds: %d\n\nLink this folder? Only use trusted media you have permission to use. Your wallpaper will not change.\n\nClose all Longhorn windows and restart the shell to refresh the desktop.",next->root,next->nw,next->ns,next->ni,next->na);
+        wchar_t prompt[800];
+        _snwprintf(prompt,ARRAYSIZE(prompt),L"%s\n\nWallpapers: %d     Sidebar pictures: %d\nIcons: %d     Sounds: %d\n\n%s\nYour wallpaper will stay as it is. Use only trusted media.",source,next->nw,next->ns,next->ni,next->na,
+            zip?L"Keep a local copy of these resources and apply now?":L"Link this folder and apply now? Keep the folder in place.");
         if (MessageBoxW(owner,prompt,title,MB_YESNO|MB_ICONQUESTION)!=IDYES) goto done;
-    } else if (MessageBoxW(owner,L"Disconnect this pack and use built-in resources? Your files and Windows wallpaper will stay as they are. Close all Longhorn windows and restart the shell to refresh the desktop.",title,MB_YESNO|MB_ICONQUESTION)!=IDYES) goto done;
+    } else {
+        if (MessageBoxW(owner,L"Switch to the built-in Jade pack? Your wallpaper and files will stay as they are.",title,MB_YESNO|MB_ICONQUESTION)!=IDYES) goto done;
+        if (!pack_jade(next)) {
+            MessageBoxW(owner,L"Could not load Jade. Check your local application data folder.",title,MB_ICONERROR);
+            goto done;
+        }
+    }
     LONG result=reset ? RegDeleteKeyValueW(HKEY_CURRENT_USER,REG_KEY,PACK_VALUE)
         : RegSetKeyValueW(HKEY_CURRENT_USER,REG_KEY,PACK_VALUE,REG_SZ,next->root,(DWORD)((wcslen(next->root)+1)*sizeof(wchar_t)));
     if (result!=ERROR_SUCCESS && !(reset && result==ERROR_FILE_NOT_FOUND)) {
@@ -483,7 +502,17 @@ static void set_resources(HWND owner,BOOL reset)
     memset(g_walls,0,sizeof(g_walls));
     g_nwalls=-1;
     pack=*next;
+    tmp.root[0]=0; /* The selected ZIP is now retained for this user. */
+    for (int i=0;i<SP_COUNT;i++) {
+        img_free(&g_set_icon[i]);
+        g_set_icon_tried[i]=FALSE;
+    }
+    img_free(&g_ico_folder);
+    img_load(L"m-folder",&g_ico_folder);
+    HWND taskbar=FindWindowW(L"LonghornPortableTaskbar",NULL);
+    if (taskbar) PostMessageW(taskbar,WM_APP_RELOAD,1,0);
 done:
+    stage_drop(&tmp);
     free(next);
 }
 
@@ -545,7 +574,7 @@ static void set_paint(ExWin *e, Canvas *c, int ox, int oy, int w)
         y += S(26);
         for (int i = 0; i < SP_COUNT + SET_NDEFS; ++i) {
             const SetDef *d = i < SP_COUNT ? NULL : &SET_DEFS[i - SP_COUNT];
-            if (d && !(d->page==SP_LONGHORN && d->type==SD_BUTTON && !wcscmp(d->target,L"import")) && (d->page == SP_HOME || (d->type != SD_TASK && d->type != SD_CHECK && d->type != SD_RADIO))) continue;
+            if (d && !(d->page==SP_LONGHORN && d->type==SD_BUTTON && (!wcscmp(d->target,L"import") || !wcscmp(d->target,L"folder") || !wcscmp(d->target,L"reset"))) && (d->page == SP_HOME || (d->type != SD_TASK && d->type != SD_CHECK && d->type != SD_RADIO))) continue;
             const wchar_t *label = d ? d->label : SET_PAGES[i].name;
             if (!StrStrIW(label, e->search.s)) continue;
             int cat = d ? d->page : i;
@@ -617,8 +646,9 @@ static void set_paint(ExWin *e, Canvas *c, int ox, int oy, int w)
         case SD_INFO: {
             wchar_t v[300];
             set_fact(d->target, v, 300);
-            text_at(c, f, d->label, x0, y, S(120), S(18), DT_SINGLELINE | DT_VCENTER, 0xFF6D6D6D);
-            text_at(c, f, v[0] ? v : L"-", x0 + S(124), y, w - S(126), S(18), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF000000);
+            int labelw=S(!wcscmp(d->target,L"resources")?52:120);
+            text_at(c, f, d->label, x0, y, labelw, S(18), DT_SINGLELINE | DT_VCENTER, 0xFF6D6D6D);
+            text_at(c, f, v[0] ? v : L"-", x0 + labelw + S(4), y, w - labelw - S(6), S(18), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF000000);
             y += S(20);
             break;
         }
@@ -781,7 +811,11 @@ static void set_link_do(ExWin *e, int kind, int arg)
         set_run_target(d->target);
         break;
     case SL_BUTTON:
-        if (!wcscmp(d->target,L"import") || !wcscmp(d->target,L"reset")) set_resources(e->h,!wcscmp(d->target,L"reset"));
+        if (!wcscmp(d->target,L"import") || !wcscmp(d->target,L"reset") || !wcscmp(d->target,L"folder")) set_resources(e->h,d->target);
+        else if (!wcscmp(d->target,L"gallery")) {
+            ExLoc loc={LK_SETTINGS,SP_APPEARANCE,NULL,0};
+            ex_navigate(e,&loc,TRUE);
+        }
         else if (!wcscmp(d->target, L"control")) open_control();
         else if (!wcscmp(d->target, L"about")) about_open();
         else if (!wcscmp(d->target, L"classic") || !wcscmp(d->target, L"modern")) {

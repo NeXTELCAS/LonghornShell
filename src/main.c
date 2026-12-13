@@ -691,7 +691,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
         /* Inspect media without changing preferences or starting a desktop. */
         if (!_wcsnicmp(a,L"/checkresources=",16)) {
             HRESULT hr=CoInitializeEx(NULL,COINIT_APARTMENTTHREADED);
-            pack_scan(&pack,a+16,TRUE);
+            PackStage tmp={0};
+            if (!_wcsicmp(a+16,L"@jade")) pack_jade(&pack);
+            else if (!_wcsicmp(PathFindExtensionW(a+16),L".zip")) {
+                if (!pack_archive(&pack,a+16,&tmp)) memset(&pack,0,sizeof(pack));
+                stage_drop(&tmp);
+            } else pack_scan(&pack,a+16,TRUE);
             int kinds=(pack.nw?1:0)|(pack.ns?2:0)|(pack.ni?4:0)|(pack.na?8:0);
             if (SUCCEEDED(hr)) CoUninitialize();
             LocalFree(argv);

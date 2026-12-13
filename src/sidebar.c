@@ -1224,14 +1224,12 @@ static void view_relayout(void)
     sidebar_paint();
 }
 
-static void tiles_init(void)
+static void reload_slides(void)
 {
-    tiles_load_order();
-    img_load(L"bubble1", &g_bubble1);
-    img_load(L"bubble2", &g_bubble2);
-    static const wchar_t *const TRAY[] = { L"t-ie", L"t-showdesk", L"t-net", L"t-vol", L"t-security", NULL };
-    for (int i = 0; i < 6; i++) if (TRAY[i]) img_load(TRAY[i], &g_tray_img[i]);
-    for (int k = 0; k < 9; k++) img_load(CELL_ICON[k], &g_cell_img[k]);
+    if (g_sb) KillTimer(g_sb,T_ANIM);
+    g_slide_next=-1;
+    g_slide_mix=0;
+    for (int i=0;i<g_nslides;i++) img_free(&g_slides[i]);
     g_nslides = 0;
     for (int i=0;i<pack.ns;i++)
         if (pack_image(pack.slides[i],320,192,&g_slides[g_nslides])) g_nslides++;
@@ -1241,6 +1239,17 @@ static void tiles_init(void)
         if (img_load(n, &g_slides[g_nslides])) g_nslides++;
     }
     g_slide_at = g_nslides ? (int)(GetTickCount() / 1000 % g_nslides) : 0;
+}
+
+static void tiles_init(void)
+{
+    tiles_load_order();
+    img_load(L"bubble1", &g_bubble1);
+    img_load(L"bubble2", &g_bubble2);
+    static const wchar_t *const TRAY[] = { L"t-ie", L"t-showdesk", L"t-net", L"t-vol", L"t-security", NULL };
+    for (int i = 0; i < 6; i++) if (TRAY[i]) img_load(TRAY[i], &g_tray_img[i]);
+    for (int k = 0; k < 9; k++) img_load(CELL_ICON[k], &g_cell_img[k]);
+    reload_slides();
     g_feed_at = (int)(GetTickCount() / 7000 % 4) * 2;
 }
 

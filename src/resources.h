@@ -7,6 +7,7 @@ typedef struct {
     wchar_t walls[40][MAX_PATH], slides[20][MAX_PATH];
     wchar_t icons[16][MAX_PATH], sounds[12][MAX_PATH];
     int nw, ns, ni, na;
+    BOOL jade;
 } ResourcePack;
 static ResourcePack pack;
 static const struct { const wchar_t *slot, *file; } pack_icon[] = {
@@ -158,9 +159,13 @@ static const wchar_t *pack_audio(const wchar_t *name)
     return NULL;
 }
 
+#include "packzip.h"
+
 static void pack_load(void)
 {
     wchar_t root[MAX_PATH];
-    if (!g_demo && !g_shotdir[0] && reg_str(PACK_VALUE,root,MAX_PATH,L"") && *root)
-        pack_scan(&pack,root,FALSE);
+    memset(&pack,0,sizeof(pack));
+    if (g_demo || g_shotdir[0]) return;
+    if (reg_str(PACK_VALUE,root,MAX_PATH,L"") && *root && pack_scan(&pack,root,FALSE)) return;
+    if (!pack_jade(&pack)) memset(&pack,0,sizeof(pack));
 }

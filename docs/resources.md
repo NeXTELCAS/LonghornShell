@@ -2,15 +2,19 @@
 
 [English](resources.en.md) · [文档目录](README.md) · [项目首页](../README.md)
 
-从 v0.1.1 起，Longhorn Shell 可以读取你指定的本地文件夹。无需联网，程序只保存文件夹路径。仅使用可信且有权使用的素材。
+首次使用默认启用内置 **Jade**。如果已有自定义文件夹，会优先保留原来的选择。请只使用可信且有权使用的素材。
 
-## 试用 Jade 示例包
+## 在管理面板切换素材
 
-1. 下载 [Jade 示例包](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Jade-Sample-v0.1.1.zip)，按[首页](../README.md)说明核对 SHA-256。右键单击 ZIP，选择“全部解压”。
-2. 选择 **Start → Longhorn Control → Import Longhorn Resources**，选中解压后包含四个子目录的 **Jade** 文件夹。也可在设置里搜索 `Import`。
-3. 核对数量。示例应有 1 张壁纸、2 张侧边栏图片、1 个图标和 1 个声音。选 **Yes** 关联，选 **No** 保留原配置。
-4. 到 **Win+I → Personalization → Imported wallpapers** 预览壁纸。点缩略图并确认后才会更改 Windows 桌面背景。无需更换壁纸也能使用其他素材。
-5. 关闭所有 Longhorn 文件夹和设置窗口，退出外壳，再次启动 EXE。开始按钮会变成青色星芒图标，侧边栏轮播示例图片。菜单音效受声音设置和设备影响。
+1. 打开 **Start → Longhorn Control**，顶部 **Resource packs** 显示当前素材类型与数量。
+2. 点击 **Import ZIP...**，直接选本地 ZIP，无需解压。也可选择 **Link folder...** 关联本地文件夹，这种方式需要保持文件夹路径不变。
+3. 查看识别数量，选 **Yes**。开始按钮、侧边栏轮播图和音效立即更新，无需重启。取消会保留原设置。
+4. 点击 **Choose wallpaper...**，选择壁纸缩略图后单独确认。已应用的壁纸会在退出后保留。
+5. 通过 **Use Jade** 切回内置包。Jade 含 1 张壁纸、2 张轮播图、1 个开始图标和 1 个菜单音效。
+
+## ZIP 格式
+
+使用未加密的标准 ZIP，采用存储或 Deflate 压缩，文件名用 UTF-8。条目不超过 512 个，压缩包大小与导入素材解压后的总大小分别不超过 128 MiB。下列目录可以放在压缩包根目录或同一个外层文件夹下。每个图标位置仅保留一个文件，ZIP 内图片按归档顺序排列。可参考 [Jade 模板](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.0/Jade-v0.1.0.zip)。
 
 ## 制作自己的素材包
 
@@ -36,10 +40,10 @@ Jade/
 
 音效文件名（省略扩展名）为 `menu`, `nav`, `balloon`, `sidebar-open`, `sidebar-close`, `logoff`, `shutdown`。例如 `nav.wav` 用于文件夹导航。
 
-## 遇到问题或恢复默认
+## 存储和恢复
 
-- 请选择本地固定磁盘上的普通文件夹。不要选择 ZIP 本身、网络共享、链接或仅联机的云文件。路径过长时，请移到较短的路径。每个图片目录最多检查 2,048 项，不递归查找。图片最长边不超过 16,384 像素，总像素不超过 6,400 万，极端宽高比可能无法预览。
-- 移动素材包后请重新导入。识别不到素材时不会覆盖原配置。缺少的图标和音效沿用内置或系统资源。
-- 在 **Longhorn Control → Use defaults** 中确认，关闭所有 Longhorn 窗口并重启外壳。源文件会保留。已应用的壁纸由 Windows 保存，请在 **设置 → 个性化 → 背景** 中切换回来。
+导入 ZIP 会在 `%LOCALAPPDATA%\LonghornShellPortable\Packs` 保存媒体副本。成功后可移动原 ZIP。切换素材时会保留旧副本，以免影响 Windows 仍在使用的壁纸。关联文件夹只记录路径。
 
-示例包由[生成脚本](../tools/sample-pack.py)创建，按 [Apache-2.0](../LICENSE) 发布。请勿把无权分发的图片或声音附在公开反馈中。
+请选择本地固定磁盘，避免网络驱动器、过长路径、链接和仅联机的云文件。每个图片目录最多扫描 2,048 项，不递归查找。图片最长边不超过 16,384 像素，总像素不超过 6,400 万。ZIP 导入失败可核对格式，或自行解压后关联目录。需要换回壁纸时，打开 Windows **设置 → 个性化 → 背景**。
+
+[Jade 生成脚本](../tools/sample-pack.py)创建的原创素材按 [Apache-2.0](../LICENSE) 发布。
