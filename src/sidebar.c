@@ -1233,7 +1233,9 @@ static void tiles_init(void)
     for (int i = 0; i < 6; i++) if (TRAY[i]) img_load(TRAY[i], &g_tray_img[i]);
     for (int k = 0; k < 9; k++) img_load(CELL_ICON[k], &g_cell_img[k]);
     g_nslides = 0;
-    for (int i = 1; i <= 20 && g_nslides < 24; i++) {
+    for (int i=0;i<pack.ns;i++)
+        if (pack_image(pack.slides[i],320,192,&g_slides[g_nslides])) g_nslides++;
+    if (!g_nslides) for (int i = 1; i <= 20 && g_nslides < 24; i++) {
         wchar_t n[16];
         _snwprintf(n, 16, L"slide%02d", i);
         if (img_load(n, &g_slides[g_nslides])) g_nslides++;

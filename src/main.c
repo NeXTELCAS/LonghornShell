@@ -66,6 +66,7 @@
 #include "menu.c"
 #include "frame.c"
 #include "ui.c"
+#include "resources.h"
 #include "exdata.c"
 #include "explorer.c"
 #include "settings.c"
@@ -584,6 +585,7 @@ static int explorer_main(const wchar_t *mode, const wchar_t *arg)
     }
     SetUnhandledExceptionFilter(explorer_crash_filter);
     OleInitialize(NULL);
+    pack_load();
     INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_STANDARD_CLASSES };
     InitCommonControlsEx(&icc);
     g_scr_w = GetSystemMetrics(SM_CXSCREEN);
@@ -686,6 +688,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     for (int i = 1; argv && i < argc; i++) {
         const wchar_t *a = argv[i];
+        /* Inspect media without changing preferences or starting a desktop. */
+        if (!_wcsnicmp(a,L"/checkresources=",16)) {
+            HRESULT hr=CoInitializeEx(NULL,COINIT_APARTMENTTHREADED);
+            pack_scan(&pack,a+16,TRUE);
+            int kinds=(pack.nw?1:0)|(pack.ns?2:0)|(pack.ni?4:0)|(pack.na?8:0);
+            if (SUCCEEDED(hr)) CoUninitialize();
+            LocalFree(argv);
+            return 16+kinds;
+        }
         if (!_wcsicmp(a, L"/explorer") || !_wcsicmp(a, L"/cpl") || !_wcsicmp(a, L"/settings") || !_wcsicmp(a, L"/about") || !_wcsicmp(a, L"/properties")) {
             /* the rest of the line is the place to open; a folder handler may pass it in pieces */
             ex_mode = !_wcsicmp(a, L"/explorer") ? L"/explorer" : !_wcsicmp(a, L"/cpl") ? L"/cpl" : !_wcsicmp(a, L"/settings") ? L"/settings" : !_wcsicmp(a, L"/properties") ? L"/properties" : L"/about";
@@ -764,6 +775,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     }
 
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    pack_load();
     INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_STANDARD_CLASSES };
     InitCommonControlsEx(&icc);
     LOG(L"Longhorn shell starting in %s%s", g_dir, g_demo ? L" (demo)" : L"");

@@ -19,12 +19,14 @@ static BOOL wic_cover(const wchar_t *path, IStream *data, int w, int h, Img *out
         SUCCEEDED(IWICBitmapDecoder_GetFrame(dec, 0, &fr)) && fr) {
         UINT iw = 0, ih = 0;
         IWICBitmapFrameDecode_GetSize(fr, &iw, &ih);
-        if (iw && ih) {
+        if (iw && ih && iw<=16384 && ih<=16384 && (UINT64)iw*ih<=64000000 &&
+            w>0 && h>0 && w<=16384 && h<=16384) {
             double k = (double)w / iw > (double)h / ih ? (double)w / iw : (double)h / ih;
             UINT sw = (UINT)(iw * k + .5), sh = (UINT)(ih * k + .5);
             if (sw < 1) sw = 1;
             if (sh < 1) sh = 1;
-            if (SUCCEEDED(IWICImagingFactory_CreateBitmapScaler(fac, &sc)) && sc &&
+            if (sw<=16384 && sh<=16384 && (UINT64)sw*sh<=16777216 &&
+                SUCCEEDED(IWICImagingFactory_CreateBitmapScaler(fac, &sc)) && sc &&
                 SUCCEEDED(IWICBitmapScaler_Initialize(sc, (IWICBitmapSource *)fr, sw, sh, WICBitmapInterpolationModeFant)) &&
                 SUCCEEDED(IWICImagingFactory_CreateFormatConverter(fac, &cv)) && cv &&
                 SUCCEEDED(IWICFormatConverter_Initialize(cv, (IWICBitmapSource *)sc, &LH_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, NULL, 0, WICBitmapPaletteTypeCustom))) {

@@ -62,10 +62,13 @@ static BOOL jade_symbol(Img *out, const wchar_t *name)
     return TRUE;
 }
 
+static BOOL pack_art(const wchar_t *name,Img *out);
+
 static BOOL img_load(const wchar_t *name, Img *out)
 {
     memset(out,0,sizeof(*out));
     if (!name || !*name) return FALSE;
+    if (pack_art(name,out)) return TRUE;
     if (!wcscmp(name,L"ex-band")) return jade_scene(out,4,TRUE);
     if (!wcscmp(name,L"aurora")) return jade_scene(out,0,FALSE);
     if (!wcsncmp(name,L"slide",5)) return jade_scene(out,_wtoi(name+5),FALSE);

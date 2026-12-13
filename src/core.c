@@ -164,9 +164,12 @@ static void str_copy(wchar_t *dst, const wchar_t *src, size_t n)
 
 static BOOL pt_in(const RECT *r, int x, int y) { return x >= r->left && x < r->right && y >= r->top && y < r->bottom; }
 
+static const wchar_t *pack_audio(const wchar_t *name);
 static void play_sound(const wchar_t *name, BOOL wait)
 {
     if (!cfg.sounds || g_demo || g_shotdir[0]) return;
+    const wchar_t *custom=pack_audio(name);
+    if (custom && PlaySoundW(custom,NULL,SND_FILENAME|SND_NODEFAULT|(wait?SND_SYNC:SND_ASYNC))) return;
     const wchar_t *event = !wcscmp(name, L"nav") ? L"Navigating" :
                            !wcscmp(name, L"menu") ? L"MenuPopup" :
                            !wcscmp(name, L"balloon") ? L"SystemNotification" : L"SystemAsterisk";
