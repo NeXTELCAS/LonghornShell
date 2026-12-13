@@ -10,7 +10,7 @@ Bring the look of Windows Longhorn build 4074 to Windows 11. Run one EXE to try 
 
 ## [Download v0.1.0](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.0)
 
-**Public preview** · Windows 11 · English interface · Unsigned binaries
+**Full release** · Windows 11 · English interface · Unsigned binaries
 
 This v0.1.0 is a reissue with new checksums. Verify your download against the current release. Save your work first. For an initial test, use a spare Windows account or a virtual machine. If another version of Longhorn Shell is running, exit it first.
 

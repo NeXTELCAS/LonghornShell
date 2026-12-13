@@ -10,7 +10,7 @@
 
 ## [下载 v0.1.0](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.0)
 
-**公开预览版** · Windows 11 · 英文界面 · EXE 尚未签名
+**正式版** · Windows 11 · 英文界面 · EXE 尚未签名
 
 先保存工作，本次 v0.1.0 已重新发布，旧文件的校验值已变更。请以当前发布页为准。首次体验建议使用测试账户或虚拟机。如果之前安装过 Longhorn Shell，请先退出正在运行的旧版。
 
