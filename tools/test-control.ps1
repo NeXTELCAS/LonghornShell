@@ -41,10 +41,11 @@ function Click-Control($id) {
 if ([ControlTest]::Find('LonghornControlWnd') -ne [IntPtr]::Zero -or
     [ControlTest]::Find('LonghornExplorer') -ne [IntPtr]::Zero) {throw 'Close Longhorn first'}
 $saved=@{}
-foreach($name in 'StartSearch','AllProgramsList','TaskbarSearch','TaskbarDesktops','TrayOnTaskbar','ClockOnTaskbar','NotificationCenter','GlassPanes','GlassMaximized') {
+foreach($name in 'RecommendLonghorn','StartSearch','AllProgramsList','TaskbarSearch','TaskbarDesktops','TrayOnTaskbar','ClockOnTaskbar','NotificationCenter','GlassPanes','GlassMaximized') {
     $saved[$name]=(Get-ItemProperty $key -Name $name -ErrorAction SilentlyContinue).$name
 }
 try {
+    New-ItemProperty $key RecommendLonghorn -PropertyType DWord -Value 0 -Force | Out-Null
     foreach($scale in 1,1.25,1.5,2) {
         New-ItemProperty $key LanguageZH -PropertyType DWord -Value 1 -Force | Out-Null
         $proc=Start-Process $control -ArgumentList ('/scale='+$scale.ToString([cultureinfo]::InvariantCulture)) -PassThru

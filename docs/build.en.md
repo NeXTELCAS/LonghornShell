@@ -54,3 +54,9 @@ Before a release, test on Windows 11 x64 and ARM64 using a separate user account
 - Follow the [import guide](resources.en.md), cancel the picker, preview a wallpaper, check live refresh and switch back to Jade. Verify that original files are unchanged.
 
 The control test uses 100%, 125%, 150% and 200% render scales. It checks three tabs, the nine visible preset switches and live language changes. It restores test preferences when finished. These tests leave the system DPI unchanged. Check mixed-DPI displays separately.
+
+## Check the original pack prompt
+
+1. Open Longhorn Control with Jade active. Choose Not now. The prompt should return on the next launch. Check Do not show again and dismiss it. Reopen the app and expect Overview. Re-enable recommendations in Resources.
+2. On a connected test machine, choose Download. Compare the ZIP in Downloads to the published SHA-256. Decline import and check that the current pack and wallpaper stay unchanged. Import the same ZIP manually and confirm. Reopen the app and check that it recognizes 4074 and skips the prompt.
+3. Check for the four-color Start flag with 4074 and built-in Jade. Both apps should keep the transparent Aero icon. The URL and SHA-256 are pinned in `src/theme_download.h`. When replacing the pack, check the file length, archive digest and media digest together.

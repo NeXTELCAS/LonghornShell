@@ -98,6 +98,11 @@ try {
         Wait-Until 'Longhorn Control' { [JadeTest]::FindWindow('LonghornControlWnd','Longhorn Control').ToInt64() -ne 0 }
         $panel=[JadeTest]::FindWindow('LonghornControlWnd','Longhorn Control')
         Start-Sleep -Milliseconds 800
+        $offer=[JadeTest]::FindWindow('#32770','Longhorn 4074')
+        if ($offer.ToInt64()) {
+            [void][JadeTest]::PostMessage($offer,16,0,0)
+            Wait-Until 'dismiss pack offer' { ![JadeTest]::IsWindowVisible($offer) }
+        }
         Check-Desktop
         if(!( [JadeTest]::GetDlgItem($panel,932).ToInt64() )){ throw 'Missing Import ZIP' }
         $second=Start-Process $Shell -PassThru

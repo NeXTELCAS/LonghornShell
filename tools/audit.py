@@ -2,6 +2,9 @@
 from pathlib import Path
 import re
 import json
+import hashlib
+import sys
+import zipfile
 
 root = Path(__file__).resolve().parents[1]
 source = root/'src'
@@ -32,6 +35,7 @@ for path in guides + list(root.glob('README*.md')):
         assert (docs/other).is_file() and '('+other+')' in text, path
     if path.name.startswith('README'):
         assert text.splitlines()[2].startswith('> **Longhorn '), path
+        assert 'study and research only' in text.splitlines()[2] or '仅供学习与研究使用' in text.splitlines()[2]
     for url in re.findall(r'\]\(([^)]+)\)', text):
         if '://' not in url:
             assert (path.parent/url.split('#')[0]).exists(), (path,url)
@@ -45,3 +49,20 @@ for path in root.glob('README*.md'):
         assert readme.count('(docs/'+image+')') == 1, path
     for arch in ('x64','arm64'):
         assert f'/download/v0.1.1/LonghornShell-v0.1.1-{arch}.zip' in readme
+    assert readme.index('docs/longhorn.png') < readme.index('docs/jade.png')
+
+# Optionally pass the original distribution ZIP. The app checks the exact archive
+# on download and the order-independent media digest after import.
+if len(sys.argv)>1:
+    archive = Path(sys.argv[1])
+    data = archive.read_bytes()
+    header = (source/'theme_download.h').read_text()
+    assert 'ORIGINAL_BYTES='+str(len(data))+',' in header
+    assert 'original_sha[]="'+hashlib.sha256(data).hexdigest()+'"' in header
+    with zipfile.ZipFile(archive) as z:
+        media = [z.read(n) for n in z.namelist() if n.endswith(('.jpg','.png','.wav'))]
+    digests = sorted(hashlib.sha256(file).digest() for file in media)
+    assert 'MEDIA_COUNT='+str(len(media))+' ' in header
+    assert 'MEDIA_BYTES='+str(sum(map(len,media)))+',' in header
+    assert 'media_sha[]="'+hashlib.sha256(b''.join(digests)).hexdigest()+'"' in header
+    print(f'Archive and {len(media)} media files match the controller')

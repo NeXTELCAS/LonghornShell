@@ -1,6 +1,7 @@
 #include <windows.h>
 1 ICON "LonghornShell.ico"
 1 RT_MANIFEST "LonghornShell.manifest"
+702 RCDATA "startflag.bin"
 701 RCDATA "../dist/Jade-v0.1.1.zip"
 1 VERSIONINFO
 FILEVERSION 0,1,1,4074

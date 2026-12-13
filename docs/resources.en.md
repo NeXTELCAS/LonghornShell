@@ -2,21 +2,29 @@
 
 [简体中文](resources.md) · [All guides](README.en.md) · [Project](../README.en.md)
 
+> **For study and research only.**
+
 Open **LonghornControl.exe**. Switch languages in **Overview**. Selecting a pack leaves the Windows desktop and wallpaper in place.
 
 ## Choose a pack
 
 | Pack | Wallpapers | Slides | Icons | Sounds |
 | --- | ---: | ---: | ---: | ---: |
-| Built-in Jade ([optional template ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Jade-v0.1.1.zip)) | 1 | 2 | 1 | 1 |
 | [Longhorn-4074-v0.1.1.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Longhorn-4074-v0.1.1.zip) | 24 | 20 | 12 | 5 |
+| Built-in Jade ([optional template ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Jade-v0.1.1.zip)) | 1 | 2 | 1 | 1 |
 
 Jade is the default on a fresh profile. Existing selections are preserved. The Longhorn collection includes third-party media and icons extracted from screenshots. Their owners retain their rights. Apache-2.0 excludes this collection, and redistribution permission has not been verified. Only import trusted files you have permission to use.
+
+## Download the original 4074 pack
+
+Choose **Download** in the startup prompt or **Resources → Download Longhorn 4074**. Only this action contacts GitHub. The app checks the 9.5 MiB ZIP against its built-in SHA-256 before saving to your local Downloads folder. Existing files are preserved. You can cancel the download or decline the subsequent import. A verified ZIP remains available for later use.
+
+The prompt skips the original 4074 files distributed with v0.1.0 and v0.1.1, including linked folders. **Not now** skips one launch. **Do not show again** disables the prompt for this Windows user. Re-enable **Recommend Longhorn 4074 on startup when another pack is active** under **Resources**. Manual import works offline.
 
 ## Import a pack in Longhorn Control
 
 1. Under **Resources**, select **Import ZIP...** and open the ZIP directly. For a folder, select **Link folder...** and choose the folder containing the media subfolders. Keep it at the original path.
-2. Check the counts and choose **Yes**. The panel now shows **Custom**. Cancel to keep the previous pack. A running Longhorn desktop refreshes immediately. Otherwise, the change takes effect next time you start it.
+2. Check the counts and choose **Yes**. The panel shows **Longhorn 4074** for the original pack and **Custom** for other imports. Cancel to keep the previous pack. A running Longhorn desktop refreshes immediately. Otherwise, the change takes effect next time you start it.
 3. To change your background, select **Choose wallpaper...**, click a thumbnail in **Personalization** and confirm separately. The wallpaper persists after you exit or switch packs.
 4. Select **Use Jade** and confirm to restore the built-in icons, slides and sounds. To restore your previous wallpaper, select it again in Windows **Settings → Personalization → Background**.
 
@@ -45,6 +53,8 @@ All subfolders are optional. To import just wallpapers, choose a folder of pictu
 | `sounds` | Standard PCM WAV, mono or stereo, 8 or 16 bit, up to 4 MiB |
 
 Supported icon names without extensions are `start`, `computer`, `documents`, `photos`, `music`, `games`, `contacts`, `controlpanel`, `explorer`, `settings`, `folder`, `longhorn`. For example, `computer.png` appears beside Computer in Start and `start.ico` on the Start button. Only shell-drawn icons are affected.
+
+The built-in Jade and original Longhorn pack use a four-color Start flag. Custom Start images still take priority.
 
 Supported sound names without extensions are `menu`, `nav`, `balloon`, `sidebar-open`, `sidebar-close`, `logoff`, `shutdown`. Use `nav.wav` for folder navigation.
 

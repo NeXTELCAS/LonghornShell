@@ -1,18 +1,18 @@
 # Longhorn Shell
 
-> **Longhorn 素材声明**　可选的 `Longhorn-4074-v0.1.1.zip` 由爱好者整理，包含多个 Longhorn 版本的壁纸、侧边栏图片、图标和音效，部分图标从截图提取。素材权利归微软及其他原权利人所有，**再分发授权尚未核实**。项目的 Apache-2.0 许可覆盖代码和原创 Jade 包，不涵盖这份第三方合集。 两个程序恢复使用的 Aero 旗帜图标及预览图中的第三方内容也不在代码许可范围内。
+> **Longhorn 素材声明 · 仅供学习与研究使用。**　可选的 `Longhorn-4074-v0.1.1.zip` 由爱好者整理，包含多个 Longhorn 版本的壁纸、侧边栏图片、图标和音效，部分图标从截图提取。素材权利归微软及其他原权利人所有，**再分发授权尚未核实**。项目的 Apache-2.0 许可覆盖代码和原创 Jade 包，不涵盖这份第三方合集。 两个程序恢复使用的 Aero 旗帜图标、四色开始标志及预览图中的第三方内容也不在代码许可范围内。
 
 [English](README.en.md) · [使用指南](docs/README.md) · [版本说明](docs/v0.1.1.md) · [恢复桌面](docs/recovery.md)
 
 在 Windows 11 上体验 Longhorn Build 4074 的双栏开始菜单、任务栏、侧边栏和玻璃窗口。**双击任一程序都只打开控制中心，点击“启动 Longhorn”才会切换桌面。** 无需安装或管理员权限。
 
-### 内置 Jade
-
-![Jade 桌面、中文设置和双栏开始菜单](docs/jade.png)
-
 ### Longhorn 4074 · 可选原版素材包
 
 ![Longhorn 叶片壁纸、原版图标和英文设置](docs/longhorn.png)
+
+### 内置 Jade
+
+![Jade 桌面、中文设置和双栏开始菜单](docs/jade.png)
 
 *两张图都由 v0.1.1 使用示例账户绘制。导入素材包后，需另行选择并确认壁纸才能得到图示背景。*
 
@@ -37,13 +37,13 @@
 
 ## 管理素材包
 
-首次启动 Longhorn 桌面时，内置的 **Jade** 会提供青色星芒开始按钮、两张侧边栏轮播图和菜单音效。程序保留当前壁纸和已有的自定义素材设置。
+**可选的 Longhorn 素材包** · [下载 Longhorn-4074-v0.1.1.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Longhorn-4074-v0.1.1.zip)。导入后，控制中心会显示 **Longhorn 4074**，请核对 24 张壁纸、20 张轮播图、12 个图标和 5 个音效。
 
-打开 **Longhorn 控制中心 → 素材包**。按 **导入 ZIP** 直接选 ZIP 并确认，或用 **关联文件夹** 关联本地文件夹。Longhorn 桌面正在运行时会立即刷新，否则下次启动时生效。点击 **选择壁纸** 预览并单独确认壁纸，点击 **使用 Jade** 切回内置包。
+使用其他素材包时，控制中心启动后会推荐 4074 原版素材包。点击 **下载** 保存到“下载”文件夹，或点 **手动导入 ZIP** 选择已有文件。选择 **暂不使用** 可跳过。勾选 **不再提示** 后，可在 **素材包** 页重新开启推荐。
+
+两种主题均使用 XP 风格四色开始按钮。软件图标保留透明 Aero 旗帜。首次运行默认使用内置 **Jade**。导入素材包需确认，点 **选择壁纸** 并另行确认才会更改壁纸。也可用 **关联文件夹** 读取本地文件，或点 **使用 Jade** 切回内置包。
 
 [导入教程与格式限制](docs/resources.md) · [下载 Jade 模板 ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Jade-v0.1.1.zip)
-
-**可选的 Longhorn 素材包** · [下载 Longhorn-4074-v0.1.1.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Longhorn-4074-v0.1.1.zip)。导入后，控制中心会显示 **自定义**，请核对 24 张壁纸、20 张轮播图、12 个图标和 5 个音效。
 
 ## 启动 Longhorn 后的快捷操作
 

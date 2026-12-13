@@ -13,7 +13,7 @@ for arch in x64 arm64; do
     if [ "$app" = LonghornControl ]; then rc=control; flags=-DLH_CONTROL_APP; fi
     zig cc $flags -target "$target" -O2 -g0 -Wall -Wno-unused-function -Wno-unused-variable -municode \
       -o "$exe" src/main.c "src/$rc.rc" "dist/zip-$arch.obj" -lgdi32 -luser32 -ladvapi32 -lshell32 -lole32 -loleaut32 \
-      -luuid -ldwmapi -lwinmm -lshlwapi -lcomctl32 -lcomdlg32 -lpropsys -lpowrprof -limm32 -lmpr -Wl,--subsystem,windows
+      -luuid -ldwmapi -lwinhttp -lwinmm -lshlwapi -lcomctl32 -lcomdlg32 -lpropsys -lpowrprof -limm32 -lmpr -Wl,--subsystem,windows
     rm -f "${exe%.exe}.pdb"
     echo "Built $exe"
   done

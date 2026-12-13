@@ -1,6 +1,7 @@
 /* A pack is a reference to local media, never an installer. Only known names
    are used for icons and sounds. Enumerate once, not on every paint. */
 #pragma once
+extern void jade_hash(const BYTE *,size_t,BYTE *);
 #define PACK_VALUE L"ResourceFolder"
 typedef struct {
     wchar_t root[MAX_PATH];
@@ -144,8 +145,38 @@ static BOOL pack_scan(ResourcePack *p,const wchar_t *root,BOOL verify)
     return p->nw || p->ns || p->ni || p->na;
 }
 
+/* Both shipped packs use the four-colour Start flag from the earlier desktop.
+   Keep any other custom Start image. The application icon remains Aero. */
+static BOOL period_start(Img *out)
+{
+    if (!pack.jade && pack.icons[0][0]) {
+        static const BYTE old_start[32]={
+            0xe8,0xd7,0xe2,0x30,0xb2,0xc8,0x42,0xc0,0xdf,0x57,0xde,0xbf,0xa2,0x27,0x38,0x0e,
+            0x7e,0xc0,0x57,0x8b,0x46,0x23,0x84,0x41,0x4f,0x55,0x8e,0xf9,0x7d,0x5a,0xbd,0x02};
+        BYTE data[8363],digest[32];
+        DWORD got=0;
+        HANDLE f=CreateFileW(pack.icons[0],GENERIC_READ,FILE_SHARE_READ,NULL,OPEN_EXISTING,0,NULL);
+        if (f==INVALID_HANDLE_VALUE) return FALSE;
+        BOOL ok=GetFileSize(f,NULL)==sizeof(data) && ReadFile(f,data,sizeof(data),&got,NULL) && got==sizeof(data);
+        CloseHandle(f);
+        if (!ok) return FALSE;
+        jade_hash(data,sizeof(data),digest);
+        if (memcmp(digest,old_start,32)) return FALSE;
+    }
+    HRSRC r=FindResourceW(NULL,MAKEINTRESOURCEW(702),RT_RCDATA);
+    if (!r || SizeofResource(NULL,r)!=12+46*48*4) return FALSE;
+    const DWORD *raw=LockResource(LoadResource(NULL,r));
+    if (!raw || raw[0]!=0x3149484c || raw[1]!=46 || raw[2]!=48) return FALSE;
+    out->px=malloc(46*48*4);
+    if (!out->px) return FALSE;
+    out->w=46; out->h=48;
+    memcpy(out->px,raw+3,46*48*4);
+    return TRUE;
+}
+
 static BOOL pack_art(const wchar_t *name,Img *out)
 {
+    if (!wcscmp(name,L"startflag") && period_start(out)) return TRUE;
     if (!pack.ni) return FALSE;
     for (size_t i=0;i<ARRAYSIZE(pack_icon);i++)
         if (!wcscmp(name,pack_icon[i].slot)) return pack_image(pack.icons[i],64,64,out);

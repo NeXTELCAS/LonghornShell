@@ -5,8 +5,9 @@ static HWND g_hwnd;
 static int g_cur_tab;
 static HFONT g_font,g_font_bold,g_font_sub,g_font_title;
 #include "control_jade.h"
+#include "theme_download.h"
 
-static void set_resources(HWND owner,const wchar_t *action)
+static void set_resources(HWND owner,const wchar_t *action,const wchar_t *downloaded)
 {
     if (g_demo || g_shotdir[0]) return;
     BOOL reset=!wcscmp(action,L"reset"), zip=!wcscmp(action,L"import");
@@ -15,31 +16,38 @@ static void set_resources(HWND owner,const wchar_t *action)
     ResourcePack *next=calloc(1,sizeof(*next));
     if (!next) return;
     if (!reset) {
-        IFileOpenDialog *dlg=NULL;
-        IShellItem *item=NULL;
-        PWSTR path=NULL;
-        if (FAILED(CoCreateInstance(&CLSID_FileOpenDialog,NULL,CLSCTX_INPROC_SERVER,
-                                    &IID_IFileOpenDialog,(void**)&dlg))) {
-            MessageBoxW(owner,tr(L"Windows could not open the folder picker."),title,MB_ICONERROR);
-            goto done;
-        }
-        IFileOpenDialog_SetTitle(dlg,zip?tr(L"Import a resource pack"):tr(L"Link a local resource folder"));
-        COMDLG_FILTERSPEC types[]={{tr(L"Resource packs (*.zip)"),L"*.zip"}};
-        if (zip) IFileOpenDialog_SetFileTypes(dlg,1,types);
-        IFileOpenDialog_SetOptions(dlg,(zip?FOS_FILEMUSTEXIST:FOS_PICKFOLDERS)|FOS_FORCEFILESYSTEM|FOS_PATHMUSTEXIST|FOS_DONTADDTORECENT);
-        IFileOpenDialog_SetOkButtonLabel(dlg,zip?tr(L"Import"):tr(L"Link folder"));
-        if (SUCCEEDED(IFileOpenDialog_Show(dlg,owner)) && SUCCEEDED(IFileOpenDialog_GetResult(dlg,&item))) {
-            IShellItem_GetDisplayName(item,SIGDN_FILESYSPATH,&path);
-            IShellItem_Release(item);
-        }
-        IFileOpenDialog_Release(dlg);
-        if (!path) goto done;
-        HCURSOR old=SetCursor(LoadCursorW(NULL,IDC_WAIT));
-        BOOL ok=zip?pack_archive(next,path,&tmp):pack_scan(next,path,TRUE);
         wchar_t source[MAX_PATH];
-        str_copy(source,path,MAX_PATH);
-        SetCursor(old);
-        CoTaskMemFree(path);
+        BOOL ok;
+        if (downloaded) {
+            str_copy(source,downloaded,MAX_PATH);
+            ok=stage_unpack(&tmp,fetch_bytes,ORIGINAL_BYTES) && pack_scan(next,tmp.root,TRUE) &&
+                original_pack(next);
+        } else {
+            IFileOpenDialog *dlg=NULL;
+            IShellItem *item=NULL;
+            PWSTR path=NULL;
+            if (FAILED(CoCreateInstance(&CLSID_FileOpenDialog,NULL,CLSCTX_INPROC_SERVER,
+                                        &IID_IFileOpenDialog,(void**)&dlg))) {
+                MessageBoxW(owner,tr(L"Windows could not open the folder picker."),title,MB_ICONERROR);
+                goto done;
+            }
+            IFileOpenDialog_SetTitle(dlg,zip?tr(L"Import a resource pack"):tr(L"Link a local resource folder"));
+            COMDLG_FILTERSPEC types[]={{tr(L"Resource packs (*.zip)"),L"*.zip"}};
+            if (zip) IFileOpenDialog_SetFileTypes(dlg,1,types);
+            IFileOpenDialog_SetOptions(dlg,(zip?FOS_FILEMUSTEXIST:FOS_PICKFOLDERS)|FOS_FORCEFILESYSTEM|FOS_PATHMUSTEXIST|FOS_DONTADDTORECENT);
+            IFileOpenDialog_SetOkButtonLabel(dlg,zip?tr(L"Import"):tr(L"Link folder"));
+            if (SUCCEEDED(IFileOpenDialog_Show(dlg,owner)) && SUCCEEDED(IFileOpenDialog_GetResult(dlg,&item))) {
+                IShellItem_GetDisplayName(item,SIGDN_FILESYSPATH,&path);
+                IShellItem_Release(item);
+            }
+            IFileOpenDialog_Release(dlg);
+            if (!path) goto done;
+            HCURSOR old=SetCursor(LoadCursorW(NULL,IDC_WAIT));
+            ok=zip?pack_archive(next,path,&tmp):pack_scan(next,path,TRUE);
+            str_copy(source,path,MAX_PATH);
+            SetCursor(old);
+            CoTaskMemFree(path);
+        }
         if (!ok) {
             MessageBoxW(owner,zip?tr(L"Could not import this ZIP. Use a local, unencrypted ZIP with supported pictures, icons or WAV files (128 MiB maximum). Check the pack layout and file formats."):tr(L"Choose a local folder containing JPG or PNG pictures or a supported resource pack."),title,MB_ICONWARNING);
             goto done;
@@ -62,6 +70,7 @@ static void set_resources(HWND owner,const wchar_t *action)
         goto done;
     }
     pack=*next;
+    using_original=original_pack(&pack);
     tmp.root[0]=0; /* The selected ZIP is now retained for this user. */
     reset_media_cache();
     HWND host=FindWindowExW(HWND_MESSAGE,NULL,L"LonghornPortableExplorerHost",NULL);
@@ -141,6 +150,11 @@ static void control_sync(void)
     wchar_t s[256];
     if (ui_zh) _snwprintf(s,256,L"%s  ·  %d 张壁纸，%d 张轮播图，%d 个图标，%d 个音效",pack.jade?L"Jade":pack.root[0]?L"自定义":L"内置图形",pack.nw,pack.ns,pack.ni,pack.na);
     else set_fact(L"resources",s,256);
+    if (using_original) wcscpy(s,BI("Longhorn 4074  ·  24 backgrounds, 20 slides, 12 icons, 5 sounds","Longhorn 4074  ·  24 张壁纸，20 张轮播图，12 个图标，5 个音效"));
+    CheckDlgButton(g_hwnd,942,reg_dword(PACK_REMIND,1)?BST_CHECKED:BST_UNCHECKED);
+    SetDlgItemTextW(g_hwnd,941,fetch_thread?BI("Cancel download","取消下载"):BI("Download Longhorn 4074","下载 Longhorn 4074"));
+    for (int id=932;id<=934;id++) EnableWindow(GetDlgItem(g_hwnd,id),!fetch_thread);
+    EnableWindow(GetDlgItem(g_hwnd,902),!fetch_thread);
     SetDlgItemTextW(g_hwnd,931,s);
     SetDlgItemTextW(g_hwnd,930,s);
     int enabled=0;
@@ -197,15 +211,18 @@ static void control_layout(void)
     }
     for (int i=0;i<3;i++) add(1,950+i,L"",JADE_PUSH,32+i*148,433,139,31);
     add(1,953,BI("Folder Options...","文件夹选项..."),JADE_PUSH,476,433,209,31);
-    group(2,20,62,680,191,BI("Resource packs","素材包"));
-    add(2,931,L"",0,40,96,630,30);
-    add(2,932,BI("Import ZIP...","导入 ZIP..."),JADE_PUSH,40,135,198,35);
-    add(2,933,BI("Link folder...","关联文件夹..."),JADE_PUSH,254,135,198,35);
-    add(2,934,BI("Use Jade","使用 Jade"),JADE_PUSH,468,135,208,35);
-    add(2,936,BI("Jade is built in. Import the optional Longhorn 4074 ZIP here. A linked folder must stay in place.","内置 Jade。在此导入可选的 Longhorn 4074 素材包。关联文件夹后请保留原路径。"),0,40,191,620,50);
-    group(2,20,276,680,196,BI("Desktop background","桌面背景"));
-    add(2,937,BI("Importing a pack leaves your Windows wallpaper unchanged. Choose a picture in Personalization and confirm to apply it. It remains after you exit Longhorn.","导入素材包会保留当前 Windows 壁纸。请在“个性化”中选择图片并确认应用。退出 Longhorn 后，壁纸会保留。"),0,40,315,610,78);
-    add(2,935,BI("Choose wallpaper...","选择壁纸..."),JADE_PUSH,40,405,198,35);
+    group(2,20,59,680,225,BI("Longhorn 4074  ·  Recommended","Longhorn 4074  ·  推荐原版素材包"));
+    add(2,936,BI("For study and research only. Rights belong to Microsoft and other owners. Redistribution permission is unverified. Download from GitHub (9.5 MiB) or import a local ZIP.","仅供学习与研究使用。素材归微软及其他权利人所有，未核实再分发授权。可从 GitHub 下载（9.5 MiB），也可导入已下载的 ZIP。"),0,40,88,620,53);
+    add(2,941,L"",JADE_PUSH,40,147,220,34);
+    add(2,932,BI("Import ZIP...","手动导入 ZIP..."),JADE_PUSH,274,147,180,34);
+    add(2,933,BI("Link folder...","关联文件夹..."),JADE_PUSH,468,147,208,34);
+    add(2,943,L"",0,40,192,630,30);
+    add(2,942,BI("Recommend Longhorn 4074 on startup when another pack is active","使用其他素材包时，启动控制中心会推荐 Longhorn 4074"),JADE_CHECK,40,232,625,30);
+    group(2,20,300,680,172,BI("Current pack and wallpaper","当前素材包和壁纸"));
+    add(2,931,L"",0,40,328,638,26);
+    add(2,937,BI("Keep linked folders in place. Importing a pack leaves the wallpaper unchanged. Choose a picture separately and confirm to set it as your Windows background.","关联文件夹后请保留原路径。导入素材包不会更换壁纸。在“个性化”中选择图片并确认后才会更改 Windows 壁纸。"),0,40,359,620,49);
+    add(2,935,BI("Choose wallpaper...","选择壁纸..."),JADE_PUSH,40,418,220,34);
+    add(2,934,BI("Use Jade","使用 Jade"),JADE_PUSH,274,418,180,34);
     add(-1,940,BI("v0.1.1   ·   Portable   ·   Preferences are saved automatically.","v0.1.1   ·   免安装   ·   更改自动保存。"),0,26,501,510,26);
     add(-1,IDCANCEL,BI("Close","关闭"),JADE_PUSH,572,490,128,34);
     control_sync(); select_page(g_cur_tab);
@@ -233,6 +250,68 @@ static void control_size(RECT *suggested,UINT dpi)
     SetWindowPos(g_hwnd,NULL,x,y,S(720),S(540),SWP_NOZORDER|SWP_NOACTIVATE);
     control_layout();
 }
+static void download_done(DWORD result)
+{
+    WaitForSingleObject(fetch_thread,INFINITE);
+    CloseHandle(fetch_thread);
+    fetch_thread=NULL;
+    if (cancelled()) result=FETCH_CANCEL;
+    wchar_t path[MAX_PATH];
+    if (result==FETCH_OK && !save_download(path)) result=FETCH_DISK;
+    const wchar_t *status=result==FETCH_OK?BI("Verified ZIP saved to Downloads.","已校验并保存到下载文件夹。"):
+        result==FETCH_CANCEL?BI("Download cancelled.","已取消下载。"):
+        result==FETCH_BAD?BI("Verification failed. Check the source or import manually.","文件校验失败，未保存。请检查来源或手动导入。"):
+        result==FETCH_DISK?BI("Cannot save to Downloads. Use a local folder and import manually.","无法保存到下载文件夹，请下载到本地后手动导入。"):
+        BI("Download failed. Check your connection or import a local ZIP.","下载失败。请检查网络，或手动导入本地 ZIP。");
+    SetDlgItemTextW(g_hwnd,943,status);
+    if (result==FETCH_OK) set_resources(g_hwnd,L"import",path);
+    else if (result!=FETCH_CANCEL) MessageBoxW(g_hwnd,status,L"Longhorn 4074",MB_ICONWARNING);
+    free(fetch_bytes); fetch_bytes=NULL;
+    control_sync();
+}
+
+static void download_start(void)
+{
+    if (fetch_thread) {
+        InterlockedExchange(&cancel_fetch,1);
+        SetDlgItemTextW(g_hwnd,943,BI("Cancelling...","正在取消..."));
+        return;
+    }
+    select_page(2);
+    InterlockedExchange(&cancel_fetch,0);
+    fetch_bytes=malloc(ORIGINAL_BYTES+1);
+    if (fetch_bytes) fetch_thread=CreateThread(NULL,0,fetch_original,g_hwnd,0,NULL);
+    if (!fetch_thread) {
+        free(fetch_bytes); fetch_bytes=NULL;
+        SetDlgItemTextW(g_hwnd,943,BI("Could not start the download.","无法启动下载。")); return;
+    }
+    SetDlgItemTextW(g_hwnd,943,BI("Connecting to GitHub...","正在连接 GitHub..."));
+    control_sync();
+}
+static void recommend_pack(void)
+{
+    if (using_original || !reg_dword(PACK_REMIND,1) || g_demo || g_shotdir[0]) return;
+    TASKDIALOG_BUTTON buttons[]={
+        {960,BI("Download (9.5 MiB)","下载（9.5 MiB）")},
+        {961,BI("Import ZIP...","手动导入 ZIP...")},
+        {IDCANCEL,BI("Not now","暂不使用")}
+    };
+    TASKDIALOGCONFIG config={.cbSize=sizeof(config),.hwndParent=g_hwnd,.hInstance=g_inst,
+        .dwFlags=TDF_ALLOW_DIALOG_CANCELLATION|TDF_POSITION_RELATIVE_TO_WINDOW|TDF_SIZE_TO_CONTENT,
+        .pszWindowTitle=L"Longhorn 4074",
+        .pszMainInstruction=BI("Try the original Longhorn 4074 resource pack","推荐使用 Longhorn 4074 原版素材包"),
+        .pszContent=BI("Download wallpapers, icons and sounds from GitHub or import a ZIP you already have. You can review the pack before applying it. Your wallpaper stays unchanged.\n\nFor study and research only. Rights belong to Microsoft and other owners. Redistribution permission is unverified.",
+            "从 GitHub 下载壁纸、图标和音效，或导入已下载的 ZIP。确认后才会应用，当前壁纸保持不变。\n\n仅供学习与研究使用。素材归微软及其他权利人所有，未核实再分发授权。"),
+        .cButtons=ARRAYSIZE(buttons),.pButtons=buttons,.nDefaultButton=IDCANCEL,
+        .pszVerificationText=BI("Do not show again (change in Resources)","不再提示（可在“素材包”页重新开启）")};
+    int chosen=IDCANCEL;
+    BOOL hide=FALSE;
+    if (FAILED(TaskDialogIndirect(&config,&chosen,NULL,&hide))) return;
+    if (hide) { reg_set_dword(PACK_REMIND,0); control_sync(); }
+    if (chosen==960) download_start();
+    else if (chosen==961) { select_page(2); set_resources(g_hwnd,L"import",NULL); control_sync(); }
+}
+
 static LRESULT CALLBACK control_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp)
 {
     switch (msg) {
@@ -245,6 +324,15 @@ static LRESULT CALLBACK control_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp)
     case WM_WINDOWPOSCHANGED: jade_rim(FALSE); break;
     case WM_ACTIVATE: if (LOWORD(wp)!=WA_INACTIVE && count) control_sync(); g_frame.active=LOWORD(wp)!=WA_INACTIVE; jade_rim(TRUE); break;
     case WM_DPICHANGED: if (g_hwnd) control_size((RECT*)lp,HIWORD(wp)); return 0;
+    case OFFER_MESSAGE: recommend_pack(); return 0;
+    case FETCH_MESSAGE: if (fetch_thread) download_done((DWORD)wp); return 0;
+    case FETCH_PROGRESS:
+        if (fetch_thread && !cancelled()) {
+            wchar_t s[80];
+            _snwprintf(s,80,BI("Downloading from GitHub... %u%%","正在从 GitHub 下载... %u%%"),(unsigned)wp);
+            SetDlgItemTextW(h,943,s);
+        }
+        return 0;
     case WM_TIMER: control_status(); return 0;
     case WM_APP_RELOAD: control_sync(); return 0;
     case WM_APP+200: control_layout(); SetFocus(GetDlgItem(h,902)); return 0;
@@ -258,8 +346,10 @@ static LRESULT CALLBACK control_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp)
             PostMessageW(h,WM_APP+200,0,0); return 0;
         }
         if (id==916) { select_page(2); SetFocus(GetDlgItem(h,932)); return 0; }
+        if (id==941) { download_start(); return 0; }
+        if (id==942) { reg_set_dword(PACK_REMIND,IsDlgButtonChecked(h,id)==BST_CHECKED); return 0; }
         if (id>=932 && id<=934) {
-            set_resources(h,id==932?L"import":id==933?L"folder":L"reset"); control_sync(); return 0;
+            set_resources(h,id==932?L"import":id==933?L"folder":L"reset",NULL); control_sync(); return 0;
         }
         const wchar_t *cmd=id==912?L"/start":id==913?L"/restore":id==914?L"/settings":
             id==915?L"/explorer":id==935?L"/settings appearance":id==953?L"/properties folders":NULL;
@@ -293,6 +383,7 @@ static int control_main(void)
     OleInitialize(NULL);
     INITCOMMONCONTROLSEX cc={sizeof(cc),ICC_STANDARD_CLASSES}; InitCommonControlsEx(&cc);
     pack_load();
+    using_original=original_pack(&pack);
     const wchar_t *art[]={L"pl-computer",L"sm-settings",L"m-folder",L"pl-photos",L"lhflag"};
     for (int i=0;i<5;i++) img_load(art[i],&ctrl_images[i]);
     WNDCLASSW wc={.hInstance=g_inst,.lpfnWndProc=control_proc,.lpszClassName=L"LonghornControlWnd",
@@ -305,6 +396,7 @@ static int control_main(void)
     if (!g_rim) return 1;
     control_size(NULL,GetDpiForWindow(g_hwnd));
     ShowWindow(g_hwnd,SW_SHOW); jade_rim(TRUE); SetTimer(g_hwnd,1,1200,NULL);
+    PostMessageW(g_hwnd,OFFER_MESSAGE,0,0);
     MSG m;
     while (GetMessageW(&m,NULL,0,0)>0) {
         if (m.message==WM_KEYDOWN && m.wParam==VK_TAB && GetKeyState(VK_CONTROL)<0) {

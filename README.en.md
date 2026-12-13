@@ -1,18 +1,18 @@
 # Longhorn Shell
 
-> **Longhorn asset notice** — The optional `Longhorn-4074-v0.1.1.zip` is a fan collection of wallpapers, Sidebar images, icons and sounds from several Longhorn builds. Some icons were extracted from screenshots. Microsoft and other rights holders retain their rights. **Redistribution permission has not been verified.** Apache-2.0 covers the code and original Jade pack. It does not cover this third-party collection. The restored Aero flag in both apps and third-party imagery in previews are also excluded from the code license.
+> **Longhorn asset notice · For study and research only.** The optional `Longhorn-4074-v0.1.1.zip` is a fan collection of wallpapers, Sidebar images, icons and sounds from several Longhorn builds. Some icons were extracted from screenshots. Microsoft and other rights holders retain their rights. **Redistribution permission has not been verified.** Apache-2.0 covers the code and original Jade pack. It does not cover this third-party collection. The restored Aero flag in both apps, the four-color Start flag and third-party imagery in previews are also excluded from the code license.
 
 [简体中文](README.md) · [Guides](docs/README.en.md) · [Release notes](docs/v0.1.1.en.md) · [Recovery](docs/recovery.en.md)
 
 Try the two-column Start menu, taskbar, Sidebar and glass windows of Longhorn build 4074 on Windows 11. **Opening either app brings up Longhorn Control. Your desktop stays in place until you choose Start Longhorn.** No installer or administrator rights required.
 
-### Jade · built in
-
-![Jade desktop with Chinese Settings](docs/jade.png)
-
 ### Longhorn 4074 · optional pack
 
 ![Longhorn leaf wallpaper, original icons and English Settings](docs/longhorn.png)
+
+### Jade · built in
+
+![Jade desktop with Chinese Settings](docs/jade.png)
 
 *Both previews use the v0.1.1 renderer and a sample account. Importing a pack keeps your wallpaper until you select a new one.*
 
@@ -37,13 +37,13 @@ Save your work and exit any running copy before testing. A spare Windows account
 
 ## Manage resource packs
 
-**Jade** is built in and active by default. It adds a teal Start icon, two Sidebar slides and a menu chime. Existing custom selections and your Windows wallpaper are preserved.
+**Optional Longhorn pack** · [Download Longhorn-4074-v0.1.1.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Longhorn-4074-v0.1.1.zip). After importing, check for 24 wallpapers, 20 slides, 12 icons and 5 sounds. The panel labels this selection **Longhorn 4074**.
 
-Open **Longhorn Control → Resources**. Use **Import ZIP...** to load an archive directly or **Link folder...** to use local files in place. The selection takes effect immediately if Longhorn is running, or when you next start it. Select **Choose wallpaper...** to preview and confirm a background separately or **Use Jade** to return to the built-in pack.
+When another pack is active, Longhorn Control recommends the original 4074 pack. Choose **Download** to save the verified ZIP to Downloads, **Import ZIP...** to select a local archive, or **Not now** to continue. To undo **Do not show again**, enable recommendations in **Resources**.
+
+Both themes use a four-color XP-style Start flag. The application icon stays translucent Aero. **Jade** is built in and used by default. Importing a pack requires confirmation. Select **Choose wallpaper...** separately to change your background. Use **Link folder...** to keep local files in place or **Use Jade** to switch back.
 
 [Import guide and limits](docs/resources.en.md) · [Optional Jade template ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Jade-v0.1.1.zip)
-
-**Optional Longhorn pack** · [Download Longhorn-4074-v0.1.1.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Longhorn-4074-v0.1.1.zip). After importing, check for 24 wallpapers, 20 slides, 12 icons and 5 sounds. The panel labels this selection **Custom**.
 
 ## Shortcuts after starting Longhorn
 
