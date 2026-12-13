@@ -16,13 +16,13 @@ static void tray_activate(int item, int x, int y);
 static const wchar_t *tray_name(int i)
 {
     if (i < 0) return L"";
-    if (i < TR_APP) return tray_builtin[i];
+    if (i < TR_APP) return tr(tray_builtin[i]);
     if (i < TR_COUNT) return PathFindFileNameW(tray_paths[i - TR_APP]);
     switch (i) {
-    case TR_NOTIFY: return L"Notification Center  (Win+N)";
-    case TR_CONTROL: return L"Longhorn Control";
-    case TR_CLOCK: return L"Clock and calendar";
-    default: return L"Expand notification area";
+    case TR_NOTIFY: return tr(L"Notification Center  (Win+N)");
+    case TR_CONTROL: return tr(L"Longhorn Control");
+    case TR_CLOCK: return tr(L"Clock and calendar");
+    default: return tr(L"Expand notification area");
     }
 }
 
@@ -62,7 +62,7 @@ static void tray_sync_windows(BOOL enable)
     ni.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     ni.uCallbackMessage = WM_APP_TRAYCMD;
     ni.hIcon = LoadIconW(g_inst, MAKEINTRESOURCEW(1));
-    str_copy(ni.szTip, L"Longhorn Control", ARRAYSIZE(ni.szTip));
+    str_copy(ni.szTip, tr(L"Longhorn Control"), ARRAYSIZE(ni.szTip));
     if (!Shell_NotifyIconW(NIM_MODIFY, &ni)) Shell_NotifyIconW(NIM_ADD, &ni);
 }
 
@@ -98,8 +98,8 @@ static void tray_pick(void)
     dlg.lStructSize = sizeof(dlg);
     dlg.lpstrFile = path;
     dlg.nMaxFile = MAX_PATH;
-    dlg.lpstrFilter = L"Programs and shortcuts\0*.exe;*.lnk\0\0";
-    dlg.lpstrTitle = L"Pin a program to the notification area";
+    dlg.lpstrFilter = ui_zh?L"程序和快捷方式\0*.exe;*.lnk\0\0":L"Programs and shortcuts\0*.exe;*.lnk\0\0";
+    dlg.lpstrTitle = tr(L"Pin a program to the notification area");
     dlg.Flags = OFN_NOCHANGEDIR | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_DONTADDTORECENT | OFN_NODEREFERENCELINKS;
     if (!GetOpenFileNameW(&dlg)) return;
     const wchar_t *ext = PathFindExtensionW(path);
@@ -148,7 +148,7 @@ static void tray_menu(int x, int y, int selected)
     if (!m) return;
     if (selected >= 0 && selected < TR_COUNT) {
         menu_add(m, tray_name(selected), TR_RUN + selected, MI_BOLD);
-        menu_add(m, L"Unpin from notification area", TR_PIN + selected, 0);
+        menu_add(m, tr(L"Unpin from notification area"), TR_PIN + selected, 0);
         menu_sep(m);
     } else {
         for (int i = 0; i < TR_COUNT; i++) {
@@ -163,18 +163,18 @@ static void tray_menu(int x, int y, int selected)
         }
         menu_sep(m);
     }
-    MenuItem *pins = menu_add(m, L"Pinned icons", 0, 0);
+    MenuItem *pins = menu_add(m, tr(L"Pinned icons"), 0, 0);
     if (pins && (pins->sub = menu_new(MK_STATIC, FALSE))) {
         for (int i = 0; i < TR_COUNT; i++) {
             if (i >= TR_APP && !tray_paths[i - TR_APP][0]) continue;
             menu_add(pins->sub, tray_name(i), TR_PIN + i, tray_mask & (1u << i) ? MI_CHECK : tray_count >= TR_SLOTS ? MI_DISABLED : 0);
         }
     }
-    menu_add(m, tray_count < TR_SLOTS ? L"Pin a program..." : L"Unpin an icon to add another", TR_ADD, tray_count < TR_SLOTS ? 0 : MI_DISABLED);
-    menu_add(m, L"Show Windows notification area", TR_NATIVE, MI_BOLD);
-    menu_add(m, L"Notification Center", TR_CENTER, 0);
+    menu_add(m, tray_count < TR_SLOTS ? tr(L"Pin a program...") : tr(L"Unpin an icon to add another"), TR_ADD, tray_count < TR_SLOTS ? 0 : MI_DISABLED);
+    menu_add(m, tr(L"Show Windows notification area"), TR_NATIVE, MI_BOLD);
+    menu_add(m, tr(L"Notification Center"), TR_CENTER, 0);
     menu_sep(m);
-    menu_add(m, L"Longhorn Control...", TR_SETTINGS, 0);
-    menu_add(m, L"Exit Longhorn Shell", TR_EXIT, 0);
+    menu_add(m, tr(L"Longhorn Control..."), TR_SETTINGS, 0);
+    menu_add(m, tr(L"Exit Longhorn Shell"), TR_EXIT, 0);
     menu_show(m, x, y, TRUE, tray_menu_cb, g_tb);
 }

@@ -201,7 +201,7 @@ static void view_layout(View *v)
             hb_add(v, S(10), y + S(14 + 51), W - S(6), y + S(14 + 51 + 26), SBH_FEED + 1);
             break;
         case TILE_CONTACTS: {
-            SIZE sz = text_measure(font_u(12, FW_NORMAL), L"Pin a Contact to Bar...", 0, DT_SINGLELINE);
+            SIZE sz = text_measure(font_u(12, FW_NORMAL), tr(L"Pin a Contact to Bar..."), 0, DT_SINGLELINE);
             hb_add(v, S(6), y + S(18), S(6) + sz.cx, y + S(34), SBH_PIN);
             break;
         }
@@ -317,7 +317,7 @@ static void paint_tile(View *v, Canvas *c, int k)
     case TILE_CONTACTS: {
         BOOL hot = v->hot == SBH_PIN;
         RECT r = view_box(v, SBH_PIN);
-        text_at(c, font_u(12, FW_NORMAL), L"Pin a Contact to Bar...", r.left, r.top, r.right - r.left + S(4), r.bottom - r.top,
+        text_at(c, font_u(12, FW_NORMAL), tr(L"Pin a Contact to Bar..."), r.left, r.top, r.right - r.left + S(4), r.bottom - r.top,
                 DT_SINGLELINE | DT_VCENTER, hot ? 0xFFCFE3FF : 0xFFFFFFFF);
         break;
     }
@@ -352,7 +352,7 @@ static void paint_tile(View *v, Canvas *c, int k)
         fill_rect(c, r.left + S(3), r.top + 1, w - S(6), 1, 0x40000000);
         BOOL editing = g_search && IsWindowVisible(g_search);
         if (!editing)
-            text_at(c, font(12, FW_NORMAL), g_search_text[0] ? g_search_text : L"Search for...", r.left + S(6), r.top, w - S(10), hh,
+            text_at(c, font(12, FW_NORMAL), g_search_text[0] ? g_search_text : tr(L"Search for..."), r.left + S(6), r.top, w - S(10), hh,
                     DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFFE6E8EA);
         break;
     }
@@ -846,7 +846,7 @@ static void search_show(View *v)
         SendMessageW(g_search_edit, WM_SETFONT, (WPARAM)font(12, FW_NORMAL), TRUE);
         int eh = S(16);
         SetWindowPos(g_search_edit, NULL, S(5), (h - eh) / 2, w - S(10), eh, SWP_NOZORDER);
-        SendMessageW(g_search_edit, EM_SETCUEBANNER, TRUE, (LPARAM)L"Search for...");
+        SendMessageW(g_search_edit, EM_SETCUEBANNER, TRUE, (LPARAM)tr(L"Search for..."));
     }
     force_foreground(g_search);
     SetFocus(g_search_edit);
@@ -921,23 +921,23 @@ static void sb_menu_cb(int id, MenuItem *it)
 static void sb_menu_common(MenuDef *m)
 {
     MenuDef *sub = menu_new(MK_STATIC, FALSE);
-    MenuItem *add = menu_add(m, L"Add Tiles", 0, 0);
+    MenuItem *add = menu_add(m, tr(L"Add Tiles"), 0, 0);
     if (add && sub) {
         add->sub = sub;
         for (int t = 0; t < TILE_COUNT; t++) {
             BOOL on = FALSE;
             for (int k = 0; k < g_norder; k++) if (g_order[k] == t) on = TRUE;
-            menu_add(sub, TILE_NAME[t], SBM_ADD + t, on ? MI_CHECK : 0);
+            menu_add(sub, tr(TILE_NAME[t]), SBM_ADD + t, on ? MI_CHECK : 0);
         }
         sub->minw = 170;
     }
     menu_sep(m);
-    menu_add(m, L"Keep Sidebar on top of other windows", SBM_ONTOP, cfg.sidebar_top ? MI_CHECK : 0);
-    menu_add(m, L"Longhorn Control...", SBM_CONTROL, 0);
-    menu_add(m, L"Show Windows Notification Area", SBM_WINTRAY, 0);
+    menu_add(m, tr(L"Keep Sidebar on top of other windows"), SBM_ONTOP, cfg.sidebar_top ? MI_CHECK : 0);
+    menu_add(m, tr(L"Longhorn Control..."), SBM_CONTROL, 0);
+    menu_add(m, tr(L"Show Windows Notification Area"), SBM_WINTRAY, 0);
     menu_sep(m);
-    menu_add(m, L"P&roperties", SBM_PROPERTIES, 0);
-    menu_add(m, L"Close Sidebar", SBM_CLOSE, 0);
+    menu_add(m, tr(L"P&roperties"), SBM_PROPERTIES, 0);
+    menu_add(m, tr(L"Close Sidebar"), SBM_CLOSE, 0);
 }
 
 static void sb_menu(int x, int y, int tile)
@@ -948,15 +948,15 @@ static void sb_menu(int x, int y, int tile)
     if (!m) return;
     g_menu_tile = tile;
     if (tile >= 0) {
-        if (tile == TILE_CLOCK) menu_add(m, L"Adjust Date/Time", SBM_DATETIME, 0);
-        if (tile == TILE_SLIDES) menu_add(m, L"Open Pictures", SBM_FOLDER, 0);
-        if (tile == TILE_FEEDS) menu_add(m, L"Refresh", SBM_REFRESH, 0);
+        if (tile == TILE_CLOCK) menu_add(m, tr(L"Adjust Date/Time"), SBM_DATETIME, 0);
+        if (tile == TILE_SLIDES) menu_add(m, tr(L"Open Pictures"), SBM_FOLDER, 0);
+        if (tile == TILE_FEEDS) menu_add(m, tr(L"Refresh"), SBM_REFRESH, 0);
         if (tile == TILE_CLOCK || tile == TILE_SLIDES || tile == TILE_FEEDS) menu_sep(m);
         int at = -1;
         for (int k = 0; k < g_norder; k++) if (g_order[k] == tile) at = k;
-        menu_add(m, L"Remove Tile", SBM_REMOVE, 0);
-        menu_add(m, L"Move Up", SBM_UP, at <= 0 ? MI_DISABLED : 0);
-        menu_add(m, L"Move Down", SBM_DOWN, at < 0 || at >= g_norder - 1 ? MI_DISABLED : 0);
+        menu_add(m, tr(L"Remove Tile"), SBM_REMOVE, 0);
+        menu_add(m, tr(L"Move Up"), SBM_UP, at <= 0 ? MI_DISABLED : 0);
+        menu_add(m, tr(L"Move Down"), SBM_DOWN, at < 0 || at >= g_norder - 1 ? MI_DISABLED : 0);
         menu_sep(m);
     }
     sb_menu_common(m);
@@ -1017,10 +1017,10 @@ static const wchar_t *view_tip(int code)
         GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_LONGDATE, &st, NULL, buf, 300, NULL);
         return buf;
     }
-    case SBH_BUBBLE: return L"Notifications\nClick to see your Windows notifications.";
-    case SBH_BUBBLE + 1: return L"E-mail\nClick to open your mail.";
-    case SBH_TRAY: return L"Launch Internet Browser";
-    case SBH_TRAY + 1: return L"Show Desktop";
+    case SBH_BUBBLE: return tr(L"Notifications\nClick to see your Windows notifications.");
+    case SBH_BUBBLE + 1: return tr(L"E-mail\nClick to open your mail.");
+    case SBH_TRAY: return tr(L"Launch Internet Browser");
+    case SBH_TRAY + 1: return tr(L"Show Desktop");
     default:
         if (code >= SBH_ICON && code < SBH_TILE) return tray_name(code-SBH_ICON);
     }
@@ -1161,9 +1161,9 @@ static LRESULT CALLBACK pop_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         m = menu_new(MK_STATIC, FALSE);
         if (!m) return 0;
         g_menu_tile = g_pop_tile;
-        menu_add(m, L"Show Sidebar", SBM_SHOW, MI_BOLD);
+        menu_add(m, tr(L"Show Sidebar"), SBM_SHOW, MI_BOLD);
         menu_sep(m);
-        menu_add(m, L"Remove Tile", SBM_REMOVE, 0);
+        menu_add(m, tr(L"Remove Tile"), SBM_REMOVE, 0);
         POINT pt = { (short)LOWORD(lp), (short)HIWORD(lp) };
         ClientToScreen(h, &pt);
         menu_show(m, pt.x, pt.y, FALSE, sb_menu_cb, h);

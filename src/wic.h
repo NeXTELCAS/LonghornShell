@@ -15,8 +15,23 @@ static BOOL wic_cover(const wchar_t *path, IStream *data, int w, int h, Img *out
     if (FAILED(CoCreateInstance(&LH_CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, &LH_IID_IWICImagingFactory, (void **)&fac)) || !fac) return FALSE;
     HRESULT result = data ? IWICImagingFactory_CreateDecoderFromStream(fac, data, NULL, WICDecodeMetadataCacheOnDemand, &dec)
                           : IWICImagingFactory_CreateDecoderFromFilename(fac, path, NULL, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec);
+    UINT index=0, frames=0;
+    if (SUCCEEDED(result) && dec && path && !_wcsicmp(PathFindExtensionW(path),L".ico") &&
+        SUCCEEDED(IWICBitmapDecoder_GetFrameCount(dec,&frames))) {
+        UINT best=UINT_MAX;
+        for (UINT i=0;i<frames && i<64;i++) {
+            IWICBitmapFrameDecode *candidate=NULL;
+            if (FAILED(IWICBitmapDecoder_GetFrame(dec,i,&candidate)) || !candidate) continue;
+            UINT x=0,y=0;
+            if (SUCCEEDED(IWICBitmapFrameDecode_GetSize(candidate,&x,&y)) && x==y && x && x<=4096) {
+                UINT score=x>=(UINT)w?x-w:4096+w-x;
+                if (score<best) { best=score; index=i; }
+            }
+            IWICBitmapFrameDecode_Release(candidate);
+        }
+    }
     if (SUCCEEDED(result) && dec &&
-        SUCCEEDED(IWICBitmapDecoder_GetFrame(dec, 0, &fr)) && fr) {
+        SUCCEEDED(IWICBitmapDecoder_GetFrame(dec, index, &fr)) && fr) {
         UINT iw = 0, ih = 0;
         IWICBitmapFrameDecode_GetSize(fr, &iw, &ih);
         if (iw && ih && iw<=16384 && ih<=16384 && (UINT64)iw*ih<=64000000 &&

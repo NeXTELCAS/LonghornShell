@@ -62,7 +62,7 @@ static SmItem *sm_add(int kind, int action, int flags, const wchar_t *icon, cons
     it->action = action;
     it->flags = flags;
     it->icon = icon;
-    str_copy(it->label, label, 64);
+    str_copy(it->label, tr(label), 64);
     str_copy(it->sub, sub ? sub : L"", 80);
     it->x = x; it->y = y; it->w = w; it->h = h;
     return it;
@@ -113,7 +113,7 @@ static void sm_build(void)
     }
     /* power row: right-aligned in x 193..373, 31 px tall at y 529 */
     HFONT f = font(12, FW_NORMAL);
-    SIZE lo = text_measure(f, L"Log Off", 0, DT_SINGLELINE), sb = text_measure(f, L"Stand by", 0, DT_SINGLELINE);
+    SIZE lo = text_measure(f, tr(L"&Log Off"), 0, DT_SINGLELINE | TF_PREFIX), sb = text_measure(f, tr(L"Stand by"), 0, DT_SINGLELINE);
     double low = 1 + 4 + 19 + 6 + lo.cx / g_s + 6 + 1, sbw = 1 + 4 + 19 + 6 + sb.cx / g_s + 8, arw = 16;
     double right = 373;
     double split_x = right - (sbw + arw + 1);
@@ -278,10 +278,10 @@ static void sm_paint(void)
                 isz = S(22);
                 Img *ba = sm_back_arrow(&it->img);
                 if (ba) draw_img_at(c, ba, r.left + S(12), r.top + (r.bottom - r.top - isz) / 2, isz, isz, 255);
-                text_at(c, fb, L"Back", r.left + S(42), r.top, r.right - r.left - S(46), r.bottom - r.top, DT_SINGLELINE | DT_VCENTER, 0xFFFFFFFF);
+                text_at(c, fb, tr(L"Back"), r.left + S(42), r.top, r.right - r.left - S(46), r.bottom - r.top, DT_SINGLELINE | DT_VCENTER, 0xFFFFFFFF);
                 break;
             }
-            SIZE sz = text_measure(fb, L"All Programs", 0, DT_SINGLELINE);
+            SIZE sz = text_measure(fb, it->label, 0, DT_SINGLELINE | TF_PREFIX);
             int tx = r.left + S(42);
             text_at(c, fb, it->label, tx, r.top, sz.cx + S(4), r.bottom - r.top, DT_SINGLELINE | DT_VCENTER | TF_PREFIX, 0xFFFFFFFF);
             isz = S(22);
@@ -413,14 +413,14 @@ static void sm_open_turnoff(int idx)
     SYSTEM_POWER_CAPABILITIES pc;
     memset(&pc, 0, sizeof(pc));
     BOOL hib = !g_demo && GetPwrCapabilities(&pc) && pc.SystemS4 && pc.HiberFilePresent;
-    menu_add(g_turnoff, L"Recommend Best Turn Off Option", 0, MI_CHECK);
+    menu_add(g_turnoff, tr(L"Recommend Best Turn Off Option"), 0, MI_CHECK);
     menu_sep(g_turnoff);
-    menu_add(g_turnoff, L"Stand by", PW_STANDBY, 0);
-    menu_add(g_turnoff, L"Hibernate", PW_HIBERNATE, hib ? 0 : MI_DISABLED);
-    menu_add(g_turnoff, L"Do not wake", PW_NOWAKE, 0);
+    menu_add(g_turnoff, tr(L"Stand by"), PW_STANDBY, 0);
+    menu_add(g_turnoff, tr(L"Hibernate"), PW_HIBERNATE, hib ? 0 : MI_DISABLED);
+    menu_add(g_turnoff, tr(L"Do not wake"), PW_NOWAKE, 0);
     menu_sep(g_turnoff);
-    menu_add(g_turnoff, L"Shut down", PW_SHUTDOWN, 0);
-    menu_add(g_turnoff, L"Restart", PW_RESTART, 0);
+    menu_add(g_turnoff, tr(L"Shut down"), PW_SHUTDOWN, 0);
+    menu_add(g_turnoff, tr(L"Restart"), PW_RESTART, 0);
     g_turnoff->minw = 170;
     SmItem *sb = NULL;
     for (int i = 0; i < g_nsmi; i++) if (g_smi[i].kind == SK_STANDBY) sb = &g_smi[i];
@@ -495,11 +495,11 @@ static void sm_context(int idx, int sx, int sy)
     m = menu_new(MK_STATIC, FALSE);
     if (!m) return;
     g_sm_ctx_idx = idx;
-    menu_add(m, L"Open", 1, MI_BOLD);
+    menu_add(m, tr(L"Open"), 1, MI_BOLD);
     if (g_smi[idx].action == A_COMPUTER) {
-        menu_add(m, L"Manage", 2, 0);
+        menu_add(m, tr(L"Manage"), 2, 0);
         menu_sep(m);
-        menu_add(m, L"Properties", 3, 0);
+        menu_add(m, tr(L"Properties"), 3, 0);
     }
     g_sm_menu_from = idx;
     menu_show(m, sx, sy, FALSE, sm_ctx_cb, g_sm);

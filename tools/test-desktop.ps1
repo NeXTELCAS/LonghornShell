@@ -93,10 +93,10 @@ if((Find-Class LonghornExplorer).ToInt64() -or (Find-Class LonghornPortableTaskb
 $state=[JadeTest]::State()
 $pc='^(This PC|Computer)$'
 try {
-    $controller=Start-Process $Shell -PassThru
+    $controller=Start-Process (Join-Path (Split-Path $Shell) 'LonghornControl.exe') -PassThru
     try {
-        Wait-Until 'Longhorn Control' { [JadeTest]::FindWindow('#32770','Longhorn Control').ToInt64() -ne 0 }
-        $panel=[JadeTest]::FindWindow('#32770','Longhorn Control')
+        Wait-Until 'Longhorn Control' { [JadeTest]::FindWindow('LonghornControlWnd','Longhorn Control').ToInt64() -ne 0 }
+        $panel=[JadeTest]::FindWindow('LonghornControlWnd','Longhorn Control')
         Start-Sleep -Milliseconds 800
         Check-Desktop
         if(!( [JadeTest]::GetDlgItem($panel,932).ToInt64() )){ throw 'Missing Import ZIP' }

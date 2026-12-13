@@ -125,6 +125,16 @@ static struct {
     wchar_t feed_url[512];
 } cfg;
 
+static void ui_language_load(void)
+{
+    DWORD zh=PRIMARYLANGID(GetUserDefaultUILanguage())==LANG_CHINESE, size=sizeof(zh);
+    DWORD saved;
+    if (RegGetValueW(HKEY_CURRENT_USER,REG_KEY,L"LanguageZH",RRF_RT_REG_DWORD,NULL,&saved,&size)==ERROR_SUCCESS)
+        zh=saved;
+    ui_zh=!!zh;
+    wcscpy(g_ui_font,ui_zh?L"Microsoft YaHei UI":L"Segoe UI");
+}
+
 static void cfg_load(void)
 {
     cfg.sidebar = reg_dword(L"Sidebar", 1);
@@ -234,13 +244,15 @@ static BOOL launch_any(const wchar_t *const *targets, int n)
 static BOOL lh_run(const wchar_t *args)
 {
     wchar_t exe[MAX_PATH];
-    GetModuleFileNameW(NULL, exe, MAX_PATH);
-    return launch(exe, args);
+    if (!PathCombineW(exe,g_dir,L"LonghornShell.exe")) return FALSE;
+    return launch(exe,args);
 }
 
 static void open_control(void)
 {
-    lh_run(L"/control");
+    wchar_t exe[MAX_PATH];
+    if (!PathCombineW(exe,g_dir,L"LonghornControl.exe") || !launch(exe,NULL))
+        MessageBoxW(NULL,ui_zh?L"请将两个 EXE 一起解压到同一文件夹。":L"Extract both EXEs to the same folder.",L"Longhorn Shell",MB_ICONWARNING);
 }
 
 /* folders open in the Longhorn Explorer (its own process), unless it was switched off (LonghornExplorer = 0) */

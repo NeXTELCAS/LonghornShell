@@ -2,22 +2,22 @@
 
 [简体中文](resources.md) · [All guides](README.en.md) · [Project](../README.en.md)
 
-Double-click the EXE to open **Longhorn Control**. Use the top-right button to switch languages. Selecting a pack leaves the Windows desktop and wallpaper in place.
+Open **LonghornControl.exe**. Switch languages in **Overview**. Selecting a pack leaves the Windows desktop and wallpaper in place.
 
 ## Choose a pack
 
 | Pack | Wallpapers | Slides | Icons | Sounds |
 | --- | ---: | ---: | ---: | ---: |
-| Built-in Jade ([optional template ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.0/Jade-v0.1.0.zip)) | 1 | 2 | 1 | 1 |
-| [Longhorn-4074-v0.1.0.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.0/Longhorn-4074-v0.1.0.zip) | 24 | 20 | 12 | 5 |
+| Built-in Jade ([optional template ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Jade-v0.1.1.zip)) | 1 | 2 | 1 | 1 |
+| [Longhorn-4074-v0.1.1.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Longhorn-4074-v0.1.1.zip) | 24 | 20 | 12 | 5 |
 
 Jade is the default on a fresh profile. Existing selections are preserved. The Longhorn collection includes third-party media and icons extracted from screenshots. Their owners retain their rights. Apache-2.0 excludes this collection, and redistribution permission has not been verified. Only import trusted files you have permission to use.
 
 ## Import a pack in Longhorn Control
 
-1. Under **Resource packs**, select **Import ZIP...** and open the ZIP directly. For a folder, select **Link folder...** and choose the folder containing the media subfolders. Keep it at the original path.
+1. Under **Resources**, select **Import ZIP...** and open the ZIP directly. For a folder, select **Link folder...** and choose the folder containing the media subfolders. Keep it at the original path.
 2. Check the counts and choose **Yes**. The panel now shows **Custom**. Cancel to keep the previous pack. A running Longhorn desktop refreshes immediately. Otherwise, the change takes effect next time you start it.
-3. To change your background, select **Wallpaper...**, click a thumbnail in **Personalization** and confirm separately. The wallpaper persists after you exit or switch packs.
+3. To change your background, select **Choose wallpaper...**, click a thumbnail in **Personalization** and confirm separately. The wallpaper persists after you exit or switch packs.
 4. Select **Use Jade** and confirm to restore the built-in icons, slides and sounds. To restore your previous wallpaper, select it again in Windows **Settings → Personalization → Background**.
 
 ## ZIP requirements
@@ -41,7 +41,7 @@ All subfolders are optional. To import just wallpapers, choose a folder of pictu
 | --- | --- |
 | `wallpapers` | Up to 40 JPG, JPEG or PNG files, up to 24 MiB each |
 | `sidebar` | Up to 20 pictures with the same limits. Linked folders use natural filename order. Recommended aspect ratio 5∶3 |
-| `icons` | Square PNG or ICO up to 4 MiB. Linked folders prioritize PNG. ICO uses the first frame |
+| `icons` | Square PNG or ICO up to 4 MiB. Linked folders prioritize PNG. ICO prefers a 64×64 square frame, then the smallest larger square frame, then the largest smaller one |
 | `sounds` | Standard PCM WAV, mono or stereo, 8 or 16 bit, up to 4 MiB |
 
 Supported icon names without extensions are `start`, `computer`, `documents`, `photos`, `music`, `games`, `contacts`, `controlpanel`, `explorer`, `settings`, `folder`, `longhorn`. For example, `computer.png` appears beside Computer in Start and `start.ico` on the Start button. Only shell-drawn icons are affected.

@@ -1,0 +1,193 @@
+static HWND g_rim;
+static Frame g_frame = {.top=70, .active=TRUE, .dialog=TRUE, .explorer=TRUE, .no_max=TRUE};
+static Canvas g_rim_cv;
+static Img ctrl_images[5];
+static Img jade_art(int id) { return ctrl_images[id-301]; }
+
+static void jade_rim(BOOL redraw)
+{
+    if (!g_rim || !g_hwnd) return;
+    if (IsIconic(g_hwnd) || !IsWindowVisible(g_hwnd)) { ShowWindow(g_rim,SW_HIDE); return; }
+    RECT r;
+    GetWindowRect(g_hwnd,&r);
+    int side=S(FR_SIDE)+1, top=S(g_frame.top)+1;
+    int w=r.right-r.left+2*side, h=r.bottom-r.top+top+side;
+    if (redraw || w!=g_frame.w || h!=g_frame.hgt) {
+        Canvas *c=&g_rim_cv;
+        if (!canvas_make(c,w,h)) return;
+        g_frame.w=w; g_frame.hgt=h;
+        frame_paint(&g_frame,c);
+        RECT hole=frame_client(&g_frame);
+        set_rect(c,hole.left,hole.top,hole.right-hole.left,hole.bottom-hole.top,0);
+        Img flag=jade_art(305);
+        /* The translucent flag needs a dark backing on light wallpaper. */
+        int ix=S(22), iy=S(12), iw=S(54), ih=S(46);
+        draw_img_tint(c,&flag,ix,iy+S(2),iw,ih,0xCA092537);
+        draw_img_tint(c,&flag,ix,iy,iw,ih,0xFF0C2D43);
+        draw_img_at(c,&flag,ix,iy,iw,ih,255);
+        TextFx fx={.glow=0xFFFFFFFF,.glow_r=S(4),.glow_boost=105};
+        RECT title={S(88),S(9),w-S(100),S(38)}, sub={S(89),S(37),w-S(28),S(59)};
+        text_fx(c,g_font_title,tr(L"Longhorn Control"),title,DT_SINGLELINE|DT_VCENTER,0xFF102D40,&fx);
+        text_fx(c,g_font_sub,L"Windows Code Name Longhorn   ·   Build 4074   /   v0.1.1",
+                sub,DT_SINGLELINE|DT_VCENTER,0xFF0B3346,&fx);
+        layered_update(g_rim,c,r.left-side,r.top-top,255);
+    }
+    SetWindowPos(g_rim,NULL,r.left-side,r.top-top,0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_SHOWWINDOW);
+}
+
+static LRESULT CALLBACK jade_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    int hit=frame_cap_hit(&g_frame,(short)LOWORD(lp),(short)HIWORD(lp));
+    switch (msg) {
+    case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+    case WM_LBUTTONDOWN:
+        SetForegroundWindow(g_hwnd);
+        if (!hit) {
+            SendMessageW(g_hwnd,WM_NCLBUTTONDOWN,HTCAPTION,GetMessagePos());
+        } else {
+            g_frame.cap_down=g_frame.cap_hot=hit;
+            SetCapture(h); jade_rim(TRUE);
+        }
+        return 0;
+    case WM_LBUTTONUP: {
+        int down=g_frame.cap_down;
+        g_frame.cap_down=0;
+        if (GetCapture()==h) ReleaseCapture();
+        jade_rim(TRUE);
+        if (hit && hit==down)
+            PostMessageW(g_hwnd,WM_SYSCOMMAND,hit==CAP_CLOSE ? SC_CLOSE : SC_MINIMIZE,0);
+        return 0;
+    }
+    case WM_CAPTURECHANGED: g_frame.cap_down=0; jade_rim(TRUE); return 0;
+    case WM_MOUSEMOVE: {
+        TRACKMOUSEEVENT t={sizeof(t),TME_LEAVE,h,0};
+        TrackMouseEvent(&t);
+        if (hit!=g_frame.cap_hot) { g_frame.cap_hot=hit; jade_rim(TRUE); }
+        return 0;
+    }
+    case WM_MOUSELEAVE: g_frame.cap_hot=0; jade_rim(TRUE); return 0;
+    case WM_CLOSE: PostMessageW(g_hwnd,WM_CLOSE,0,0); return 0;
+    case WM_DESTROY: g_rim=NULL; canvas_free(&g_rim_cv); return 0;
+    }
+    return DefWindowProcW(h,msg,wp,lp);
+}
+
+typedef struct { int tab,x,y,w,h; const wchar_t *text; } JadeGroup;
+static JadeGroup g_groups[16];
+static int g_ngroups;
+static void jade_page(HDC dc)
+{
+    Canvas c={0};
+    if (!canvas_make(&c,S(720),S(540))) return;
+    set_rect(&c,0,0,c.w,c.h,0xFFFFFFFF);
+    for (int i=0; i<g_ngroups; ++i) {
+        JadeGroup b=g_groups[i];
+        if (b.tab!=g_cur_tab) continue;
+        int x=S(b.x),y=S(b.y),w=S(b.w),h=S(b.h);
+        stroke_rrect(&c,x,y+S(9),w,h-S(9),S(5),0xFF9DB8C5);
+        int width=text_measure(g_font_bold,b.text,w,DT_SINGLELINE).cx;
+        set_rect(&c,x+S(10),y,width+S(12),S(19),0xFFFFFFFF);
+        text_at(&c,g_font_bold,b.text,x+S(16),y,w-S(22),S(19),DT_VCENTER|DT_SINGLELINE,0xFF17567A);
+    }
+    BitBlt(dc,0,0,c.w,c.h,c.dc,0,0,SRCCOPY);
+    canvas_free(&c);
+}
+
+enum { JADE_PUSH=1, JADE_CHECK, JADE_TAB, JADE_COMBO };
+static void jade_paint_control(HWND h, HDC dc, int kind)
+{
+    RECT r;
+    GetClientRect(h,&r);
+    int w=r.right, ht=r.bottom, id=GetDlgCtrlID(h);
+    POINT pt;
+    GetCursorPos(&pt); ScreenToClient(h,&pt);
+    BOOL enabled=IsWindowEnabled(h), hot=enabled && PtInRect(&r,pt);
+    BOOL focus=GetFocus()==h;
+    BOOL down=kind==JADE_COMBO ? SendMessageW(h,CB_GETDROPPEDSTATE,0,0)!=0 :
+              (SendMessageW(h,BM_GETSTATE,0,0)&BST_PUSHED)!=0;
+    wchar_t label[256]={0};
+    GetWindowTextW(h,label,256);
+    Canvas c={0};
+    if (!canvas_make(&c,w,ht)) return;
+    set_rect(&c,0,0,w,ht,0xFFFFFFFF);
+    static const Stop blue[]={{0,0xFF7AA6BB},{470,0xFF45728D},{480,0xFF1B455E},{1000,0xFF3A6882}};
+    static const Stop aqua[]={{0,0xFFF9FFFF},{470,0xFFC1F4F4},{480,0xFF8DD6DD},{1000,0xFFE0FCFA}};
+    static const Stop silver[]={{0,0xFFFFFFFF},{470,0xFFF3F9FC},{480,0xFFDBE6EC},{1000,0xFFF5FCFF}};
+    uint32_t ink=enabled ? 0xFF102F42 : 0xFF8696A0;
+    HFONT face=g_font;
+    int left=S(4), right=w-S(4);
+    UINT fmt=DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS;
+    if (kind==JADE_TAB) {
+        int n=id-IDC_NAV;
+        BOOL active=n==g_cur_tab;
+        fill_vgrad(&c,0,0,w,ht,active?aqua:blue,4);
+        fill_rect(&c,0,0,w,1,0xFF93F6E1);
+        fill_rect(&c,0,ht-1,w,1,active?0xFFFFFFFF:0xFF284157);
+        fill_rect(&c,0,1,1,ht-2,0x54FFFFFF);
+        fill_rect(&c,w-1,1,1,ht-2,0x55081B33);
+        if (hot && !active) fill_rect(&c,0,0,w,ht,0x22FFFFFF);
+        if (!active) ink=0xFFFFFFFF;
+        face=g_font_bold;
+        Img im=jade_art(301+n);
+        left=(w-text_measure(face,label,w,DT_SINGLELINE).cx-S(31))/2;
+        draw_img_at(&c,&im,left,(ht-S(24))/2,S(24),S(24),255);
+        left+=S(31);
+    } else if (kind==JADE_CHECK) {
+        int sz=S(14), y=(ht-sz)/2;
+        fill_rrect_vgrad(&c,1,y,sz,sz,S(2),hot||down?aqua:silver,4);
+        stroke_rrect(&c,1,y,sz,sz,S(2),hot?0xFF1B9BA0:0xFF748E9E);
+        if (SendMessageW(h,BM_GETCHECK,0,0)==BST_CHECKED) {
+            draw_line(&c,1+S(3),y+S(7),1+S(6),y+S(10),SF(2.2),0xFF00765D,TRUE);
+            draw_line(&c,1+S(6),y+S(10),1+S(11),y+S(4),SF(2.2),0xFF00765D,TRUE);
+        }
+        left=S(21);
+    } else {
+        BOOL primary=id==912 || id==932;
+        BOOL highlight=enabled && (hot || primary || focus);
+        fill_rrect_vgrad(&c,0,0,w,ht,S(4),down?blue:highlight?aqua:silver,4);
+        stroke_rrect(&c,0,0,w,ht,S(4),highlight?0xFF277A92:0xFF93A7B6);
+        stroke_rrect(&c,1,1,w-2,ht-2,S(3),0xADFFFFFF);
+        if (down) ink=0xFFFFFFFF;
+        if (primary) face=g_font_bold;
+        if (kind==JADE_COMBO) {
+            left=S(9); right-=S(22);
+            int x=w-S(13),y=ht/2;
+            fill_tri(&c,x-S(4),y-S(2),x+S(4),y-S(2),x,y+S(3),ink);
+        } else fmt|=DT_CENTER;
+    }
+    text_at(&c,face,label,left,down?1:0,right-left,ht,fmt,ink);
+    BitBlt(dc,0,0,w,ht,c.dc,0,0,SRCCOPY);
+    canvas_free(&c);
+    if (focus && !(SendMessageW(h,WM_QUERYUISTATE,0,0)&UISF_HIDEFOCUS)) {
+        InflateRect(&r,-2,-2); DrawFocusRect(dc,&r);
+    }
+}
+
+/* Keep native button and combobox behavior, including BM_SETCHECK and tab stops. */
+static LRESULT CALLBACK jade_control(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR kind)
+{
+    switch (msg) {
+    case WM_ERASEBKGND: return 1;
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        HDC dc=BeginPaint(h,&ps);
+        jade_paint_control(h,dc,(int)kind);
+        EndPaint(h,&ps);
+        return 0;
+    }
+    case WM_MOUSEMOVE: {
+        TRACKMOUSEEVENT t={sizeof(t),TME_LEAVE,h,0};
+        TrackMouseEvent(&t);
+        break;
+    }
+    case WM_NCDESTROY: RemoveWindowSubclass(h,jade_control,id); break;
+    }
+    LRESULT result=DefSubclassProc(h,msg,wp,lp);
+    switch (msg) {
+    case WM_MOUSEMOVE: case WM_MOUSELEAVE: case WM_SETFOCUS: case WM_KILLFOCUS:
+    case WM_ENABLE: case BM_SETCHECK: case BM_SETSTATE: case WM_SETTEXT:
+    case CB_SETCURSEL: case WM_LBUTTONUP: case WM_LBUTTONDOWN:
+        InvalidateRect(h,NULL,FALSE); break;
+    }
+    return result;
+}

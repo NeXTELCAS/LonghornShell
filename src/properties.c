@@ -38,11 +38,16 @@ static void refresh_glass(void)
             ex_refresh_glass(g_exw[i]);
             ex_invalidate(g_exw[i]);
         }
-    if (g_about && g_about_f.glass != mode) frame_glass(&g_about_f, mode);
+    if (g_about) {
+        if (g_about_f.glass!=mode) frame_glass(&g_about_f,mode);
+        SetWindowTextW(g_about,tr(L"About Longhorn Shell"));
+        InvalidateRect(g_about,NULL,FALSE);
+    }
     for (int i = 0; i < PS_COUNT; i++) {
         PropSheet *p = &psheets[i];
         if (!p->f.h) continue;
-        for (int k = O_GLASS; k < O_COUNT; ++k)
+        SetWindowTextW(p->f.h,tr(prop_sheets[i].title));
+        for (int k = 0; k < O_COUNT; ++k)
             if (p->value[k] == p->saved[k])
                 p->value[k] = p->saved[k] = reg_dword(prop_keys[k], k != O_GLASS && k != O_FAV && k < O_PANES);
         InvalidateRect(p->f.h, NULL, FALSE);
@@ -67,7 +72,7 @@ static void prop_position_menu(PropSheet *p)
     menu_free(menu);
     menu=menu_new(MK_STATIC,FALSE);
     if(!menu) return;
-    for(int i=0;i<6;i++) menu_add(menu,positions[i],i+1,(int)p->pos==i?MI_CHECK:0);
+    for(int i=0;i<6;i++) menu_add(menu,tr(positions[i]),i+1,(int)p->pos==i?MI_CHECK:0);
     POINT pt={S(307),S(339)};
     ClientToScreen(p->f.h,&pt);
     menu_show(menu,pt.x,pt.y,FALSE,prop_position_cb,p->f.h);
@@ -112,7 +117,7 @@ static BOOL prop_apply(PropSheet *p)
         }
         if(desk) IDesktopWallpaper_Release(desk);
         if(!ok) {
-            MessageBoxW(p->f.h,L"Windows could not apply the background. Check the picture and its location.",L"Display Properties",MB_ICONWARNING);
+            MessageBoxW(p->f.h,tr(L"Windows could not apply the background. Check the picture and its location."),tr(L"Display Properties"),MB_ICONWARNING);
             return FALSE;
         }
     }
@@ -134,14 +139,14 @@ static BOOL prop_apply(PropSheet *p)
         ex_relayout(e);
         ex_invalidate(e);
     }
-    if(!ok) MessageBoxW(p->f.h,L"Some desktop settings could not be saved.",prop_sheets[p->kind].title,MB_ICONWARNING);
+    if(!ok) MessageBoxW(p->f.h,tr(L"Some desktop settings could not be saved."),tr(prop_sheets[p->kind].title),MB_ICONWARNING);
     return ok;
 }
 static void prop_select_wall(PropSheet *p,const wchar_t *path)
 {
     Img next={0};
     if(!wic_load_cover(path,S(156),S(114),&next)) {
-        if(!g_ex_shots) MessageBoxW(p->f.h,L"Cannot preview this picture. Choose another file.",L"Display Properties",MB_ICONWARNING);
+        if(!g_ex_shots) MessageBoxW(p->f.h,tr(L"Cannot preview this picture. Choose another file."),tr(L"Display Properties"),MB_ICONWARNING);
         return;
     }
     img_free(&p->preview);
@@ -154,7 +159,7 @@ static void prop_browse(PropSheet *p)
     OPENFILENAMEW of={0};
     of.lStructSize=sizeof(of);
     of.hwndOwner=p->f.h;
-    of.lpstrFilter=L"Desktop pictures\0*.jpg;*.jpeg;*.bmp;*.png\0\0";
+    of.lpstrFilter=ui_zh?L"桌面图片\0*.jpg;*.jpeg;*.bmp;*.png\0\0":L"Desktop pictures\0*.jpg;*.jpeg;*.bmp;*.png\0\0";
     of.lpstrFile=file;
     of.nMaxFile=MAX_PATH;
     of.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
@@ -279,7 +284,7 @@ static void prop_desktop_page(PropSheet *p)
 {
     Canvas *c=&p->cv;
     int sel=prop_wall_index(p);
-    prop_label(p,31,239,120,L"Background:");
+    prop_label(p,31,239,120,tr(L"Background:"));
     if(sel<0 && p->path[0]) prop_label(p,110,239,275,PathFindFileNameW(p->path));
     RECT list=prop_rect(31,260,266,110);
     fill_rect(c,list.left,list.top,list.right-list.left,list.bottom-list.top,0xFFFFFFFF);
@@ -306,47 +311,47 @@ static void prop_desktop_page(PropSheet *p)
             if(name[j]=='-') name[j]=' ';
             else if(!j || name[j-1]==' ') name[j]=towupper(name[j]);
         }
-        prop_label(p,56,261+18*i,220,k==0 && !wcscmp(name,L"4074")?L"Longhorn 4074 (Leaves)":name);
+        prop_label(p,56,261+18*i,220,k==0 && !wcscmp(name,L"4074")?tr(L"Longhorn 4074 (Leaves)"):name);
     }
-    prop_button(p,P_BROWSE,307,260,78,L"Browse...",NULL);
-    prop_label(p,307,296,80,L"Position:");
-    prop_button(p,P_POS,307,316,78,positions[p->pos],NULL);
-    prop_link(p,31,375,134,L"Desktop Items...",L"rundll32.exe shell32.dll,Control_RunDLL desk.cpl,,0");
-    prop_link(p,307,375,78,L"Colors...",L"ms-settings:colors");
+    prop_button(p,P_BROWSE,307,260,78,tr(L"Browse..."),NULL);
+    prop_label(p,307,296,80,tr(L"Position:"));
+    prop_button(p,P_POS,307,316,78,tr(positions[p->pos]),NULL);
+    prop_link(p,31,375,134,tr(L"Desktop Items..."),L"rundll32.exe shell32.dll,Control_RunDLL desk.cpl,,0");
+    prop_link(p,307,375,78,tr(L"Colors..."),L"ms-settings:colors");
 }
 static void prop_display_page(PropSheet *p)
 {
     prop_monitor(p,119,73,178,FALSE);
     switch(p->tab) {
     case 0:
-        prop_group(p,254,95,L"Theme");
+        prop_group(p,254,95,tr(L"Theme"));
         prop_label(p,46,271,321,L"Windows Code Name \"Longhorn\" (Jade)");
-        prop_label(p,46,293,320,L"Desktop, window borders and taskbar");
-        prop_link(p,46,317,142,L"Longhorn Settings...",L"lh:settings:appearance");
-        prop_link(p,220,317,148,L"Windows Themes...",L"ms-settings:themes");
-        prop_note(p,34,364,346,40,L"Choose the Desktop tab to change the background or Appearance to change the glass effect.");
+        prop_label(p,46,293,320,tr(L"Desktop, window borders and taskbar"));
+        prop_link(p,46,317,142,tr(L"Longhorn Settings..."),L"lh:settings:appearance");
+        prop_link(p,220,317,148,tr(L"Windows Themes..."),L"ms-settings:themes");
+        prop_note(p,34,364,346,40,tr(L"Choose the Desktop tab to change the background or Appearance to change the glass effect."));
         break;
     case 1: prop_desktop_page(p); break;
     case 2: {
         wchar_t path[MAX_PATH];
         set_reg_str(HKEY_CURRENT_USER,L"Control Panel\\Desktop",L"SCRNSAVE.EXE",path,MAX_PATH);
-        prop_group(p,254,70,L"Screen saver");
-        prop_label(p,46,278,180,path[0]?PathFindFileNameW(path):L"(None)");
-        prop_link(p,227,276,142,L"Screen Saver...",L"control.exe desk.cpl,,@screensaver");
-        prop_group(p,343,55,L"Monitor power");
-        prop_link(p,46,362,142,L"Power Options...",L"control.exe powercfg.cpl");
+        prop_group(p,254,70,tr(L"Screen saver"));
+        prop_label(p,46,278,180,path[0]?PathFindFileNameW(path):tr(L"(None)"));
+        prop_link(p,227,276,142,tr(L"Screen Saver..."),L"control.exe desk.cpl,,@screensaver");
+        prop_group(p,343,55,tr(L"Monitor power"));
+        prop_link(p,46,362,142,tr(L"Power Options..."),L"control.exe powercfg.cpl");
         break;
     }
     case 3: {
-        prop_group(p,251,106,L"Windows and buttons");
+        prop_group(p,251,106,tr(L"Windows and buttons"));
         static const wchar_t *const labels[]={L"Clear Jade glass (no blur)",L"Jade glass with blur",L"Frosted glass (acrylic)"};
         for(int i=0;i<3;i++) {
             prop_control(p,P_GLASS+i,prop_rect(44,267+i*26,324,22),NULL);
             set_radio(&p->cv,S(46),S(271+i*26),p->value[O_GLASS]==(DWORD)i,p->hot==P_GLASS+i);
-            prop_label(p,65,269+i*26,270,labels[i]);
+            prop_label(p,65,269+i*26,270,tr(labels[i]));
         }
-        prop_link(p,32,373,132,L"Colors...",L"ms-settings:colors");
-        prop_link(p,254,373,130,L"Effects...",L"SystemPropertiesPerformance.exe");
+        prop_link(p,32,373,132,tr(L"Colors..."),L"ms-settings:colors");
+        prop_link(p,254,373,130,tr(L"Effects..."),L"SystemPropertiesPerformance.exe");
         break;
     }
     case 4: {
@@ -354,15 +359,15 @@ static void prop_display_page(PropSheet *p)
         mode.dmSize=sizeof(mode);
         wchar_t line[140]=L"Primary display";
         if(EnumDisplaySettingsW(NULL,ENUM_CURRENT_SETTINGS,&mode))
-            _snwprintf(line,140,L"%lu by %lu pixels, %lu bit, %lu Hz",mode.dmPelsWidth,mode.dmPelsHeight,mode.dmBitsPerPel,mode.dmDisplayFrequency);
-        prop_group(p,251,97,L"Display");
+            _snwprintf(line,140,tr(L"%lu by %lu pixels, %lu bit, %lu Hz"),mode.dmPelsWidth,mode.dmPelsHeight,mode.dmBitsPerPel,mode.dmDisplayFrequency);
+        prop_group(p,251,97,tr(L"Display"));
         prop_label(p,46,267,324,line);
         DISPLAY_DEVICEW dev={0}; dev.cb=sizeof(dev);
         if(EnumDisplayDevicesW(NULL,0,&dev,0)) prop_label(p,46,290,320,dev.DeviceString);
-        _snwprintf(line,140,L"Scale: %.0f%%",g_s*100);
+        _snwprintf(line,140,tr(L"Scale: %.0f%%"),g_s*100);
         prop_label(p,46,313,310,line);
-        prop_link(p,32,370,156,L"Change resolution...",L"ms-settings:display");
-        prop_link(p,235,370,149,L"Advanced...",L"ms-settings:display-advanced");
+        prop_link(p,32,370,156,tr(L"Change resolution..."),L"ms-settings:display");
+        prop_link(p,235,370,149,tr(L"Advanced..."),L"ms-settings:display-advanced");
         break;
     }
     }
@@ -372,19 +377,19 @@ static void prop_system_page(PropSheet *p)
     wchar_t s[256];
     if(!p->tab) {
         prop_monitor(p,52,132,111,TRUE);
-        prop_label(p,195,92,180,L"System:");
+        prop_label(p,195,92,180,tr(L"System:"));
         prop_label(p,204,111,182,L"Microsoft® Windows®");
         prop_label(p,204,130,182,L"Longhorn 4074 (Jade)");
         set_fact(L"os",s,256); prop_label(p,204,149,182,s);
         set_fact(L"build",s,256); prop_label(p,204,168,182,s);
-        prop_label(p,195,208,175,L"Registered to:");
+        prop_label(p,195,208,175,tr(L"Registered to:"));
         set_reg_str(HKEY_LOCAL_MACHINE,L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion",L"RegisteredOwner",s,256);
         if(!*s) set_fact(L"user",s,256);
         prop_label(p,204,228,182,s);
-        prop_label(p,195,268,180,L"Computer:");
+        prop_label(p,195,268,180,tr(L"Computer:"));
         set_fact(L"cpu",s,256); prop_note(p,204,290,180,50,s);
-        set_fact(L"ram",s,256); wcscat(s,L" of RAM"); prop_label(p,204,343,182,s);
-        prop_link(p,44,370,123,L"About Windows",L"lh:about");
+        set_fact(L"ram",s,256); wcscat(s,tr(L" of RAM")); prop_label(p,204,343,182,s);
+        prop_link(p,44,370,123,tr(L"About Windows"),L"lh:about");
         return;
     }
     static const struct { const wchar_t *group,*description,*button,*target; } groups[][3]={
@@ -416,7 +421,7 @@ static void prop_system_page(PropSheet *p)
 static void prop_bar_page(PropSheet *p)
 {
     Canvas *c=&p->cv;
-    prop_group(p,86,102,L"Preview");
+    prop_group(p,86,102,tr(L"Preview"));
     Img *im=g_nwalls ? set_wall_thumb(0,S(322),S(180)) : NULL;
     if(im) {
         int sh=min(im->h,im->w*69/322);
@@ -439,26 +444,26 @@ static void prop_bar_page(PropSheet *p)
         for(int j=0;j<4;j++) fill_rect(c,S(52),S(112+8*j),S(27),S(2),0xFFBABDBE);
         if(p->value[O_START]) fill_rect(c,S(50),S(144),S(33),S(6),0xFFFFFFFF);
     }
-    prop_group(p,215,130,prop_sheets[PS_TASKBAR].tabs[p->tab]);
+    prop_group(p,215,130,tr(prop_sheets[PS_TASKBAR].tabs[p->tab]));
     switch(p->tab) {
     case 0:
-        prop_option(p,O_SEARCH,233,L"Show the Search button");
-        prop_option(p,O_DESKS,265,L"Show the Desktops button");
-        prop_option(p,O_BAR,297,L"Show the Sidebar");
+        prop_option(p,O_SEARCH,233,tr(L"Show the Search button"));
+        prop_option(p,O_DESKS,265,tr(L"Show the Desktops button"));
+        prop_option(p,O_BAR,297,tr(L"Show the Sidebar"));
         break;
     case 1:
-        prop_option(p,O_WIN,233,L"Open the Longhorn Start menu with the Windows key");
-        prop_option(p,O_START,265,L"Show the search box");
-        prop_option(p,O_ALPHA,297,L"Show All Programs as an A to Z list");
+        prop_option(p,O_WIN,233,tr(L"Open the Longhorn Start menu with the Windows key"));
+        prop_option(p,O_START,265,tr(L"Show the search box"));
+        prop_option(p,O_ALPHA,297,tr(L"Show All Programs as an A to Z list"));
         break;
     case 2:
-        prop_option(p,O_BAR,225,L"Show the Sidebar");
-        prop_option(p,O_TOP,253,L"Keep the Sidebar on top of other windows");
-        prop_option(p,O_SECONDS,281,L"Show the second hand of the clock");
-        prop_option(p,O_MONTH,309,L"Show a different calendar picture each month");
+        prop_option(p,O_BAR,225,tr(L"Show the Sidebar"));
+        prop_option(p,O_TOP,253,tr(L"Keep the Sidebar on top of other windows"));
+        prop_option(p,O_SECONDS,281,tr(L"Show the second hand of the clock"));
+        prop_option(p,O_MONTH,309,tr(L"Show a different calendar picture each month"));
         break;
     }
-    prop_link(p,225,369,159,L"Longhorn Settings...",L"lh:settings:taskbar");
+    prop_link(p,225,369,159,tr(L"Longhorn Control..."),L"lh:settings:longhorn");
 }
 
 /* The preview follows the pending pane layout without changing any open folder. */
@@ -467,7 +472,7 @@ static void prop_folder_page(PropSheet *p)
     Canvas *c = &p->cv;
     BOOL clear = !p->value[O_GLASS];
     uint32_t paper = clear && p->value[O_PANES] ? 0xCFFFFFFF : 0xFFFFFFFF;
-    prop_group(p,80,140,L"Preview");
+    prop_group(p,80,140,tr(L"Preview"));
     int x=S(53), y=S(97), w=S(310), h=S(106);
     if (p->preview.px) draw_img_at(c,&p->preview,x,y,w,h,255);
     else {
@@ -484,37 +489,37 @@ static void prop_folder_page(PropSheet *p)
     fill_rect(c,x,y+S(24)+S(61),w,h-S(24)-S(61),glass);
     frame_rect(c,x,y,w,h,0xCA283038);
     draw_img_at(c,&prop_folder,x+S(6),y+S(4),S(16),S(16),255);
-    text_at(c,font(12,FW_NORMAL),L"Documents",x+S(27),y+S(3),S(180),S(18),
+    text_at(c,font(12,FW_NORMAL),tr(L"Documents"),x+S(27),y+S(3),S(180),S(18),
             DT_SINGLELINE|DT_VCENTER,dark?0xFFFFFFFF:0xFF0D1F43);
     int left=x+S(4),right=x+w-S(4);
     y+=S(24);
     fill_rect(c,left,y,right-left,S(61),paper);
     if (p->value[O_TREE]) {
         fill_rect(c,left,y,S(73),S(17),0xFF949DA7);
-        text_at(c,font(11,FW_NORMAL),L"Folders",left+S(4),y,S(67),S(17),DT_SINGLELINE|DT_VCENTER,0xFFFFFFFF);
+        text_at(c,font(11,FW_NORMAL),tr(L"Folders"),left+S(4),y,S(67),S(17),DT_SINGLELINE|DT_VCENTER,0xFFFFFFFF);
         for(int i=0;i<2;i++) draw_img_at(c,&prop_folder,left+S(5+i*11),y+S(20+i*18),S(15),S(15),255);
         left+=S(73); fill_rect(c,left,y,S(1),S(61),0xFF97A6B6);
     }
     fill_rect(c,left,y,right-left,S(17),0xFF305AA5);
     if(p->value[O_FILTER]) {
-        prop_label(p,(int)(left/g_s)+5,149,64,L"Filter by");
+        prop_label(p,(int)(left/g_s)+5,149,64,tr(L"Filter by"));
         left+=S(68); fill_rect(c,left,y+S(17),S(1),S(44),0xFF97A6B6);
     }
     for(int i=0;i<3;i++) draw_img_at(c,&prop_folder,left+S(9+i*42),y+S(23),S(31),S(31),255);
     if(!p->tab) {
-        prop_group(p,242,106,L"Explorer panes");
-        prop_option(p,O_TREE,254,L"Show the Folders tree");
-        prop_option(p,O_FILTER,282,L"Show the Filter by pane");
-        prop_option(p,O_FAV,310,L"Expand Storage Favorites in the filter pane");
-        prop_link(p,44,371,157,L"Windows options...",L"control.exe folders");
-        prop_link(p,222,371,149,L"Longhorn Settings...",L"lh:settings:longhorn");
+        prop_group(p,242,106,tr(L"Explorer panes"));
+        prop_option(p,O_TREE,254,tr(L"Show the Folders tree"));
+        prop_option(p,O_FILTER,282,tr(L"Show the Filter by pane"));
+        prop_option(p,O_FAV,310,tr(L"Expand Storage Favorites in the filter pane"));
+        prop_link(p,44,371,157,tr(L"Windows options..."),L"control.exe folders");
+        prop_link(p,222,371,149,tr(L"Longhorn Control..."),L"lh:settings:longhorn");
     } else {
-        prop_group(p,242,106,L"Clear Jade glass");
-        prop_option(p,O_PANES,254,L"Translucent file and navigation panes");
-        prop_option(p,O_MAX_GLASS,282,L"Keep the maximized title bar translucent");
-        prop_label(p,46,313,320,clear?L"Clear glass is active. Text and icons stay sharp.":L"Select clear glass in Display Properties to use these.");
-        prop_link(p,44,371,157,L"Display Properties...",L"lh:props:appearance");
-        prop_link(p,222,371,149,L"Windows options...",L"control.exe folders");
+        prop_group(p,242,106,tr(L"Clear Jade glass"));
+        prop_option(p,O_PANES,254,tr(L"Translucent file and navigation panes"));
+        prop_option(p,O_MAX_GLASS,282,tr(L"Keep the maximized title bar translucent"));
+        prop_label(p,46,313,320,clear?tr(L"Clear glass is active. Text and icons stay sharp."):tr(L"Select clear glass in Display Properties to use these."));
+        prop_link(p,44,371,157,tr(L"Display Properties..."),L"lh:props:appearance");
+        prop_link(p,222,371,149,tr(L"Windows options..."),L"control.exe folders");
     }
 }
 
@@ -525,7 +530,7 @@ static void prop_paint(PropSheet *p)
     if(!canvas_make(c,f->w,f->hgt)) return;
     canvas_clear(c);
     frame_paint(f,c);
-    frame_title(f,c,prop_sheets[p->kind].title,&prop_flag);
+    frame_title(f,c,tr(prop_sheets[p->kind].title),&prop_flag);
     RECT cl=frame_client(f);
     fill_rect(c,cl.left,cl.top,cl.right-cl.left,cl.bottom-cl.top,0xFFF2F2F2);
     int rows=p->kind==PS_SYSTEM?2:1, top=56+18*(rows-1);
@@ -539,7 +544,7 @@ static void prop_paint(PropSheet *p)
         int y=top-19-((rows==2 && row!=p->tab/4)?18:0);
         for(int i=first;i<end;i++) {
             int id=P_TAB+i;
-            const wchar_t *s=prop_sheets[p->kind].tabs[i];
+            const wchar_t *s=tr(prop_sheets[p->kind].tabs[i]);
             static const int widths[]={82,119,88,93,134,151,97};
             int w=rows==2?widths[i]:16+(int)ceil(text_width(font(12,FW_NORMAL),s,(int)wcslen(s))/g_s);
             int sel=p->tab==i;
@@ -557,9 +562,9 @@ static void prop_paint(PropSheet *p)
     else if(p->kind==PS_TASKBAR) prop_bar_page(p);
     else if(p->kind==PS_FOLDERS) prop_folder_page(p);
     else prop_system_page(p);
-    prop_button(p,P_OK,165,423,75,L"OK",NULL);
-    prop_button(p,P_CANCEL,245,423,75,L"Cancel",NULL);
-    prop_button(p,P_APPLY,325,423,75,L"Apply",NULL);
+    prop_button(p,P_OK,165,423,75,tr(L"OK"),NULL);
+    prop_button(p,P_CANCEL,245,423,75,tr(L"Cancel"),NULL);
+    prop_button(p,P_APPLY,325,423,75,tr(L"Apply"),NULL);
     if(p->keyboard) for(int i=0;i<p->count;i++) if(p->buttons[i].id==p->focus) {
         RECT r=p->buttons[i].r;
         frame_rect(c,r.left+2,r.top+2,r.right-r.left-4,r.bottom-r.top-4,0xFF548AA7);
@@ -775,7 +780,7 @@ static void prop_open(const wchar_t *key)
     RECT area={0,0,g_scr_w,g_scr_h};
     SystemParametersInfoW(SPI_GETWORKAREA,0,&area,0);
     int w=S(416),ht=S(464);
-    HWND h=CreateWindowExW(WS_EX_APPWINDOW,L"LonghornProperties",prop_sheets[kind].title,
+    HWND h=CreateWindowExW(WS_EX_APPWINDOW,L"LonghornProperties",tr(prop_sheets[kind].title),
         JADE_DIALOG_STYLE|WS_MINIMIZEBOX,
         area.left+(area.right-area.left-w)/2,area.top+max(0,(area.bottom-area.top-ht)/3),w,ht,NULL,NULL,g_inst,p);
     if(!h) { p->f.h=NULL; img_free(&p->preview); return; }

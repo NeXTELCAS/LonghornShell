@@ -622,11 +622,11 @@ static void task_menu(int i, int x, int y)
     g_ctx_task = h;
     LONG st = g_demo ? (WS_MINIMIZEBOX | WS_MAXIMIZEBOX) : GetWindowLongW(h, GWL_STYLE);
     BOOL ic = !g_demo && IsIconic(h), zm = !g_demo && IsZoomed(h);
-    menu_add(m, L"Restore", 1, (ic || zm) ? 0 : MI_DISABLED);
-    menu_add(m, L"Minimize", 2, (!ic && (st & WS_MINIMIZEBOX)) ? 0 : MI_DISABLED);
-    menu_add(m, L"Maximize", 3, (!zm && (st & WS_MAXIMIZEBOX)) ? 0 : MI_DISABLED);
+    menu_add(m, tr(L"Restore"), 1, (ic || zm) ? 0 : MI_DISABLED);
+    menu_add(m, tr(L"Minimize"), 2, (!ic && (st & WS_MINIMIZEBOX)) ? 0 : MI_DISABLED);
+    menu_add(m, tr(L"Maximize"), 3, (!zm && (st & WS_MAXIMIZEBOX)) ? 0 : MI_DISABLED);
     menu_sep(m);
-    menu_add(m, L"Close", 4, MI_BOLD);
+    menu_add(m, tr(L"Close"), 4, MI_BOLD);
     menu_show(m, x, y, TRUE, task_menu_cb, g_tb);
 }
 
@@ -714,34 +714,34 @@ static void taskbar_menu(int x, int y)
     m = menu_new(MK_STATIC, FALSE);
     if (!m) return;
     sub = menu_new(MK_STATIC, FALSE);
-    menu_add(m, L"Cascade Windows", TBM_CASCADE, 0);
-    menu_add(m, L"Tile Windows Horizontally", TBM_TILEH, 0);
-    menu_add(m, L"Tile Windows Vertically", TBM_TILEV, 0);
-    menu_add(m, L"Show the Desktop", TBM_DESKTOP, 0);
+    menu_add(m, tr(L"Cascade Windows"), TBM_CASCADE, 0);
+    menu_add(m, tr(L"Tile Windows Horizontally"), TBM_TILEH, 0);
+    menu_add(m, tr(L"Tile Windows Vertically"), TBM_TILEV, 0);
+    menu_add(m, tr(L"Show the Desktop"), TBM_DESKTOP, 0);
     menu_sep(m);
-    menu_add(m, L"Task Manager", TBM_TASKMGR, 0);
+    menu_add(m, tr(L"Task Manager"), TBM_TASKMGR, 0);
     menu_sep(m);
-    menu_add(m, L"Sidebar", TBM_SIDEBAR, g_sidebar_on ? MI_CHECK : 0);
-    menu_add(m, L"Longhorn Control...", TBM_CONTROL, 0);
-    menu_add(m, L"Show Windows Notification Area", TBM_WINTRAY, 0);
-    menu_add(m, L"Open Windows 11 Start", TBM_WINSTART, 0);
+    menu_add(m, tr(L"Sidebar"), TBM_SIDEBAR, g_sidebar_on ? MI_CHECK : 0);
+    menu_add(m, tr(L"Longhorn Control..."), TBM_CONTROL, 0);
+    menu_add(m, tr(L"Show Windows Notification Area"), TBM_WINTRAY, 0);
+    menu_add(m, tr(L"Open Windows 11 Start"), TBM_WINSTART, 0);
     menu_sep(m);
-    MenuItem *lh = menu_add(m, L"Longhorn", 0, 0);
+    MenuItem *lh = menu_add(m, tr(L"Longhorn"), 0, 0);
     if (lh && sub) {
         lh->sub = sub;
-        menu_add(sub, L"Windows Update...", TBM_UPDATE, MI_BOLD);
+        menu_add(sub, tr(L"Windows Update..."), TBM_UPDATE, MI_BOLD);
         menu_sep(sub);
-        menu_add(sub, L"Keep Sidebar on Top", TBM_SBTOP, cfg.sidebar_top ? MI_CHECK : 0);
-        menu_add(sub, L"Jade Window Frames", TBM_FRAMES, cfg.frames ? MI_CHECK : 0);
-        menu_add(sub, L"Windows Key Opens This Start Menu", TBM_WINKEY, cfg.winkey ? MI_CHECK : 0);
-        menu_add(sub, L"Sounds", TBM_SOUNDS, cfg.sounds ? MI_CHECK : 0);
-        menu_add(sub, L"Build Watermark", TBM_WATERMARK, cfg.watermark ? MI_CHECK : 0);
+        menu_add(sub, tr(L"Keep Sidebar on Top"), TBM_SBTOP, cfg.sidebar_top ? MI_CHECK : 0);
+        menu_add(sub, tr(L"Jade Window Frames"), TBM_FRAMES, cfg.frames ? MI_CHECK : 0);
+        menu_add(sub, tr(L"Windows Key Opens This Start Menu"), TBM_WINKEY, cfg.winkey ? MI_CHECK : 0);
+        menu_add(sub, tr(L"Sounds"), TBM_SOUNDS, cfg.sounds ? MI_CHECK : 0);
+        menu_add(sub, tr(L"Build Watermark"), TBM_WATERMARK, cfg.watermark ? MI_CHECK : 0);
 
         sub->minw = 200;
     }
     menu_sep(m);
-    menu_add(m, L"P&roperties", TBM_PROPERTIES, 0);
-    menu_add(m, L"Exit Longhorn Shell", TBM_EXIT, 0);
+    menu_add(m, tr(L"P&roperties"), TBM_PROPERTIES, 0);
+    menu_add(m, tr(L"Exit Longhorn Shell"), TBM_EXIT, 0);
     m->minw = 190;
     menu_show(m, x, y, TRUE, tb_menu_cb, g_tb);
 }
@@ -765,12 +765,12 @@ static void start_context(int x, int y)
     menu_free(m);
     m = menu_new(MK_STATIC, FALSE);
     if (!m) return;
-    menu_add(m, L"Open", 1, MI_BOLD);
-    menu_add(m, L"Open All Users", 2, 0);
-    menu_add(m, L"Search...", 3, 0);
+    menu_add(m, tr(L"Open"), 1, MI_BOLD);
+    menu_add(m, tr(L"Open All Users"), 2, 0);
+    menu_add(m, tr(L"Search..."), 3, 0);
     menu_sep(m);
-    menu_add(m, L"Windows Update...", 4, 0);
-    menu_add(m, L"P&roperties", 5, 0);
+    menu_add(m, tr(L"Windows Update..."), 4, 0);
+    menu_add(m, tr(L"P&roperties"), 5, 0);
     menu_show(m, x, y, TRUE, start_ctx_cb, g_tb);
 }
 
@@ -871,10 +871,10 @@ static void desk_menu(void)
         menu_add(m, name, i + 1, i == g_vd_cur ? MI_CHECK : 0);
     }
     menu_sep(m);
-    menu_add(m, L"New Desktop", VDM_NEW, 0);
-    menu_add(m, L"Close This Desktop", VDM_CLOSE, g_vd_n > 1 ? 0 : MI_DISABLED);
+    menu_add(m, tr(L"New Desktop"), VDM_NEW, 0);
+    menu_add(m, tr(L"Close This Desktop"), VDM_CLOSE, g_vd_n > 1 ? 0 : MI_DISABLED);
     menu_sep(m);
-    menu_add(m, L"Show All Windows", VDM_VIEW, 0);
+    menu_add(m, tr(L"Show All Windows"), VDM_VIEW, 0);
     m->minw = 170;
     g_desk_menu = m;
     g_desk_menu_open = TRUE;
@@ -1022,12 +1022,12 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             GetWindowRect(h, &r);
             int hit = taskbar_hit(pt.x - r.left, pt.y - r.top);
             if (hit != g_tb_hot || menus_open() || g_sm_open) break;   /* not over the open Start menu's search box */
-            if (hit == HIT_START) tip_show(L"Click here to begin", pt.x, r.top, TRUE);
-            else if (hit == HIT_BALL) tip_show(g_sidebar_on ? L"Hide Sidebar" : L"Show Sidebar", pt.x, r.top, TRUE);
-            else if (hit == HIT_SEARCHBTN) tip_show(L"Search programs, settings and files", pt.x, r.top, TRUE);
-            else if (hit == HIT_DESKBTN) tip_show(L"Desktops", pt.x, r.top, TRUE);
+            if (hit == HIT_START) tip_show(tr(L"Click here to begin"), pt.x, r.top, TRUE);
+            else if (hit == HIT_BALL) tip_show(g_sidebar_on ? tr(L"Hide Sidebar") : tr(L"Show Sidebar"), pt.x, r.top, TRUE);
+            else if (hit == HIT_SEARCHBTN) tip_show(tr(L"Search programs, settings and files"), pt.x, r.top, TRUE);
+            else if (hit == HIT_DESKBTN) tip_show(tr(L"Desktops"), pt.x, r.top, TRUE);
             else if (hit >= HIT_TRAY && hit < HIT_TRAY + bar_count) tip_show(tray_name(bar_ids[hit-HIT_TRAY]), pt.x, r.top, TRUE);
-            else if (hit >= HIT_CELL) tip_show(CELL_TIP[hit - HIT_CELL], pt.x, r.top, TRUE);
+            else if (hit >= HIT_CELL) tip_show(tr(CELL_TIP[hit - HIT_CELL]), pt.x, r.top, TRUE);
             else if (hit >= HIT_TASK) tip_show(g_tasks[hit - HIT_TASK].title, pt.x, r.top, TRUE);
             break;
         }
@@ -1044,6 +1044,7 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         }
         return 0;
     case WM_APP_RELOAD: {
+        ui_language_load();
         if (wp==1 && !g_demo) {
             pack_load();
             img_free(&g_img_flag);

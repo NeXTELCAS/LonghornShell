@@ -85,7 +85,7 @@ static LRESULT CALLBACK wm_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 
 static void watermark_render(void)
 {
-    static const wchar_t *const L1 = L"Longhorn Shell v0.1.0", *const L2 = L"Jade  ·  Build 4074.idx02.040425-1535";
+    static const wchar_t *const L1 = L"Longhorn Shell v0.1.1", *const L2 = L"Jade  ·  Build 4074.idx02.040425-1535";
     HFONT f = font(12, FW_NORMAL);
     SIZE a = text_measure(f, L1, 0, DT_SINGLELINE), b = text_measure(f, L2, 0, DT_SINGLELINE);
     int w = (a.cx > b.cx ? a.cx : b.cx) + S(4), lh = S(15), h = 2 * lh + S(3);
@@ -471,28 +471,28 @@ static void desk_context_menu(int x, int y, BOOL shift)
         if (g_dm_view) IShellView_SelectItem(g_dm_view, NULL, SVSI_DESELECTOTHERS);
         DWORD fl = 0;
         if (g_dm_fv2) IFolderView2_GetCurrentFolderFlags(g_dm_fv2, &fl);
-        MenuItem *ar = menu_add(m, L"Arrange &Icons By", 0, view ? 0 : MI_DISABLED);
+        MenuItem *ar = menu_add(m, tr(L"Arrange &Icons By"), 0, view ? 0 : MI_DISABLED);
         if (ar && view) {
             ar->sub = menu_new(MK_STATIC, FALSE);
             ar->sub->prefix = TRUE;
-            menu_add(ar->sub, L"&Name", DM_SORT0, 0);
-            menu_add(ar->sub, L"Si&ze", DM_SORT0 + 1, 0);
-            menu_add(ar->sub, L"T&ype", DM_SORT0 + 2, 0);
-            menu_add(ar->sub, L"Modi&fied", DM_SORT0 + 3, 0);
+            menu_add(ar->sub, tr(L"&Name"), DM_SORT0, 0);
+            menu_add(ar->sub, tr(L"Si&ze"), DM_SORT0 + 1, 0);
+            menu_add(ar->sub, tr(L"T&ype"), DM_SORT0 + 2, 0);
+            menu_add(ar->sub, tr(L"Modi&fied"), DM_SORT0 + 3, 0);
             menu_sep(ar->sub);
-            menu_add(ar->sub, L"&Auto Arrange", DM_AUTO, (fl & FWF_AUTOARRANGE) ? MI_CHECK : 0);
-            menu_add(ar->sub, L"A&lign to Grid", DM_GRID, (fl & FWF_SNAPTOGRID) ? MI_CHECK : 0);
+            menu_add(ar->sub, tr(L"&Auto Arrange"), DM_AUTO, (fl & FWF_AUTOARRANGE) ? MI_CHECK : 0);
+            menu_add(ar->sub, tr(L"A&lign to Grid"), DM_GRID, (fl & FWF_SNAPTOGRID) ? MI_CHECK : 0);
             menu_sep(ar->sub);
-            menu_add(ar->sub, L"Show &Desktop Icons", DM_ICONS, (fl & FWF_NOICONS) ? 0 : MI_CHECK);
+            menu_add(ar->sub, tr(L"Show &Desktop Icons"), DM_ICONS, (fl & FWF_NOICONS) ? 0 : MI_CHECK);
         }
-        menu_add(m, L"R&efresh", DM_REFRESH, view ? 0 : MI_DISABLED);
+        menu_add(m, tr(L"R&efresh"), DM_REFRESH, view ? 0 : MI_DISABLED);
         menu_sep(m);
         IContextMenu *cm = cm_get(g_tb, desk, NULL, 0);
         int n0 = m->n;
         if (cm) cm_fill(cm, m, CMF_NORMAL | (shift ? CMF_EXTENDEDVERBS : 0));
         dm_strip(m, n0);
         menu_sep(m);
-        menu_add(m, L"P&roperties", DM_PROPS, 0);
+        menu_add(m, tr(L"P&roperties"), DM_PROPS, 0);
     }
     if (hit) CoTaskMemFree(hit);
     IShellFolder_Release(desk);

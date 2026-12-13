@@ -62,13 +62,103 @@ static BOOL jade_symbol(Img *out, const wchar_t *name)
     return TRUE;
 }
 
+/* Local artwork for commands without a reliable Windows stock icon. */
+static BOOL command_icon(const wchar_t *name, Img *out)
+{
+    static const wchar_t *keys[]={L"sm-email",L"sm-wmp",L"sm-settings",L"sm-notepad",L"sm-paint",
+        L"pl-controlpanel",L"pl-defaults",L"pl-run",L"pl-games",L"cp-datetime",L"cp-access",L"cp-addremove",L"ug-update",L"pl-hardware",L"logoff",L"standby",L"cp-performance",L"cp-hardware"};
+    int i=0;
+    while (i<(int)ARRAYSIZE(keys) && wcscmp(name,keys[i])) ++i;
+    if (i==ARRAYSIZE(keys) || !jade_surface(out,64,64)) return FALSE;
+    Canvas c={.w=64,.h=64,.px=out->px};
+    const uint32_t navy=0xFF194467, sky=0xFF3899CE, ice=0xFFDBF5FF, white=0xFFFFFFFF;
+    const Stop blue[]={{0,0xFF98E7FC},{500,0xFF3996D1},{1000,0xFF194D89}};
+    switch (i) {
+    case 0:
+        fill_rrect(&c,2,11,60,43,5,navy);
+        fill_rrect(&c,5,14,54,37,4,ice);
+        fill_tri(&c,4,14,60,14,32,41,sky);
+        fill_tri(&c,6,14,58,14,32,35,white);
+        break;
+    case 1:
+        fill_disc(&c,32,32,29,navy); fill_disc(&c,32,31,26,sky);
+        fill_disc(&c,32,31,21,white); fill_disc(&c,32,31,18,0xFFE47C22);
+        fill_tri(&c,26,19,26,43,45,31,white); break;
+    case 2:
+        for(int j=0;j<8;j++) {
+            double a=j*3.141592653589793/4;
+            draw_line(&c,32,32,32+25*cos(a),32+25*sin(a),11,navy,TRUE);
+        }
+        fill_disc(&c,32,32,23,navy); fill_disc(&c,32,31,18,sky);
+        fill_disc(&c,32,32,13,ice); fill_disc(&c,32,32,9,navy); break;
+    case 3:
+        fill_rrect(&c,8,6,48,54,4,navy); fill_rect(&c,11,17,42,40,white);
+        fill_rect(&c,11,9,42,9,sky);
+        for (int j=0;j<5;j++) {
+            fill_rect(&c,16+7*j,3,3,11,navy);
+            fill_rect(&c,16,24+6*j,32,2,sky);
+        }
+        break;
+    case 4:
+        fill_disc(&c,27,32,25,0xFFC78035); fill_disc(&c,27,31,22,0xFFFFDE91);
+        fill_disc(&c,15,24,5,0xFFD04832); fill_disc(&c,29,17,5,sky);
+        fill_disc(&c,16,39,5,0xFF369344);
+        draw_line(&c,28,47,58,9,7,navy,TRUE); draw_line(&c,27,48,35,38,8,white,TRUE);
+        fill_tri(&c,16,60,24,45,32,51,navy); break;
+    case 5: case 6: case 7: case 13: case 17:
+        fill_rrect_vgrad(&c,3,9,58,46,5,blue,3); fill_rect(&c,7,20,50,31,ice);
+        if (i==7) {
+            fill_rect(&c,12,29,40,12,white); fill_tri(&c,14,23,14,47,31,35,0xFF2B9841);
+        } else if (i==13 || i==17) {
+            fill_rect(&c,10,23,44,24,navy); fill_rect(&c,14,27,36,16,sky);
+            fill_rrect(&c,16,50,32,7,2,navy);
+        } else for (int j=0;j<3;j++) {
+            fill_rect(&c,12,25+9*j,40,3,navy);
+            fill_rect(&c,16+10*j,22+9*j,6,9,i==5?sky:0xFF389547);
+        }
+        break;
+    case 8:
+        fill_rrect(&c,2,16,60,34,13,navy);
+        fill_disc(&c,15,42,13,navy); fill_disc(&c,49,42,13,navy);
+        fill_rect(&c,9,29,18,6,ice); fill_rect(&c,15,23,6,18,ice);
+        fill_disc(&c,40,35,5,0xFF76CC53); fill_disc(&c,51,27,5,0xFFFFA232); break;
+    case 9:
+        fill_disc(&c,32,32,29,navy); fill_disc(&c,32,32,25,ice);
+        draw_line(&c,32,12,32,32,5,navy,TRUE); draw_line(&c,32,32,46,39,5,sky,TRUE); break;
+    case 10:
+        fill_disc(&c,32,32,29,sky); fill_disc(&c,32,16,6,white);
+        draw_line(&c,13,24,51,24,5,white,TRUE); fill_rect(&c,27,25,10,11,white);
+        for(int j=-1;j<=1;j+=2) draw_line(&c,32,33,32+10*j,50,6,white,TRUE);
+        break;
+    case 11:
+        for(int j=0;j<4;j++) fill_rrect(&c,5+28*(j%2),5+28*(j/2),25,25,4,j==1?0xFF5FB251:sky);
+        break;
+    case 14:
+        fill_rrect(&c,5,5,54,54,9,0xFFDA7C1B);
+        fill_rect(&c,13,13,19,38,white); fill_rect(&c,18,18,14,28,0xFF9A4C16);
+        fill_rect(&c,25,28,18,8,white); fill_tri(&c,39,17,56,32,39,47,white); break;
+    case 15:
+        fill_disc(&c,32,32,28,sky); fill_disc(&c,32,33,19,white);
+        fill_disc(&c,32,33,13,sky); fill_rect(&c,22,9,20,17,sky);
+        fill_rrect(&c,28,9,8,25,4,white); break;
+    case 16:
+        fill_disc(&c,32,32,29,navy); fill_disc(&c,32,32,24,ice);
+        for (int j=0;j<3;j++) fill_rect(&c,16+12*j,33-8*j,8,12+8*j,j==2?0xFF399A50:sky);
+        break;
+    case 12:
+        fill_disc(&c,32,32,28,0xFF369344); fill_disc(&c,32,32,20,white);
+        fill_tri(&c,16,33,32,14,48,33,sky); fill_rect(&c,26,31,12,16,sky); break;
+    }
+    return TRUE;
+}
+
 static BOOL pack_art(const wchar_t *name,Img *out);
 
 static BOOL img_load(const wchar_t *name, Img *out)
 {
     memset(out,0,sizeof(*out));
     if (!name || !*name) return FALSE;
-    if (pack_art(name,out)) return TRUE;
+    if (pack_art(name,out) || command_icon(name,out)) return TRUE;
     if (!wcscmp(name,L"ex-band")) return jade_scene(out,4,TRUE);
     if (!wcscmp(name,L"aurora")) return jade_scene(out,0,FALSE);
     if (!wcsncmp(name,L"slide",5)) return jade_scene(out,_wtoi(name+5),FALSE);
@@ -85,7 +175,7 @@ static BOOL img_load(const wchar_t *name, Img *out)
     if (!wcscmp(name,L"ex-taskarrow") || !wcscmp(name,L"allprograms") ||
         !wcscmp(name,L"ex-viewglyph") || !wcsncmp(name,L"bubble",6) || !wcscmp(name,L"t-msg"))
         return jade_symbol(out,name);
-    HICON gem=LoadIconW(GetModuleHandleW(NULL),MAKEINTRESOURCEW(1));
+    HICON gem=(HICON)LoadImageW(GetModuleHandleW(NULL),MAKEINTRESOURCEW(1),IMAGE_ICON,64,64,LR_SHARED);
     if (wcsstr(name,L"flag") || wcsstr(name,L"longhorn")) return icon_to_img(gem,64,out);
     static const struct { const wchar_t *part; SHSTOCKICONID id; } map[] = {
         {L"folder",SIID_FOLDER},{L"explorer",SIID_FOLDEROPEN},{L"search",SIID_FIND},

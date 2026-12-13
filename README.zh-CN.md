@@ -1,32 +1,39 @@
 # Longhorn Shell
 
-> **Longhorn 素材声明**　可选的 `Longhorn-4074-v0.1.0.zip` 由爱好者整理，包含多个 Longhorn 版本的壁纸、侧边栏图片、图标和音效，部分图标从截图提取。素材权利归微软及其他原权利人所有，**再分发授权尚未核实**。项目的 Apache-2.0 许可覆盖代码和原创 Jade 包，不涵盖这份第三方合集。
+> **Longhorn 素材声明**　可选的 `Longhorn-4074-v0.1.1.zip` 由爱好者整理，包含多个 Longhorn 版本的壁纸、侧边栏图片、图标和音效，部分图标从截图提取。素材权利归微软及其他原权利人所有，**再分发授权尚未核实**。项目的 Apache-2.0 许可覆盖代码和原创 Jade 包，不涵盖这份第三方合集。 两个程序恢复使用的 Aero 旗帜图标及预览图中的第三方内容也不在代码许可范围内。
 
-[English](README.en.md) · [使用指南](docs/README.md) · [版本说明](docs/v0.1.0.md) · [恢复桌面](docs/recovery.md)
+[English](README.en.md) · [使用指南](docs/README.md) · [版本说明](docs/v0.1.1.md) · [恢复桌面](docs/recovery.md)
 
-在 Windows 11 上体验 Longhorn Build 4074 的双栏开始菜单、任务栏、侧边栏和玻璃窗口。**双击 EXE 只打开控制中心，保留 Windows 桌面。** 无需安装或管理员权限。
+在 Windows 11 上体验 Longhorn Build 4074 的双栏开始菜单、任务栏、侧边栏和玻璃窗口。**双击任一程序都只打开控制中心，点击“启动 Longhorn”才会切换桌面。** 无需安装或管理员权限。
 
-![Longhorn Shell 的双栏开始菜单、透明设置窗口和带模拟时钟的侧边栏](docs/desktop.png)
+### 内置 Jade
 
-*桌面效果图使用示例账户和演示背景。内置 Jade 使用青色星芒开始按钮，默认保留你的 Windows 壁纸。*
+![Jade 桌面、中文设置和双栏开始菜单](docs/jade.png)
 
-## [下载 v0.1.0](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.0)
+### Longhorn 4074 · 可选原版素材包
 
-**正式版** · Windows 11 · 中英文控制面板 · 英文桌面 · EXE 未签名
+![Longhorn 叶片壁纸、原版图标和英文设置](docs/longhorn.png)
+
+*两张图都由 v0.1.1 使用示例账户绘制。导入素材包后，需另行选择并确认壁纸才能得到图示背景。*
+
+## [下载 v0.1.1](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.1)
+
+**正式版** · Windows 11 · 简体中文与英文 · EXE 未签名
 
 请先保存工作并退出其他正在运行的 Longhorn Shell。首次体验建议使用测试账户或虚拟机。
 
-1. 打开 Windows **设置 → 系统 → 系统信息**，查看“系统类型”。从 v0.1.0 的发布附件中选择一个文件。
+1. 打开 Windows **设置 → 系统 → 系统信息**，查看“系统类型”。从 v0.1.1 的发布附件中选择一个文件。
 
    | 你的设备 | 免安装版文件 |
    | --- | --- |
-   | Intel 或 AMD 处理器的 x64 电脑 | [`LonghornShell-v0.1.0-x64.exe`](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.0/LonghornShell-v0.1.0-x64.exe) |
-   | Windows on Arm，包括 Apple 芯片 Mac 上的 Windows 11 Arm 虚拟机 | [`LonghornShell-v0.1.0-arm64.exe`](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.0/LonghornShell-v0.1.0-arm64.exe) |
+   | Intel 或 AMD 处理器的 x64 电脑 | [`LonghornShell-v0.1.1-x64.zip`](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/LonghornShell-v0.1.1-x64.zip) |
+   | Windows on Arm，包括 Apple 芯片 Mac 上的 Windows 11 Arm 虚拟机 | [`LonghornShell-v0.1.1-arm64.zip`](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/LonghornShell-v0.1.1-arm64.zip) |
 
-2. 在下载目录打开 PowerShell，运行 `Get-FileHash .\LonghornShell-v0.1.0-x64.exe -Algorithm SHA256`，与 [SHA256SUMS.txt](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.0/SHA256SUMS.txt) 的对应值核对。Arm 设备请换成对应文件名。
-3. 双击 EXE 打开 **Longhorn 控制中心**。右上角可切换简体中文和英文。先选择桌面组件、快捷键和素材包。点击 **启动 Longhorn** 才会切换桌面。关闭面板不影响已启动的桌面，随时可双击 EXE 再次打开面板。
+2. 在下载目录打开 PowerShell，运行 `Get-FileHash .\LonghornShell-v0.1.1-x64.zip -Algorithm SHA256`，与 [SHA256SUMS.txt](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/SHA256SUMS.txt) 的对应值核对。Arm 设备请换成对应文件名。
+3. 解压 ZIP，将 **LonghornControl.exe** 和 **LonghornShell.exe** 保留在同一文件夹。打开 **LonghornControl.exe**，在 **概览（Overview）** 页切换简体中文或英语。控制中心、设置、属性页和开始菜单主要条目会跟随切换。设置可用两种语言搜索。部分资源管理器和侧边栏文字仍为英文，Windows 系统对话框沿用系统语言。
+4. 在 **桌面和窗口** 中点击 **还原 Longhorn 4074** 或 **现代布局**，按钮上方九个勾选框立即更新，也可逐项自定义。下方独立选项保持不变。回到 **概览 → 启动 Longhorn** 即可切换桌面。关闭控制中心不会退出已启动的桌面。
 
-**切回 Windows 11** 时，点控制中心的 **恢复 Windows**，或右键单击 Longhorn 任务栏，选择 **Exit Longhorn Shell**。再关闭控制中心和仍打开的 Longhorn 文件夹、设置窗口，就可以删除 EXE。任务栏没有恢复时，请看[恢复步骤与偏好设置](docs/recovery.md)。
+**切回 Windows 11** 时，点控制中心的 **恢复 Windows**，或右键单击 Longhorn 任务栏，选择 **退出 Longhorn Shell**。再关闭控制中心和仍打开的 Longhorn 文件夹、设置窗口，就可以删除解压目录。任务栏没有恢复时，请看[恢复步骤与偏好设置](docs/recovery.md)。
 
 ## 管理素材包
 
@@ -34,9 +41,9 @@
 
 打开 **Longhorn 控制中心 → 素材包**。按 **导入 ZIP** 直接选 ZIP 并确认，或用 **关联文件夹** 关联本地文件夹。Longhorn 桌面正在运行时会立即刷新，否则下次启动时生效。点击 **选择壁纸** 预览并单独确认壁纸，点击 **使用 Jade** 切回内置包。
 
-[导入教程与格式限制](docs/resources.md) · [下载 Jade 模板 ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.0/Jade-v0.1.0.zip)
+[导入教程与格式限制](docs/resources.md) · [下载 Jade 模板 ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Jade-v0.1.1.zip)
 
-**可选的 Longhorn 素材包** · [下载 Longhorn-4074-v0.1.0.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.0/Longhorn-4074-v0.1.0.zip)。导入后，控制中心会显示 **自定义**，请核对 24 张壁纸、20 张轮播图、12 个图标和 5 个音效。
+**可选的 Longhorn 素材包** · [下载 Longhorn-4074-v0.1.1.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Longhorn-4074-v0.1.1.zip)。导入后，控制中心会显示 **自定义**，请核对 24 张壁纸、20 张轮播图、12 个图标和 5 个音效。
 
 ## 启动 Longhorn 后的快捷操作
 
@@ -52,7 +59,7 @@
 
 启动 Longhorn 桌面后，程序与 Windows 资源管理器同时运行，临时隐藏原任务栏、响应桌面快捷键，并可为标准标题栏应用 Jade 配色。程序会保存偏好设置和本地诊断日志。你主动修改的文件和系统设置在退出后仍然生效。
 
-在控制中心点击 **更多设置**，可以调整玻璃效果、任务栏和开始菜单。免安装版采用自绘图形，也会调用电脑现有的图标和声音。它保留系统原有的启动项、文件夹打开方式、更新策略、登录界面和系统文件。应用自己绘制的标签栏仍保留原样。管理员窗口或虚拟机宿主可能拦截快捷键。
+在控制中心点击 **桌面和窗口**，可以调整玻璃效果、任务栏和开始菜单。免安装版采用自绘图形，也会调用电脑现有的图标和声音。它保留系统原有的启动项、文件夹打开方式、更新策略、登录界面和系统文件。应用自己绘制的标签栏仍保留原样。管理员窗口或虚拟机宿主可能拦截快捷键。
 
 已在 Windows 11 Pro Arm 上测试，包括 x64 转译。原生 x64 电脑、网络驱动器及多显示器仍待验证。
 

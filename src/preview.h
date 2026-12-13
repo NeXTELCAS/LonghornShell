@@ -10,11 +10,13 @@ static int preview_render(const wchar_t *path)
 {
     Canvas c = {0};
     Img back = {0};
-    if (!canvas_make(&c, g_scr_w, g_scr_h) || !jade_scene(&back, 0, FALSE)) return 1;
-    draw_img_at(&c, &back, 0, 0, c.w, c.h, 255);
+    if (!canvas_make(&c,g_scr_w,g_scr_h)) return 1;
+    if ((!pack.nw || !pack_image(pack.walls[0],c.w,c.h,&back)) && !jade_scene(&back,0,FALSE)) return 1;
+    int sw=min(back.w,back.h*c.w/c.h), sh=min(back.h,back.w*c.h/c.w);
+    draw_img(&c,&back,0,0,c.w,c.h,(back.w-sw)/2,(back.h-sh)/2,sw,sh,255);
     img_free(&back);
     fake_tasks();
-    g_slide_at = 2;
+    g_slide_at = 0;
     g_feed_at = 2;
     apply_layout();
     preview_layer(&c, &g_wm_cv, g_wm_x, g_wm_y);

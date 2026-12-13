@@ -50,7 +50,9 @@
 #include <exdisp.h>
 #include <stdarg.h>
 #include <wctype.h>
+#include "language.h"
 #include "gfx.h"
+static double g_force_scale;
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -81,11 +83,12 @@ static void session_ending(LPARAM flags);
 #include "desktop.c"
 #include "session.c"
 #include "toast.c"
+#ifdef LH_CONTROL_APP
 #include "control.c"
+#endif
 
 static BOOL g_sb_registered, g_tb_registered;
 static int g_force_w, g_force_h;
-static double g_force_scale;
 
 /* ---------------------------------------------------------------------------------------------------- layout */
 static void layout_metrics(void)
@@ -467,7 +470,7 @@ static void run_shots(void)
     }
     /* 12: a tooltip and the balloon */
     tip_show(L"Untitled - Notepad", g_tasks[2].x + g_tasks[2].w / 2, g_tb_y, TRUE);
-    toast_show(L"Welcome to Longhorn", L"This is the build 4074 desktop on Windows 11. Right-click the taskbar for Longhorn settings.", L"t-winbar", 0);
+    toast_show(L"Welcome to Longhorn", L"This is the build 4074 desktop on Windows 11. Right-click the taskbar to open Longhorn Control.", L"t-winbar", 0);
     shot_desktop(L"12-balloon", TRUE);
     shot_layer(L"12-balloon", L"6tip", &g_tip_cv, g_tip_x, g_tip_y);
     shot_layer(L"12-balloon", L"7toast", &g_toast_cv, g_toast_x, g_toast_y);
@@ -532,7 +535,17 @@ static LRESULT CALLBACK exhost_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     }
     case WM_APP + 30: menu_close_all(); return 0;
     case WM_APP_RELOAD:
+        ui_language_load();
         if (wp==1) { pack_load(); reset_media_cache(); }
+        for (int i=0; i<EXW_MAX; i++) {
+            ExWin *e=g_exw[i];
+            if (!e || e->loc.kind!=LK_SETTINGS) continue;
+            e->search.hint=tr(L"Find a setting");
+            SetWindowTextW(e->h,tr(L"Settings"));
+            ex_title_crumbs(e);
+            ex_relayout(e);
+            ex_invalidate(e);
+        }
         refresh_glass();
         return 0;
     case WM_APP + 51: {
@@ -596,10 +609,7 @@ static int explorer_main(const wchar_t *mode, const wchar_t *arg)
     g_scr_w = GetSystemMetrics(SM_CXSCREEN);
     g_scr_h = GetSystemMetrics(SM_CYSCREEN);
     {
-        UINT dpi = 96;
-        HDC dc = GetDC(NULL);
-        dpi = (UINT)GetDeviceCaps(dc, LOGPIXELSY);
-        ReleaseDC(NULL, dc);
+        UINT dpi = GetDpiForSystem();
         g_s = g_force_scale > 0 ? g_force_scale : dpi / 96.0;
     }
     WNDCLASSEXW wc;
@@ -689,6 +699,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     wchar_t ex_arg[1024] = L"";
     int diag_delay = 0;
     const wchar_t *preview = NULL;
+    wchar_t preview_pack[MAX_PATH]={0};
     int argc = 0;
     LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     for (int i = 1; argv && i < argc; i++) {
@@ -719,6 +730,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
             break;
         }
         if (!_wcsnicmp(a, L"/exshots=", 9)) { str_copy(g_shotdir, a + 9, MAX_PATH); ex_mode = L"/exshots"; continue; }
+        if (!_wcsnicmp(a,L"/pack=",6)) { str_copy(preview_pack,a+6,MAX_PATH); continue; }
         if (!_wcsnicmp(a, L"/preview=", 9)) {
             str_copy(g_shotdir, a+9, MAX_PATH);
             preview = g_shotdir;
@@ -747,6 +759,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     if (!path_length || path_length >= MAX_PATH) return 1;
     wchar_t *slash = wcsrchr(g_dir, L'\\');
     if (slash) slash[1] = 0;
+    ui_language_load();
+#ifdef LH_CONTROL_APP
+    return control_main();
+#endif
     cfg_load();
     if (!g_demo && FindWindowW(L"LonghornTaskbar", NULL)) {
         MessageBoxW(NULL, L"Exit the installed Longhorn desktop before running the portable edition.", L"Longhorn Shell", MB_ICONINFORMATION);
@@ -768,7 +784,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
         win_taskbar_hide(FALSE);
         return 0;
     }
-    if (!g_demo && !want_start && !want_exit) return control_main();
+    if (!g_demo && !want_start && !want_exit) { open_control(); return 0; }
     if (!g_demo) {
         HANDLE mx = CreateMutexW(NULL, TRUE, L"Local\\LonghornPortableShell-4074");
         if (GetLastError() == ERROR_ALREADY_EXISTS) {
@@ -787,7 +803,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     }
 
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
-    pack_load();
+    PackStage stage={0};
+    if (preview && preview_pack[0]) {
+        if (!pack_archive(&pack,preview_pack,&stage)) { stage_drop(&stage); return 2; }
+    } else if (preview) pack_jade(&pack);
+    else pack_load();
     INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_STANDARD_CLASSES };
     InitCommonControlsEx(&icc);
     LOG(L"Longhorn shell starting in %s%s", g_dir, g_demo ? L" (demo)" : L"");
@@ -802,7 +822,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     /* signing in: 4074's "Waiting for DIMS..." over the desktop while it is put together */
     if (logon && !g_demo) status_startup();
 
-    if (preview) return preview_render(preview);
+    if (preview) { int result=preview_render(preview); stage_drop(&stage); return result; }
     if (g_shotdir[0]) {
         run_shots();
         LOG(L"shots written to %s", g_shotdir);

@@ -2,7 +2,7 @@
 param([Parameter(Mandatory=$true)][string]$Shell)
 $ErrorActionPreference='Stop'
 $Shell=(Resolve-Path $Shell).Path
-$sample=Join-Path (Split-Path $Shell) 'Jade-v0.1.0.zip'
+$sample=Join-Path (Split-Path $Shell) 'Jade-v0.1.1.zip'
 $work=Join-Path $env:TEMP ('Jade '+[guid]::NewGuid().ToString('N'))
 $key='HKCU:\Software\NeXTELCAS\LonghornShell'
 function Read-Pack {

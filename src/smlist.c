@@ -5,7 +5,7 @@
  * the black column itself, as one list from A to Z (all the apps Windows lists, desktop and Store alike, read from the
  * Applications folder): every letter has a header, a click on a header shows the letters, a click on a letter jumps to
  * it. Typing in the Start menu searches - programs, the pages and tasks of Longhorn Settings and Control Panel, then
- * the files of the computer and the Web. Both can be switched off in Longhorn Settings (the menu of build 4074 as it
+ * the files of the computer and the Web. Both can be switched off in Longhorn Control (the menu of build 4074 as it
  * was: AllProgramsList = 0, StartSearch = 0).
  * Part of LonghornShell.exe; included by main.c after startmenu.c.
  */
@@ -283,23 +283,23 @@ static void sm_search_run(void)
     int first_prog = g_nres;
     for (int k = 0; k < nb; k++) res_add(RS_APP, best[k], g_apps[best[k]].name, NULL);
     for (size_t k = 0; k < sizeof(SM_CMDS) / sizeof(SM_CMDS[0]) && g_nres < 10; k++) {
-        if (!match_score(SM_CMDS[k].name, q) && !(SM_CMDS[k].also && match_score(SM_CMDS[k].also, q))) continue;
+        if (!matches_ui(SM_CMDS[k].name, q) && !(SM_CMDS[k].also && match_score(SM_CMDS[k].also, q))) continue;
         BOOL dup = FALSE;
-        for (int r = first_prog; r < g_nres; r++) if (!_wcsicmp(g_res[r].label, SM_CMDS[k].name)) dup = TRUE;
-        if (!dup) res_add(RS_CMD, (int)k, SM_CMDS[k].name, SM_CMDS[k].target);
+        for (int r = first_prog; r < g_nres; r++) if (!_wcsicmp(g_res[r].label, tr(SM_CMDS[k].name))) dup = TRUE;
+        if (!dup) res_add(RS_CMD, (int)k, tr(SM_CMDS[k].name), SM_CMDS[k].target);
     }
     int nprog = g_nres - first_prog;
     /* settings: the pages, the tasks and options of Longhorn Settings, the Control Panel categories */
     int first_set = g_nres;
     for (int p = 0; p < SP_COUNT && g_nres - first_set < 6; p++)
-        if (match_score(SET_PAGES[p].name, q) || (n >= 3 && StrStrIW(SET_PAGES[p].sub, q))) res_add(RS_PAGE, p, SET_PAGES[p].name, NULL);
+        if (matches_ui(SET_PAGES[p].name,q) || (n >= 2 && matches_ui(SET_PAGES[p].sub,q))) res_add(RS_PAGE, p, set_page_name(p), NULL);
     for (int i = 0; i < SET_NDEFS && g_nres - first_set < 6; i++) {
         const SetDef *d = &SET_DEFS[i];
-        if ((d->type != SD_TASK && d->type != SD_CHECK && d->type != SD_RADIO) || !d->label) continue;
-        if (match_score(d->label, q) < (n >= 3 ? 1 : 2)) continue;
+        if (d->type != SD_TASK || !d->label) continue;
+        if (!matches_ui(d->label,q)) continue;
         BOOL dup = FALSE;
-        for (int r = first_set; r < g_nres; r++) if (!_wcsicmp(g_res[r].label, d->label)) dup = TRUE;
-        if (!dup) res_add(RS_TASK, i, d->label, d->target);
+        for (int r = first_set; r < g_nres; r++) if (!_wcsicmp(g_res[r].label, tr(d->label))) dup = TRUE;
+        if (!dup) res_add(RS_TASK, i, tr(d->label), d->target);
     }
     for (int c = 0; c < CP_NCATS && g_nres - first_set < 6; c++)
         if (match_score(CP_CATS[c].name, q) >= 2) res_add(RS_CPL, c, CP_CATS[c].name, NULL);
@@ -307,8 +307,8 @@ static void sm_search_run(void)
     /* and further */
     wchar_t lab[200];
     (void)lab;
-    res_add(RS_FILES, 0, L"Search the computer", NULL);
-    res_add(RS_WEB, 0, L"Search the Internet", NULL);
+    res_add(RS_FILES, 0, tr(L"Search the computer"), NULL);
+    res_add(RS_WEB, 0, tr(L"Search the Internet"), NULL);
     /* rows: a section header over each part */
     if (nprog) { rows_add(RK_SECTION, 0, 22); for (int r = first_prog; r < first_prog + nprog; r++) rows_add(RK_RESULT, r, 28); }
     if (nset) { rows_add(RK_SECTION, 1, 22); for (int r = first_set; r < first_set + nset; r++) rows_add(RK_RESULT, r, 28); }
@@ -594,7 +594,7 @@ static void sm_paint_list(Canvas *c)
             break;
         }
         case RK_SECTION: {
-            static const wchar_t *const SEC[] = { L"Programs", L"Settings", L"Search further" };
+            const wchar_t *const SEC[] = { tr(L"Programs"), tr(L"Settings"), tr(L"Search further") };
             text_at(lc, fs, SEC[r->arg < 3 ? r->arg : 2], S(8), y + S(4), W - S(16), h - S(4), DT_SINGLELINE | DT_VCENTER, 0xFFAEB7C1);
             int x0 = S(8), x1 = W - S(16);
             for (int k = x0; k < x1; k++) {
@@ -645,7 +645,7 @@ static void sm_paint_search_box(Canvas *c)
     g_sm_q.ink = 0xFF000000;
     g_sm_q.focus = TRUE;
     if (!g_sm_q.n)
-        text_at(c, font_px(L"Segoe UI", S(12), FW_NORMAL, FALSE), L"Search for\x2026", g_sm_q.r.left + S(3), g_sm_q.r.top, g_sm_q.r.right - g_sm_q.r.left - S(4),
+        text_at(c, font(12, FW_NORMAL), (ui_zh?L"搜索…":L"Search for\x2026"), g_sm_q.r.left + S(3), g_sm_q.r.top, g_sm_q.r.right - g_sm_q.r.left - S(4),
                 g_sm_q.r.bottom - g_sm_q.r.top, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF8A949E);
     tf_paint(&g_sm_q, c);
 }

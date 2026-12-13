@@ -2,14 +2,14 @@
 
 [English](resources.en.md) · [文档目录](README.md) · [项目首页](../README.md)
 
-双击 EXE 只打开 **Longhorn 控制中心**。右上角可以切换语言。选择素材包不会启动 Longhorn 桌面，也不会更换 Windows 壁纸。
+打开 **LonghornControl.exe**，在 **概览** 页切换语言。选择素材包不会启动 Longhorn 桌面，也不会更换 Windows 壁纸。
 
 ## 选择素材包
 
 | 素材包 | 壁纸 | 轮播图 | 图标 | 音效 |
 | --- | ---: | ---: | ---: | ---: |
-| 内置 Jade（[可选模板 ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.0/Jade-v0.1.0.zip)） | 1 | 2 | 1 | 1 |
-| [Longhorn-4074-v0.1.0.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.0/Longhorn-4074-v0.1.0.zip) | 24 | 20 | 12 | 5 |
+| 内置 Jade（[可选模板 ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Jade-v0.1.1.zip)） | 1 | 2 | 1 | 1 |
+| [Longhorn-4074-v0.1.1.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Longhorn-4074-v0.1.1.zip) | 24 | 20 | 12 | 5 |
 
 首次使用默认选中 Jade。已有的自定义选择会保留。Longhorn 合集含第三方素材及截图提取图标，权利归各自权利人所有，不适用项目的 Apache-2.0 许可，再分发授权尚未核实。请只导入你信任且有权使用的文件。
 
@@ -17,7 +17,7 @@
 
 1. 在 **素材包** 下点击 **导入 ZIP...**，直接选择素材包，无需解压。若使用文件夹，请点 **关联文件夹...**，选择直接包含素材子目录的文件夹，并保留原路径。
 2. 核对确认框里的数量，选择 **是**（Yes）。面板会显示 **自定义**。取消则保留原设置。正在运行的 Longhorn 桌面会立即刷新，否则下次启动时生效。
-3. 想更换背景时，点击 **选择壁纸...**，在 **Personalization** 页点击缩略图并单独确认。退出外壳或切换素材包后，已应用的壁纸仍会保留。
+3. 想更换背景时，点击 **选择壁纸...**，在 **个性化** 页点击缩略图并单独确认。退出外壳或切换素材包后，已应用的壁纸仍会保留。
 4. 要恢复内置图标、轮播图和声音，点击 **使用 Jade** 并确认。要恢复之前的 Windows 壁纸，请在 **设置 → 个性化 → 背景** 中重新选择。
 
 ## ZIP 格式
@@ -41,7 +41,7 @@ Jade/
 | --- | --- |
 | `wallpapers` | 最多 40 张 JPG、JPEG 或 PNG，每张不超过 24 MiB |
 | `sidebar` | 最多 20 张同格式图片，关联文件夹时按文件名自然排序，建议比例 5∶3 |
-| `icons` | 方形 PNG 或 ICO，每个不超过 4 MiB，关联文件夹中同名优先 PNG。ICO 读取第一帧 |
+| `icons` | 方形 PNG 或 ICO，每个不超过 4 MiB，关联文件夹中同名优先 PNG。ICO 优先选取 64×64 的方形图层，若没有则选取最接近且不小于该尺寸的图层，否则选取最大可用方形图层 |
 | `sounds` | 标准 PCM WAV，单声道或双声道，8 或 16 位，每个不超过 4 MiB |
 
 图标文件名（省略扩展名）为 `start`, `computer`, `documents`, `photos`, `music`, `games`, `contacts`, `controlpanel`, `explorer`, `settings`, `folder`, `longhorn`。例如 `computer.png` 对应开始菜单里的 Computer，`start.ico` 对应开始按钮。图标只用于外壳绘制的位置。

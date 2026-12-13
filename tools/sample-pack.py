@@ -9,7 +9,7 @@ import zlib
 import hashlib
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / 'dist' / 'Jade-v0.1.0.zip'
+OUT = ROOT / 'dist' / 'Jade-v0.1.1.zip'
 
 
 def chunk(tag, data):
@@ -78,7 +78,7 @@ if __name__ == '__main__':
         def add(name, content):
             z.writestr(zipfile.ZipInfo('Jade/'+name),content,zipfile.ZIP_DEFLATED)
         add('LICENSE.txt',(ROOT/'LICENSE').read_bytes())
-        add('README.txt','Jade / NeXTELCAS 2026 / Apache-2.0\r\nJade is built in. Select Import ZIP in Longhorn Control to load a pack.\r\nJade 已内置。可用 Longhorn Control 的 Import ZIP 直接导入素材包。\r\n')
+        add('README.txt','Jade / NeXTELCAS 2026 / Apache-2.0\r\nJade is built in. Choose Longhorn Control > Resources > Import ZIP to load a pack.\r\nJade 已内置。在控制中心的“素材包”页选择“导入 ZIP”。\r\n')
         add('wallpapers/Tide.png',ribbons(1920,1080,0))
         add('sidebar/Dawn.png',ribbons(640,384,1.4))
         add('sidebar/Dusk.png',ribbons(640,384,3.5))

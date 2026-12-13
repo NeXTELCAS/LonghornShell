@@ -216,7 +216,7 @@ static const CpCat CP_CATS[] = {
         { L"Power Options", L"cpc-power", L"control.exe powercfg.cpl", NULL }, { L"System", L"cpc-sysprops", L"lh:props:system", NULL } } },
     { L"parental", L"Parental Controls", L"cp-parental", L"ms-settings:family-group", { { NULL } }, { { NULL } } },
     { L"other", L"Other Control Panel Options", L"cp-other", NULL,
-      { { L"Check for updates", L"ms-settings:windowsupdate" }, { L"Change Longhorn desktop settings", L"lh:settings" } },
+      { { L"Check for updates", L"ms-settings:windowsupdate" }, { L"Longhorn Control...", L"lh:settings:longhorn" } },
       { { L"Sync Center", L"cpc-sync", L"mobsync.exe", NULL }, { L"Fonts", L"cpc-fonts", L"control.exe fonts", NULL },
         { L"Task Scheduler", L"cpc-newtask", L"taskschd.msc", NULL },
         { L"Windows Update", NULL, L"ms-settings:windowsupdate", L"%SystemRoot%\\System32\\wuaueng.dll" },
@@ -307,7 +307,7 @@ static void ex_title_crumbs(ExWin *e)
     if (e->loc.kind == LK_SETTINGS) {
         /* Keep System visible in the path to Sound and About. */
         str_copy(e->title, set_page_name(e->loc.cat), 260);
-        str_copy(e->crumbs[0].name, L"Settings", 80);
+        str_copy(e->crumbs[0].name, tr(L"Settings"), 80);
         e->crumbs[0].pidl = NULL;
         int parent = set_nav_page(e->loc.cat);
         if (parent != e->loc.cat) {
@@ -437,7 +437,7 @@ static void ex_navigate(ExWin *e, const ExLoc *where, BOOL push)
         if (e->tf == &e->search) ex_focus_field(e, NULL);
         tf_set(&e->search, L"");
         e->search_open = loc.kind == LK_SETTINGS;
-        e->search.hint = e->search_open ? L"Find a setting" : L"Search";
+        e->search.hint = e->search_open ? tr(L"Find a setting") : tr(L"Search");
         e->nlinks = e->link_focus = 0;
         ex_refresh_glass(e);
     }
@@ -491,7 +491,7 @@ static void ex_navigate(ExWin *e, const ExLoc *where, BOOL push)
     }
     ex_title_crumbs(e);
     str_copy(e->current->title, e->title, ARRAYSIZE(e->current->title));
-    SetWindowTextW(e->h, loc.kind == LK_SETTINGS ? L"Settings" : e->title);
+    SetWindowTextW(e->h, loc.kind == LK_SETTINGS ? tr(L"Settings") : e->title);
     /* Keep taskbar and Alt+Tab in sync when moving between folders and virtual pages. */
     int place = loc.kind == LK_FOLDER ? place_id(loc.pidl, SFGAO_FOLDER | SFGAO_FILESYSTEM) : PL_CP;
     for (int k = 0; k < 2; k++) {
@@ -817,7 +817,7 @@ static void ex_relayout(ExWin *e)
     if (!page) e->vs.total = e->content_h;
     sb_clamp(&e->vs);
     /* menubar items */
-    static const wchar_t *const M[5] = { L"File", L"Edit", L"View", L"Tools", L"Help" };
+    const wchar_t *const M[5] = { tr(L"File"), tr(L"Edit"), tr(L"View"), tr(L"Tools"), tr(L"Help") };
     int x = e->rc_menubar.left + S(2);
     for (int i = 0; i < 5; i++) {
         int tw2 = text_width(font(12, FW_NORMAL), M[i], (int)wcslen(M[i]));
@@ -1243,7 +1243,7 @@ static void paint_menubar(ExWin *e, Canvas *c)
     RECT r = e->rc_menubar;
     fill_rect(c, r.left, r.top, r.right - r.left, 1, 0xFF818E9C);
     fill_rect(c, r.left, r.top + 1, r.right - r.left, r.bottom - r.top - 1, 0xFF5A6B7D);
-    static const wchar_t *const M[5] = { L"File", L"Edit", L"View", L"Tools", L"Help" };
+    const wchar_t *const M[5] = { tr(L"File"), tr(L"Edit"), tr(L"View"), tr(L"Tools"), tr(L"Help") };
     TextFx sh;
     memset(&sh, 0, sizeof(sh));
     sh.shadow = 0x66000000;
@@ -2325,52 +2325,52 @@ static void ex_menubar_open(ExWin *e, int idx)
             if (cm) { m->icons = TRUE; cm_fill(cm, m, CMF_NORMAL | CMF_CANRENAME | CMF_EXTENDEDVERBS * 0); }
             g_menu_ctx = TRUE;
         } else if (!page) {
-            menu_add(m, L"New &Window\tCtrl+N", MC_NEWWIN, 0);
-            if (e->fs_folder) menu_add(m, L"New &Folder", MC_NEWFOLDER, 0);
+            menu_add(m, tr(L"New &Window\tCtrl+N"), MC_NEWWIN, 0);
+            if (e->fs_folder) menu_add(m, tr(L"New &Folder"), MC_NEWFOLDER, 0);
             menu_sep(m);
-            menu_add(m, L"P&roperties", MC_PROPS, 0);
-        } else menu_add(m, L"New &Window\tCtrl+N", MC_NEWWIN, 0);
+            menu_add(m, tr(L"P&roperties"), MC_PROPS, 0);
+        } else menu_add(m, tr(L"New &Window\tCtrl+N"), MC_NEWWIN, 0);
         menu_sep(m);
-        if (!page || e->ntabs > 1) menu_add(m, L"New &Tab\tCtrl+T", MC_NEWTAB, e->ntabs < (int)ARRAYSIZE(e->tabs) ? 0 : MI_DISABLED);
-        if (e->ntabs > 1) menu_add(m, L"Close Ta&b\tCtrl+W", MC_CLOSETAB, 0);
-        menu_add(m, L"&Close Window\tAlt+F4", MC_CLOSE, 0);
+        if (!page || e->ntabs > 1) menu_add(m, tr(L"New &Tab\tCtrl+T"), MC_NEWTAB, e->ntabs < (int)ARRAYSIZE(e->tabs) ? 0 : MI_DISABLED);
+        if (e->ntabs > 1) menu_add(m, tr(L"Close Ta&b\tCtrl+W"), MC_CLOSETAB, 0);
+        menu_add(m, tr(L"&Close Window\tAlt+F4"), MC_CLOSE, 0);
         break;
     }
     case 1:
-        menu_add(m, L"Cu&t\tCtrl+X", MC_CUT, nsel && !page ? 0 : MI_DISABLED);
-        menu_add(m, L"&Copy\tCtrl+C", MC_COPY, nsel && !page ? 0 : MI_DISABLED);
-        menu_add(m, L"&Paste\tCtrl+V", MC_PASTE, page ? MI_DISABLED : 0);
-        menu_add(m, L"Paste &Shortcut", MC_PASTELINK, page ? MI_DISABLED : 0);
+        menu_add(m, tr(L"Cu&t\tCtrl+X"), MC_CUT, nsel && !page ? 0 : MI_DISABLED);
+        menu_add(m, tr(L"&Copy\tCtrl+C"), MC_COPY, nsel && !page ? 0 : MI_DISABLED);
+        menu_add(m, tr(L"&Paste\tCtrl+V"), MC_PASTE, page ? MI_DISABLED : 0);
+        menu_add(m, tr(L"Paste &Shortcut"), MC_PASTELINK, page ? MI_DISABLED : 0);
         menu_sep(m);
-        menu_add(m, L"&Delete\tDel", MC_DELETE, nsel && !page ? 0 : MI_DISABLED);
-        menu_add(m, L"Rena&me\tF2", MC_RENAME, nsel == 1 && !page ? 0 : MI_DISABLED);
+        menu_add(m, tr(L"&Delete\tDel"), MC_DELETE, nsel && !page ? 0 : MI_DISABLED);
+        menu_add(m, tr(L"Rena&me\tF2"), MC_RENAME, nsel == 1 && !page ? 0 : MI_DISABLED);
         menu_sep(m);
-        menu_add(m, L"Select &All\tCtrl+A", MC_SELALL, page ? MI_DISABLED : 0);
-        menu_add(m, L"&Invert Selection", MC_INVERT, page ? MI_DISABLED : 0);
+        menu_add(m, tr(L"Select &All\tCtrl+A"), MC_SELALL, page ? MI_DISABLED : 0);
+        menu_add(m, tr(L"&Invert Selection"), MC_INVERT, page ? MI_DISABLED : 0);
         break;
     case 2:
         if (!page) ex_menu_view_items(e, m);
         menu_sep(m);
-        if (e->is_cpl_classic) menu_add(m, L"Switch to C&ategory View", MC_CPLCATEGORY, 0);
-        if (!page) menu_add(m, L"&Folders", MC_TREE, e->show_tree ? MI_CHECK : 0);
-        if (e->loc.kind != LK_SETTINGS) menu_add(m, L"Filter &Pane", MC_FILTERPANE, e->show_filter ? MI_CHECK : 0);
+        if (e->is_cpl_classic) menu_add(m, tr(L"Switch to C&ategory View"), MC_CPLCATEGORY, 0);
+        if (!page) menu_add(m, tr(L"&Folders"), MC_TREE, e->show_tree ? MI_CHECK : 0);
+        if (e->loc.kind != LK_SETTINGS) menu_add(m, tr(L"Filter &Pane"), MC_FILTERPANE, e->show_filter ? MI_CHECK : 0);
         menu_sep(m);
-        menu_add(m, L"Go &Up a Level\tAlt+Up", MC_UP, 0);
-        menu_add(m, L"&Refresh\tF5", MC_REFRESH, page ? MI_DISABLED : 0);
+        menu_add(m, tr(L"Go &Up a Level\tAlt+Up"), MC_UP, 0);
+        menu_add(m, tr(L"&Refresh\tF5"), MC_REFRESH, page ? MI_DISABLED : 0);
         break;
     case 3:
-        menu_add(m, L"&Map Network Drive...", MC_MAPDRIVE, 0);
-        menu_add(m, L"&Disconnect Network Drive...", MC_DISCDRIVE, 0);
+        menu_add(m, tr(L"&Map Network Drive..."), MC_MAPDRIVE, 0);
+        menu_add(m, tr(L"&Disconnect Network Drive..."), MC_DISCDRIVE, 0);
         menu_sep(m);
-        menu_add(m, L"Folder &Options...", MC_FOLDEROPTIONS, 0);
-        menu_add(m, L"Longhorn &Settings...", MC_SETTINGS, 0);
+        menu_add(m, tr(L"Folder &Options..."), MC_FOLDEROPTIONS, 0);
+        menu_add(m, tr(L"Longhorn &Settings..."), MC_SETTINGS, 0);
         menu_sep(m);
-        menu_add(m, L"Open in &Windows Explorer", MC_WINEXPLORER, 0);
+        menu_add(m, tr(L"Open in &Windows Explorer"), MC_WINEXPLORER, 0);
         break;
     case 4:
-        menu_add(m, L"&Help and Support Center", MC_HELP, 0);
+        menu_add(m, tr(L"&Help and Support Center"), MC_HELP, 0);
         menu_sep(m);
-        menu_add(m, L"&About Windows", MC_ABOUT, 0);
+        menu_add(m, tr(L"&About Windows"), MC_ABOUT, 0);
         break;
     }
     g_exmenu = m;
@@ -2395,9 +2395,9 @@ static void ex_context_menu(ExWin *e, int sx, int sy, BOOL background)
     if (e->loc.kind != LK_FOLDER) {
         m->icons = FALSE;
         if (e->loc.kind != LK_SETTINGS) menu_add(m, L"Switch to &Classic View", MC_CPLCLASSIC, 0);
-        menu_add(m, L"Open in &Windows Explorer", MC_WINEXPLORER, 0);
+        menu_add(m, tr(L"Open in &Windows Explorer"), MC_WINEXPLORER, 0);
     } else if (background) {
-        if (e->is_cpl_classic) menu_add(m, L"Switch to C&ategory View", MC_CPLCATEGORY, 0);
+        if (e->is_cpl_classic) menu_add(m, tr(L"Switch to C&ategory View"), MC_CPLCATEGORY, 0);
         MenuItem *v = menu_add(m, L"&View", 0, 0);
         if (v) { v->sub = menu_new(MK_STATIC, FALSE); for (int i = 0; i < VW_COUNT; i++) menu_add(v->sub, VIEW_NAMES[i], MC_VIEW0 + i, e->view == i ? MI_CHECK : 0); v->sub->prefix = TRUE; }
         MenuItem *ar = menu_add(m, L"Arrange &Icons By", 0, 0);
@@ -3186,6 +3186,15 @@ static LRESULT CALLBACK ex_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     }
     case WM_ERASEBKGND: return 1;
+    case WM_DPICHANGED:
+        if (g_force_scale<=0) {
+            RECT *r=(RECT*)lp;
+            g_s=HIWORD(wp)/96.0;
+            SetWindowPos(h,NULL,r->left,r->top,r->right-r->left,r->bottom-r->top,SWP_NOZORDER|SWP_NOACTIVATE);
+            ex_relayout(e);
+            ex_invalidate(e);
+        }
+        return 0;
     case WM_PAINT: ex_paint_now(e); return 0;
     case WM_SIZE: ex_relayout(e); ex_invalidate(e); if (e->view == VW_THUMBS) ex_request_thumbs(e); return 0;
     case WM_SETFOCUS: case WM_KILLFOCUS: ex_invalidate(e); break;

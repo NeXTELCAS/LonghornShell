@@ -354,19 +354,35 @@ static void draw_img(Canvas *c, const Img *im, int dx, int dy, int dw, int dh, i
     uint32_t k = (uint32_t)opacity + (opacity >> 7);
     int x0 = dx < 0 ? 0 : dx, y0 = dy < 0 ? 0 : dy;
     int x1 = dx + dw > c->w ? c->w : dx + dw, y1 = dy + dh > c->h ? c->h : dy + dh;
+    if (sx<0 || sy<0 || sx>im->w-sw || sy>im->h-sh || x0>=x1 || y0>=y1) return;
     if (dw == sw && dh == sh) {
         for (int j = y0; j < y1; j++) {
-            const uint32_t *s = im->px + (size_t)(sy + j - dy) * im->w + sx - dx;
+            const uint32_t *s = im->px + (size_t)(sy + j - dy) * im->w + sx;
             uint32_t *d = c->px + (size_t)j * c->w;
             for (int i = x0; i < x1; i++) {
-                uint32_t p = s[i];
+                uint32_t p = s[i-dx];
                 if (opacity < 255) p = scale_px(p, k);
                 d[i] = blend_px(d[i], p);
             }
         }
         return;
     }
-    /* downscaling by more than 2x: box filter rows of the source first would be better; the shell never does */
+    /* Average premultiplied channels so small icons retain thin strokes and transparent edges. */
+    if (sw<=256 && sh<=256 && sw>=2*dw && sh>=2*dh) {
+        for (int j=y0;j<y1;j++) for (int i=x0;i<x1;i++) {
+            int l=sx+(i-dx)*sw/dw, r=sx+(i+1-dx)*sw/dw;
+            int t=sy+(j-dy)*sh/dh, b=sy+(j+1-dy)*sh/dh;
+            int n=(b-t)*(r-l), a=n/2, red=a, green=a, blue=a;
+            for (int y=t;y<b;y++) for (int x=l;x<r;x++) {
+                uint32_t p=im->px[y*im->w+x];
+                a+=p>>24; red+=(p>>16)&255; green+=(p>>8)&255; blue+=p&255;
+            }
+            uint32_t p=((uint32_t)(a/n)<<24)|((red/n)<<16)|((green/n)<<8)|(blue/n);
+            uint32_t *d=&c->px[j*c->w+i];
+            *d=blend_px(*d,opacity<255?scale_px(p,k):p);
+        }
+        return;
+    }
     int64_t fx = ((int64_t)sw << 16) / dw, fy = ((int64_t)sh << 16) / dh;
     for (int j = y0; j < y1; j++) {
         int64_t v = (int64_t)(j - dy) * fy + fy / 2 - 32768;
@@ -432,7 +448,10 @@ static BOOL icon_to_img(HICON hi, int size, Img *out)
         BOOL any = FALSE;
         for (int i = 0; i < size * size; i++) {
             uint32_t pb = b.px[i], pw = w.px[i];
-            int a = 255 - (((pw >> 8) & 255) - ((pb >> 8) & 255));
+            int diff=0;
+            for (int shift=0;shift<=16;shift+=8)
+                diff+=(int)((pw>>shift)&255)-(int)((pb>>shift)&255);
+            int a=255-(diff+1)/3;
             if (a < 0) a = 0;
             if (a > 255) a = 255;
             uint32_t r = (pb >> 16) & 255, g = (pb >> 8) & 255, bl = pb & 255;
@@ -451,7 +470,7 @@ static BOOL icon_to_img(HICON hi, int size, Img *out)
 
 /* ---------------------------------------------------------------------------------------------------- text */
 typedef struct { wchar_t face[32]; int px, weight, ul; HFONT f; } FontEntry;
-static FontEntry g_fonts[64];
+static FontEntry g_fonts[256];
 static int g_nfonts;
 static wchar_t g_ui_font[32] = L"Segoe UI";
 
@@ -461,7 +480,7 @@ static HFONT font_px(const wchar_t *face, int p, int weight, BOOL ul)
         if (g_fonts[i].px == p && g_fonts[i].weight == weight && g_fonts[i].ul == ul && !wcscmp(g_fonts[i].face, face)) return g_fonts[i].f;
     HFONT f = CreateFontW(-p, 0, 0, 0, weight, FALSE, ul, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
                           ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, face);
-    if (g_nfonts < 64) {
+    if (g_nfonts < (int)ARRAYSIZE(g_fonts)) {
         FontEntry *e = &g_fonts[g_nfonts++];
         wcsncpy(e->face, face, 31);
         e->px = p;
@@ -471,8 +490,8 @@ static HFONT font_px(const wchar_t *face, int p, int weight, BOOL ul)
     }
     return f;
 }
-static HFONT font(double px, int weight) { return font_px(g_ui_font, S(px), weight, FALSE); }
-static HFONT font_u(double px, int weight) { return font_px(g_ui_font, S(px), weight, TRUE); }
+static HFONT font(double px, int weight) { return font_px(g_ui_font, S(ui_zh && px<12 ? 12 : px), weight, FALSE); }
+static HFONT font_u(double px, int weight) { return font_px(g_ui_font, S(ui_zh && px<12 ? 12 : px), weight, TRUE); }
 
 static Canvas g_mask;
 #define TF_PREFIX 0x40000000u /* text_fx/text_measure: draw "&x" as an underlined access key */
@@ -545,7 +564,7 @@ typedef struct {
 static void text_fx(Canvas *c, HFONT f, const wchar_t *s, RECT r, UINT fmt, uint32_t argb, const TextFx *fx)
 {
     if (!s || !*s) return;
-    int extra = 2;
+    int extra = ui_zh ? S(5) : 2;
     if (fx) {
         int g = fx->glow ? fx->glow_r * 2 + 1 : 0;
         int sh = fx->shadow ? fx->shadow_r * 2 + (abs(fx->sdx) > abs(fx->sdy) ? abs(fx->sdx) : abs(fx->sdy)) + 1 : 0;
