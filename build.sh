@@ -14,5 +14,17 @@ for arch in x64 arm64; do
     -luuid -ldwmapi -lwinhttp -lwinmm -lshlwapi -lcomctl32 -lcomdlg32 -lpropsys -lpowrprof -limm32 -lmpr -Wl,--subsystem,windows
   rm -f "${exe%.exe}.pdb"
   echo "Built $exe"
+
+  cpdll="dist/LonghornCredProvider-$arch.dll"
+  zig cc -target "$target" -O2 -g0 -shared -Wall -Wno-unused-function -Wno-unused-variable \
+    -o "$cpdll" experimental/cred_provider.c -lole32 -lgdi32 -ladvapi32 -lsecur32 -luuid
+  rm -f "${cpdll%.dll}.pdb" "${cpdll%.dll}.lib"
+  echo "Built $cpdll"
+
+  lui="dist/LonghornLogonUI-$arch.exe"
+  zig cc -target "$target" -O2 -g0 -Wall -Wno-unused-function -Wno-unused-variable -municode \
+    -o "$lui" experimental/logonui.c -lgdi32 -luser32 -ladvapi32 -Wl,--subsystem,windows
+  rm -f "${lui%.exe}.pdb"
+  echo "Built $lui"
 done
 python3 tools/verify.py --write

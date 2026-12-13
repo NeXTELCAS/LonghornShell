@@ -1,8 +1,11 @@
 static HWND g_rim;
 static Frame g_frame = {.top=70, .active=TRUE, .dialog=TRUE, .explorer=TRUE, .no_max=TRUE};
 static Canvas g_rim_cv;
-static Img ctrl_images[5];
+static Img ctrl_images[7];
 static Img jade_art(int id) { return ctrl_images[id-301]; }
+#define WM_APP_HOVER (WM_APP + 205)
+static int g_hover_id;
+static void hover_info(int id, const wchar_t **title, const wchar_t **desc, BOOL *danger);
 
 static void jade_rim(BOOL redraw)
 {
@@ -28,7 +31,7 @@ static void jade_rim(BOOL redraw)
         TextFx fx={.glow=0xFFFFFFFF,.glow_r=S(4),.glow_boost=105};
         RECT title={S(88),S(9),w-S(100),S(38)}, sub={S(89),S(37),w-S(28),S(59)};
         text_fx(c,g_font_title,tr(L"Longhorn Control"),title,DT_SINGLELINE|DT_VCENTER,0xFF102D40,&fx);
-        text_fx(c,g_font_sub,L"Windows Code Name Longhorn   ·   Build 4074   /   v0.1.2",
+        text_fx(c,g_font_sub,L"Windows Code Name Longhorn   ·   Build 4074   /   v0.1.3",
                 sub,DT_SINGLELINE|DT_VCENTER,0xFF0B3346,&fx);
         layered_update(g_rim,c,r.left-side,r.top-top,255);
     }
@@ -73,27 +76,68 @@ static LRESULT CALLBACK jade_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 }
 
 typedef struct { int tab,x,y,w,h; const wchar_t *text; } JadeGroup;
-static JadeGroup g_groups[16];
+static JadeGroup g_groups[24];
 static int g_ngroups;
 static void jade_page(HDC dc)
 {
     Canvas c={0};
-    if (!canvas_make(&c,S(720),S(540))) return;
+    if (!canvas_make(&c,S(760),S(540))) return;
     set_rect(&c,0,0,c.w,c.h,0xFFFFFFFF);
+    /* Left navigation sidebar rail */
+    static const Stop rail[]={{0,0xFFEAF4F8},{500,0xFFE1EEF4},{1000,0xFFD5E6EE}};
+    fill_vgrad(&c,0,0,S(164),c.h,rail,3);
+    fill_rect(&c,S(163),0,1,c.h,0xFFA5BFC9);
+    fill_rect(&c,S(164),0,1,c.h,0xFFF4FAFC);
+
     for (int i=0; i<g_ngroups; ++i) {
         JadeGroup b=g_groups[i];
         if (b.tab!=g_cur_tab) continue;
         int x=S(b.x),y=S(b.y),w=S(b.w),h=S(b.h);
-        stroke_rrect(&c,x,y+S(9),w,h-S(9),S(5),0xFF9DB8C5);
+        BOOL warn = (b.tab==4 && b.y>200);
+        stroke_rrect(&c,x,y+S(9),w,h-S(9),S(5),warn?0xFFD48888:0xFF9DB8C5);
         int width=text_measure(g_font_bold,b.text,w,DT_SINGLELINE).cx;
         set_rect(&c,x+S(10),y,width+S(12),S(19),0xFFFFFFFF);
-        text_at(&c,g_font_bold,b.text,x+S(16),y,w-S(22),S(19),DT_VCENTER|DT_SINGLELINE,0xFF17567A);
+        text_at(&c,g_font_bold,b.text,x+S(16),y,w-S(22),S(19),DT_VCENTER|DT_SINGLELINE,warn?0xFFB41A1A:0xFF17567A);
+    }
+    if (g_cur_tab==3) {
+        int px=S(554), py=S(34), pw=S(178), ph=S(110);
+        Img bg=jade_art(306), flag=jade_art(305);
+        set_rect(&c,px,py,pw,ph,0xFF1A3A64);
+        if (bg.px) draw_img(&c,&bg,px,py,pw,ph,0,0,bg.w,bg.h,255);
+        if (flag.px) draw_img_at(&c,&flag,px+(pw-S(34))/2,py+S(22),S(34),S(29),255);
+        text_at(&c,g_font_sub,L"Waiting for DIMS...",px,py+S(58),pw,S(20),DT_SINGLELINE|DT_CENTER|DT_VCENTER,0xFFFFFFFF);
+        frame_rect(&c,px-1,py-1,pw+2,ph+2,0xFF617988);
+    }
+    if (g_cur_tab==4) {
+        int wx=S(178), wy=S(12), ww=S(568), wh=S(64);
+        static const Stop wbg[]={{0,0xFFFFF5F5},{1000,0xFFFFE6E6}};
+        fill_rrect_vgrad(&c,wx,wy,ww,wh,S(5),wbg,2);
+        stroke_rrect(&c,wx,wy,ww,wh,S(5),0xFFD96B6B);
+        fill_rect(&c,wx+S(1),wy+S(4),S(4),wh-S(8),0xFFC41E1E);
+    }
+    /* Bottom hover explanation card on the right pane */
+    {
+        const wchar_t *htitle=NULL, *hdesc=NULL;
+        BOOL hdanger=FALSE;
+        hover_info(g_hover_id,&htitle,&hdesc,&hdanger);
+        int hx=S(178), hy=S(452), hw=S(568), hh=S(76);
+        static const Stop hbg[]={{0,0xFFF5FBFD},{1000,0xFFE8F3F8}};
+        static const Stop hbg_d[]={{0,0xFFFFF7F7},{1000,0xFFFFECEC}};
+        fill_rrect_vgrad(&c,hx,hy,hw,hh,S(5),hdanger?hbg_d:hbg,2);
+        stroke_rrect(&c,hx,hy,hw,hh,S(5),hdanger?0xFFD98484:0xFF9DB8C5);
+        fill_rect(&c,hx+S(1),hy+S(5),S(4),hh-S(10),hdanger?0xFFC41E1E:0xFF277A92);
+        if (htitle && *htitle)
+            text_at(&c,g_font_bold,htitle,hx+S(14),hy+S(6),hw-S(24),S(18),DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS,
+                hdanger?0xFFB41414:0xFF154E6E);
+        if (hdesc && *hdesc)
+            text_at(&c,g_font,hdesc,hx+S(14),hy+S(25),hw-S(24),hh-S(30),DT_WORDBREAK|DT_END_ELLIPSIS,
+                hdanger?0xFF7D1B1B:0xFF1E3E50);
     }
     BitBlt(dc,0,0,c.w,c.h,c.dc,0,0,SRCCOPY);
     canvas_free(&c);
 }
 
-enum { JADE_PUSH=1, JADE_CHECK, JADE_TAB, JADE_COMBO };
+enum { JADE_PUSH=1, JADE_CHECK, JADE_TAB, JADE_COMBO, JADE_DANGER };
 static void jade_paint_control(HWND h, HDC dc, int kind)
 {
     RECT r;
@@ -109,10 +153,13 @@ static void jade_paint_control(HWND h, HDC dc, int kind)
     GetWindowTextW(h,label,256);
     Canvas c={0};
     if (!canvas_make(&c,w,ht)) return;
-    set_rect(&c,0,0,w,ht,0xFFFFFFFF);
+    set_rect(&c,0,0,w,ht,kind==JADE_TAB?0xFFE4F0F5:0xFFFFFFFF);
     static const Stop blue[]={{0,0xFF7AA6BB},{470,0xFF45728D},{480,0xFF1B455E},{1000,0xFF3A6882}};
     static const Stop aqua[]={{0,0xFFF9FFFF},{470,0xFFC1F4F4},{480,0xFF8DD6DD},{1000,0xFFE0FCFA}};
     static const Stop silver[]={{0,0xFFFFFFFF},{470,0xFFF3F9FC},{480,0xFFDBE6EC},{1000,0xFFF5FCFF}};
+    static const Stop danger_idle[]={{0,0xFFFFFBFB},{470,0xFFFFEFEF},{480,0xFFFAD8D8},{1000,0xFFFFF2F2}};
+    static const Stop danger_hot[]={{0,0xFFFFF4F4},{470,0xFFFFD6D6},{480,0xFFF5B4B4},{1000,0xFFFFE2E2}};
+    static const Stop danger_down[]={{0,0xFFD94A4A},{470,0xFFB92B2B},{480,0xFF8F1818},{1000,0xFFA82323}};
     uint32_t ink=enabled ? 0xFF102F42 : 0xFF8696A0;
     HFONT face=g_font;
     int left=S(4), right=w-S(4);
@@ -120,18 +167,23 @@ static void jade_paint_control(HWND h, HDC dc, int kind)
     if (kind==JADE_TAB) {
         int n=id-IDC_NAV;
         BOOL active=n==g_cur_tab;
-        fill_vgrad(&c,0,0,w,ht,active?aqua:blue,4);
-        fill_rect(&c,0,0,w,1,0xFF93F6E1);
-        fill_rect(&c,0,ht-1,w,1,active?0xFFFFFFFF:0xFF284157);
-        fill_rect(&c,0,1,1,ht-2,0x54FFFFFF);
-        fill_rect(&c,w-1,1,1,ht-2,0x55081B33);
-        if (hot && !active) fill_rect(&c,0,0,w,ht,0x22FFFFFF);
-        if (!active) ink=0xFFFFFFFF;
+        BOOL exp=(n==4);
+        if (exp) {
+            fill_rrect_vgrad(&c,0,0,w,ht,S(4),active?danger_hot:hot?danger_idle:blue,4);
+            stroke_rrect(&c,0,0,w,ht,S(4),active?0xFFC42B2B:hot?0xFFD97878:0xFF284157);
+            if (active) fill_rect(&c,S(2),S(4),S(3),ht-S(8),0xFFC41E1E);
+            ink=(active||hot)?0xFFA41414:0xFFFFDFDF;
+        } else {
+            fill_rrect_vgrad(&c,0,0,w,ht,S(4),active?aqua:blue,4);
+            stroke_rrect(&c,0,0,w,ht,S(4),active?0xFF277A92:0xFF284157);
+            if (active) fill_rect(&c,S(2),S(4),S(3),ht-S(8),0xFF1A7C8E);
+            if (hot && !active) fill_rrect(&c,1,1,w-2,ht-2,S(3),0x22FFFFFF);
+            if (!active) ink=0xFFFFFFFF;
+        }
         face=g_font_bold;
-        Img im=jade_art(301+n);
-        left=(w-text_measure(face,label,w,DT_SINGLELINE).cx-S(31))/2;
-        draw_img_at(&c,&im,left,(ht-S(24))/2,S(24),S(24),255);
-        left+=S(31);
+        Img im=jade_art(n==4?307:301+n);
+        draw_img_at(&c,&im,S(11),(ht-S(20))/2,S(20),S(20),255);
+        left=S(37);
     } else if (kind==JADE_CHECK) {
         int sz=S(14), y=(ht-sz)/2;
         fill_rrect_vgrad(&c,1,y,sz,sz,S(2),hot||down?aqua:silver,4);
@@ -141,8 +193,15 @@ static void jade_paint_control(HWND h, HDC dc, int kind)
             draw_line(&c,1+S(6),y+S(10),1+S(11),y+S(4),SF(2.2),0xFF00765D,TRUE);
         }
         left=S(21);
+    } else if (kind==JADE_DANGER) {
+        fill_rrect_vgrad(&c,0,0,w,ht,S(4),down?danger_down:hot?danger_hot:danger_idle,4);
+        stroke_rrect(&c,0,0,w,ht,S(4),down?0xFF8C1414:0xFFC83434);
+        stroke_rrect(&c,1,1,w-2,ht-2,S(3),0xADFFFFFF);
+        ink=down?0xFFFFFFFF:0xFFB41414;
+        face=g_font_bold;
+        fmt|=DT_CENTER;
     } else {
-        BOOL primary=id==912 || id==932;
+        BOOL primary=id==912 || id==941;
         BOOL highlight=enabled && (hot || primary || focus);
         fill_rrect_vgrad(&c,0,0,w,ht,S(4),down?blue:highlight?aqua:silver,4);
         stroke_rrect(&c,0,0,w,ht,S(4),highlight?0xFF277A92:0xFF93A7B6);
@@ -178,6 +237,13 @@ static LRESULT CALLBACK jade_control(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PT
     case WM_MOUSEMOVE: {
         TRACKMOUSEEVENT t={sizeof(t),TME_LEAVE,h,0};
         TrackMouseEvent(&t);
+        int cid=GetDlgCtrlID(h);
+        if (cid && cid!=g_hover_id) PostMessageW(g_hwnd,WM_APP_HOVER,(WPARAM)cid,0);
+        break;
+    }
+    case WM_SETFOCUS: {
+        int cid=GetDlgCtrlID(h);
+        if (cid && cid!=g_hover_id) PostMessageW(g_hwnd,WM_APP_HOVER,(WPARAM)cid,0);
         break;
     }
     case WM_NCDESTROY: RemoveWindowSubclass(h,jade_control,id); break;

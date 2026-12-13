@@ -17,9 +17,9 @@ def check(arch, machine, app):
     if struct.unpack_from('<H', data, pe+4)[0] != machine or struct.unpack_from('<H', data, pe+92)[0] != 2:
         raise ValueError(f'Unexpected CPU or subsystem: {path}')
     vi = data.index(struct.pack('<I', 0xfeef04bd))
-    if struct.unpack_from('<4I', data, vi+8) != (1, 131072+4074)*2:
+    if struct.unpack_from('<4I', data, vi+8) != (1, 196608+4074)*2:
         raise ValueError(f'Unexpected numeric version in {path}')
-    fields = ['0.1.2.4074', '0.1.2', 'NeXTELCAS', 'ResourceFolder', app+'.exe', '/start']
+    fields = ['0.1.3.4074', '0.1.3', 'NeXTELCAS', 'ResourceFolder', app+'.exe', '/start']
     fields += ['SettingsGlass', 'Exit Longhorn Shell', 'Find a setting', '查找设置', 'Apache-2.0.md',
                'Import ZIP...', 'Use Jade', 'Link folder...', 'Start Longhorn', 'Restore Windows', '启动 Longhorn', 'TaskGrouping', 'KeepPins', 'AutoUpdate', 'ThemePath%d',
                f'/NeXTELCAS/LonghornShell/releases/download/v%u.%u.%u/LonghornShell-{arch}.exe']
@@ -46,7 +46,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--write', action='store_true', help='generate checksums after a build')
     args = parser.parse_args()
-    sums = '# LonghornShell 0.1.2\n' + executable_hash('x64', 0x8664) + executable_hash('arm64', 0xaa64)
+    sums = '# LonghornShell 0.1.3\n' + executable_hash('x64', 0x8664) + executable_hash('arm64', 0xaa64)
     sample = DIST / 'Theme-Jade-v0.1.1.zip'
     sums += f'{hashlib.sha256(sample.read_bytes()).hexdigest()}  {sample.name}\n'
     output = DIST / 'SHA256SUMS.txt'

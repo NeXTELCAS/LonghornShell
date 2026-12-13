@@ -174,9 +174,27 @@ static BOOL period_start(Img *out)
     return TRUE;
 }
 
+static BOOL period_exband(Img *out)
+{
+    HRSRC r=FindResourceW(NULL,MAKEINTRESOURCEW(704),RT_RCDATA);
+    if (!r) return FALSE;
+    DWORD sz=SizeofResource(NULL,r);
+    if (sz<12) return FALSE;
+    const DWORD *raw=LockResource(LoadResource(NULL,r));
+    if (!raw || raw[0]!=0x3149484c || !raw[1] || !raw[2]) return FALSE;
+    size_t bytes=(size_t)raw[1]*raw[2]*4;
+    if (sz!=12+bytes) return FALSE;
+    out->px=malloc(bytes);
+    if (!out->px) return FALSE;
+    out->w=(int)raw[1]; out->h=(int)raw[2];
+    memcpy(out->px,raw+3,bytes);
+    return TRUE;
+}
+
 static BOOL pack_art(const wchar_t *name,Img *out)
 {
     if (!wcscmp(name,L"startflag") && period_start(out)) return TRUE;
+    if (!wcscmp(name,L"ex-band") && period_exband(out)) return TRUE;
     if (!pack.ni) return FALSE;
     for (size_t i=0;i<ARRAYSIZE(pack_icon);i++)
         if (!wcscmp(name,pack_icon[i].slot)) return pack_image(pack.icons[i],64,64,out);
