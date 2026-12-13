@@ -443,6 +443,19 @@ static Img *set_wall_thumb(int i, int w, int h)
     return wl->thumb.px ? &wl->thumb : NULL;
 }
 
+static void reset_media_cache(void)
+{
+    for (int i=0;i<g_nwalls;i++) img_free(&g_walls[i].thumb);
+    memset(g_walls,0,sizeof(g_walls));
+    g_nwalls=-1;
+    for (int i=0;i<SP_COUNT;i++) {
+        img_free(&g_set_icon[i]);
+        g_set_icon_tried[i]=FALSE;
+    }
+    img_free(&g_ico_folder);
+    img_load(L"m-folder",&g_ico_folder);
+}
+
 static void set_resources(HWND owner,const wchar_t *action)
 {
     if (g_demo || g_shotdir[0]) return;
@@ -498,17 +511,11 @@ static void set_resources(HWND owner,const wchar_t *action)
         MessageBoxW(owner,L"Could not save the resource preference.",title,MB_ICONERROR);
         goto done;
     }
-    for (int i=0;i<g_nwalls;i++) img_free(&g_walls[i].thumb);
-    memset(g_walls,0,sizeof(g_walls));
-    g_nwalls=-1;
     pack=*next;
     tmp.root[0]=0; /* The selected ZIP is now retained for this user. */
-    for (int i=0;i<SP_COUNT;i++) {
-        img_free(&g_set_icon[i]);
-        g_set_icon_tried[i]=FALSE;
-    }
-    img_free(&g_ico_folder);
-    img_load(L"m-folder",&g_ico_folder);
+    reset_media_cache();
+    HWND host=FindWindowExW(HWND_MESSAGE,NULL,L"LonghornPortableExplorerHost",NULL);
+    if (host && host!=g_exhost) PostMessageW(host,WM_APP_RELOAD,1,0);
     HWND taskbar=FindWindowW(L"LonghornPortableTaskbar",NULL);
     if (taskbar) PostMessageW(taskbar,WM_APP_RELOAD,1,0);
 done:
@@ -839,7 +846,7 @@ static void set_link_do(ExWin *e, int kind, int arg)
 /* Settings ... opens the Longhorn Settings (the page named by "page", or the first) */
 static void settings_open(const wchar_t *page)
 {
-    if ((!page || _wcsicmp(page, L"longhorn")) && !reg_dword(L"LonghornSettings", 1)) { launch(L"ms-settings:", NULL); return; }
+    if ((!page || (_wcsicmp(page, L"longhorn") && _wcsicmp(page, L"appearance"))) && !reg_dword(L"LonghornSettings", 1)) { launch(L"ms-settings:", NULL); return; }
     int target = set_page_index(page);
     for (int i = 0; i < EXW_MAX; ++i) {
         ExWin *e = g_exw[i];

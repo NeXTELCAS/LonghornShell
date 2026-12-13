@@ -13,4 +13,4 @@
 
 ## Release notes
 
-[v0.1.0 · Built-in Jade and ZIP import](v0.1.0.en.md)
+[v0.1.0 · Longhorn Control and resource packs](v0.1.0.en.md)

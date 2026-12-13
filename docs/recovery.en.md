@@ -2,7 +2,7 @@
 
 [简体中文](recovery.md) · [All guides](README.en.md) · [Project](../README.en.md)
 
-1. Right-click the Longhorn taskbar or its notification area icon and choose **Exit Longhorn Shell**. Close any remaining folder and Settings windows.
+1. Open the EXE and choose **Restore Windows**, or right-click the Longhorn taskbar or its notification area icon and choose **Exit Longhorn Shell**. Close any remaining folder and Settings windows.
 2. If you cannot reach the menu, open Task Manager with **Ctrl+Shift+Esc**. Choose **Run new task**, browse to the portable EXE and add a space followed by `/restore` after the closing quote. Run it as the current user. In PowerShell, run the following command from the download folder.
 
    ```powershell

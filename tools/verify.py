@@ -18,7 +18,7 @@ def check(arch, machine):
     vi = data.index(struct.pack('<I', 0xfeef04bd))
     if struct.unpack_from('<4I', data, vi+8) != (1, 4074)*2:
         raise ValueError(f'Unexpected numeric version in {path}')
-    for field in ['0.1.0.4074', '0.1.0', 'NeXTELCAS', 'SettingsGlass', 'Exit Longhorn Shell', 'Find a setting', 'ResourceFolder', 'Import ZIP...', 'Use Jade', 'Link folder...']:
+    for field in ['0.1.0.4074', '0.1.0', 'NeXTELCAS', 'SettingsGlass', 'Exit Longhorn Shell', 'Find a setting', 'ResourceFolder', 'Import ZIP...', 'Use Jade', 'Link folder...', 'Start Longhorn', 'Restore Windows', '/start']:
         if (field+'\0').encode('utf-16le') not in data:
             raise ValueError(f'Missing field {field}')
     if b'level="asInvoker"' not in data:

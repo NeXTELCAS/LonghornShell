@@ -240,7 +240,7 @@ static BOOL lh_run(const wchar_t *args)
 
 static void open_control(void)
 {
-    lh_run(L"/settings longhorn");
+    lh_run(L"/control");
 }
 
 /* folders open in the Longhorn Explorer (its own process), unless it was switched off (LonghornExplorer = 0) */

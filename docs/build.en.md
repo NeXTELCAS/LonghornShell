@@ -35,7 +35,7 @@ $exe = (Resolve-Path .\dist\LonghornShell-v0.1.0-arm64.exe).Path
 
 The resource check extracts the sample into a temporary folder and checks missing paths, corrupt files and the four media types without saving preferences. The glass test checks four rendering scales, window alpha values and property pages. Empty or timed-out This PC and Windows folder listings fail the capture. To test the alternate appearance, turn on both folder glass options and turn off Settings glass in Longhorn Control. Exit the shell, then repeat the glass command with `-Extended -OpaqueSettings`.
 
-The desktop test sends real input to the foreground session. It launches the shell, checks shortcut routing, times tab switches, opens System32, tests rename and change notifications in a temporary directory, and closes the test windows. It tests normal exit, then forcibly stops its second shell process and uses `/restore`. Keep the VM idle while it runs. Use the [recovery instructions](recovery.en.md) if the test is interrupted.
+The desktop test sends real input to the foreground session. It verifies that opening the control panel twice keeps the Windows taskbar visible, exercises Start Longhorn and Restore Windows, then uses `/start` to launch the shell explicitly. It checks shortcut routing, times tab switches, opens System32, tests rename and change notifications in a temporary directory, and closes the test windows. It tests normal exit, then forcibly stops its second shell process and uses `/restore`. Keep the VM idle while it runs. Use the [recovery instructions](recovery.en.md) if the test is interrupted.
 
 ### Manual checks
 

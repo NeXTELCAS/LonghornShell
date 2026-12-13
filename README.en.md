@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · [Guides](docs/README.en.md) · [Release notes](docs/v0.1.0.en.md) · [Recovery](docs/recovery.en.md)
 
-Bring the look of Windows Longhorn build 4074 to Windows 11. Run one EXE to try the Start menu, dark taskbar, Sidebar and glass windows. No installation or administrator access required.
+Try the two-column Start menu, taskbar, Sidebar and glass windows of Longhorn build 4074 on Windows 11. **Double-clicking the EXE opens Longhorn Control and leaves the Windows desktop unchanged.** No installation or administrator rights required.
 
 ![Longhorn Shell showing the two-column Start menu, glass Settings window and Sidebar with an analog clock](docs/desktop.png)
 
@@ -10,9 +10,9 @@ Bring the look of Windows Longhorn build 4074 to Windows 11. Run one EXE to try 
 
 ## [Download v0.1.0](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.0)
 
-**Full release** · Windows 11 · English interface · Unsigned binaries
+**Full release** · Windows 11 · English and Chinese control panel · English desktop · Unsigned binaries
 
-This v0.1.0 is a reissue with new checksums. Verify your download against the current release. Save your work first. For an initial test, use a spare Windows account or a virtual machine. If another version of Longhorn Shell is running, exit it first.
+Save your work and exit any running copy before testing. A spare Windows account or virtual machine is recommended.
 
 1. Check **Settings → System → About → System type**. Choose one file from the v0.1.0 release assets.
 
@@ -22,21 +22,21 @@ This v0.1.0 is a reissue with new checksums. Verify your download against the cu
    | Windows on Arm, including Windows 11 Arm VMs on Apple silicon | [`LonghornShell-v0.1.0-arm64.exe`](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.0/LonghornShell-v0.1.0-arm64.exe) |
 
 2. Compare the file's SHA-256 with [SHA256SUMS.txt](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.0/SHA256SUMS.txt). In PowerShell, run `Get-FileHash .\LonghornShell-v0.1.0-x64.exe -Algorithm SHA256` in the download folder. Substitute the Arm filename if needed.
-3. Double-click the EXE. The Windows taskbar gives way to the Longhorn taskbar. Open **Start → Longhorn Control** to adjust glass, shortcuts and desktop components.
+3. Open the EXE. Configure the desktop and shortcuts in **Longhorn Control**, then click **Start Longhorn** when ready. Closing the panel leaves a running shell active. Reopen the EXE to access the controls at any time.
 
-**To switch back**, right-click the Longhorn taskbar and choose **Exit Longhorn Shell**. Close any remaining Longhorn folder or Settings windows separately. You can then delete the EXE. See [recovery and saved preferences](docs/recovery.en.md) if the taskbar is missing.
+**To switch back**, select **Restore Windows** in Longhorn Control or right-click the Longhorn taskbar and choose **Exit Longhorn Shell**. Close any remaining Longhorn folder or Settings windows separately. You can then delete the EXE. See [recovery and saved preferences](docs/recovery.en.md) if the taskbar is missing.
 
 ## Manage resource packs
 
 **Jade** is built in and active by default. It adds a teal Start icon, two Sidebar slides and a menu chime. Existing custom selections and your Windows wallpaper are preserved.
 
-Open **Start → Longhorn Control → Resource packs**. Use **Import ZIP...** to load an archive directly or **Link folder...** to use local files in place. Icons, slides and sounds refresh immediately. Select **Choose wallpaper...** to preview and confirm a background separately or **Use Jade** to return to the built-in pack.
+Open **Longhorn Control → Resource packs**. Use **Import ZIP...** to load an archive directly or **Link folder...** to use local files in place. Icons, slides and sounds refresh immediately. Select **Wallpaper...** to preview and confirm a background separately or **Use Jade** to return to the built-in pack.
 
 [Import guide and limits](docs/resources.en.md) · [Optional Jade template ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.0/Jade-v0.1.0.zip)
 
-### Why are original Longhorn assets missing?
+### Optional Longhorn pack
 
-We have no confirmed permission to redistribute the original wallpapers, artwork, icons or sounds. [Microsoft’s guidelines](https://www.microsoft.com/en-us/legal/intellectualproperty/copyright/permissions) restrict the use of prerelease screenshots and product icons. A copy on a wiki does not establish a license to bundle it with software. Apache-2.0 covers our own contributions and the original Jade sample. You can import trusted local files you have permission to use without uploading them.
+[Longhorn-4074-v0.1.0.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.0/Longhorn-4074-v0.1.0.zip) contains 24 backgrounds, 20 slides, 12 icons and 5 sounds from multiple Longhorn builds, including icons extracted from screenshots. Import the ZIP in Longhorn Control. Microsoft and other rights holders retain ownership. The project’s Apache-2.0 license excludes this third-party collection. Redistribution permission has not been verified.
 
 ## Explore the desktop
 
@@ -66,4 +66,4 @@ Start with the [build and test guide](docs/build.en.md). For a bug fix, include 
 
 ## License
 
-Copyright © 2026 NeXTELCAS. Longhorn Shell is distributed under the [Apache License 2.0](LICENSE). Microsoft retains its rights to Windows, its trademarks and system resources. The Windows operating system and original Longhorn assets are not distributed with this project.
+Copyright © 2026 NeXTELCAS. Longhorn Shell is distributed under the [Apache License 2.0](LICENSE). Microsoft retains its rights to Windows, its trademarks and system resources. Apache-2.0 covers the project code and original Jade pack.

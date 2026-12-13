@@ -1,0 +1,30 @@
+702 DIALOGEX 0, 0, 356, 269
+STYLE DS_SETFONT | DS_CENTER | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "Longhorn Control"
+FONT 9, "Segoe UI"
+BEGIN
+    ICON 1, -1, 14, 12, 24, 24, SS_ICON
+    LTEXT "Longhorn Shell", 900, 44, 9, 219, 16
+    LTEXT "", 901, 44, 27, 296, 15
+    PUSHBUTTON "English", 902, 270, 9, 72, 16
+    GROUPBOX "Desktop", 910, 12, 44, 332, 64
+    LTEXT "", 911, 22, 57, 312, 16
+    PUSHBUTTON "Start Longhorn", 912, 21, 78, 100, 20
+    PUSHBUTTON "Restore Windows", 913, 128, 78, 100, 20
+    PUSHBUTTON "More settings...", 914, 235, 78, 100, 20
+    GROUPBOX "Desktop and windows", 920, 12, 113, 332, 55
+    AUTOCHECKBOX "Sidebar", 921, 22, 127, 94, 14
+    AUTOCHECKBOX "Jade title bars", 922, 128, 127, 102, 14
+    AUTOCHECKBOX "Sounds", 923, 235, 127, 99, 14
+    AUTOCHECKBOX "Win key", 924, 22, 145, 103, 14
+    AUTOCHECKBOX "Win+E", 925, 128, 145, 102, 14
+    AUTOCHECKBOX "Win+I", 926, 235, 145, 99, 14
+    GROUPBOX "Resource packs", 930, 12, 173, 332, 59
+    LTEXT "", 931, 22, 186, 312, 14
+    PUSHBUTTON "Import ZIP...", 932, 21, 203, 74, 19
+    PUSHBUTTON "Link folder...", 933, 100, 203, 74, 19
+    PUSHBUTTON "Use Jade", 934, 179, 203, 70, 19
+    PUSHBUTTON "Wallpaper...", 935, 254, 203, 81, 19
+    LTEXT "", 940, 14, 243, 247, 18
+    DEFPUSHBUTTON "Close", IDCANCEL, 270, 240, 72, 19
+END

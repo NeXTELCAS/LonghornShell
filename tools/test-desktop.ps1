@@ -17,6 +17,7 @@ public class JadeTest {
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h,StringBuilder b,int len);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h,StringBuilder b,int len);
+    [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h,int id);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h,int m,IntPtr w,IntPtr l);
     [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h,int m,IntPtr w,IntPtr l,int flags,int timeout,out IntPtr result);
     [StructLayout(LayoutKind.Sequential)] struct Bar { public int size; public IntPtr hwnd; public int msg, edge, x, y, r, b; public IntPtr data; }
@@ -82,7 +83,7 @@ function Check-Desktop {
     Write-Host "Restored taskbar, state=$state"
 }
 function Start-Desktop {
-    $p=Start-Process $Shell -PassThru
+    $p=Start-Process $Shell -ArgumentList '/start' -PassThru
     Wait-Until 'start' { (Visible LonghornPortableTaskbar) -and !(Visible Shell_TrayWnd) } 15000
     Write-Host "Desktop PID=$($p.Id), native state=$([JadeTest]::State()), Sidebar=$(Visible LonghornSidebar)"
     Start-Sleep -Milliseconds 600
@@ -92,8 +93,39 @@ if((Find-Class LonghornExplorer).ToInt64() -or (Find-Class LonghornPortableTaskb
 $state=[JadeTest]::State()
 $pc='^(This PC|Computer)$'
 try {
+    $controller=Start-Process $Shell -PassThru
+    try {
+        Wait-Until 'Longhorn Control' { [JadeTest]::FindWindow('#32770','Longhorn Control').ToInt64() -ne 0 }
+        $panel=[JadeTest]::FindWindow('#32770','Longhorn Control')
+        Start-Sleep -Milliseconds 800
+        Check-Desktop
+        if(!( [JadeTest]::GetDlgItem($panel,932).ToInt64() )){ throw 'Missing Import ZIP' }
+        $second=Start-Process $Shell -PassThru
+        if(!$second.WaitForExit(6000)){throw 'Duplicate controller'}
+        Check-Desktop
+        Write-Host 'PASS default launch and duplicate launch leave Windows unchanged'
+        foreach($id in 912,913){
+            $btn=[JadeTest]::GetDlgItem($panel,$id)
+            if(!$btn.ToInt64()){throw "Missing button $id"}
+            [void][JadeTest]::PostMessage($btn,245,0,0)
+            if($id -eq 912){
+                Wait-Until 'GUI start' { (Visible LonghornPortableTaskbar) -and !(Visible Shell_TrayWnd) } 15000
+                Start-Sleep -Milliseconds 1000
+                Start-Process $Shell
+                Wait-Until 'show controller' { [JadeTest]::GetForegroundWindow() -eq $panel }
+            } else {
+                Check-Desktop
+                Start-Sleep -Milliseconds 1800
+            }
+        }
+        Write-Host 'PASS GUI start, reopen and restore'
+    } finally {
+        if(!$controller.HasExited){[void]$controller.CloseMainWindow()}
+    }
+    if(!$controller.WaitForExit(5000)){ throw 'Control panel did not close' }
+    Check-Desktop
     $shellProcess=Start-Desktop
-    Start-Process $Shell
+    Start-Process $Shell -ArgumentList '/start'
     Wait-Until StartMenu { (Visible LonghornStart) -and [JadeTest]::ClassName([JadeTest]::GetForegroundWindow()) -eq 'LonghornStart' }
     Start-Sleep -Milliseconds 700
     Keys '{ESC}'

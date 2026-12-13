@@ -6,11 +6,13 @@
 
 ## 在管理面板切换素材
 
-1. 打开 **Start → Longhorn Control**，顶部 **Resource packs** 显示当前素材类型与数量。
+1. 双击 EXE 打开 **Longhorn 控制中心**，下方 **素材包** 显示当前素材类型与数量。
 2. 点击 **Import ZIP...**，直接选本地 ZIP，无需解压。也可选择 **Link folder...** 关联本地文件夹，这种方式需要保持文件夹路径不变。
-3. 查看识别数量，选 **Yes**。开始按钮、侧边栏轮播图和音效立即更新，无需重启。取消会保留原设置。
-4. 点击 **Choose wallpaper...**，选择壁纸缩略图后单独确认。已应用的壁纸会在退出后保留。
+3. 查看识别数量，选 **Yes**。选择素材不会启动外壳。已启动时会立即刷新，无需重启。取消会保留原设置。
+4. 点击 **Wallpaper...**，选择壁纸缩略图后单独确认。已应用的壁纸会在退出后保留。
 5. 通过 **Use Jade** 切回内置包。Jade 含 1 张壁纸、2 张轮播图、1 个开始图标和 1 个菜单音效。
+
+[Longhorn-4074-v0.1.0.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.0/Longhorn-4074-v0.1.0.zip) 是可选的第三方素材合集，不适用 Apache-2.0 许可。
 
 ## ZIP 格式
 

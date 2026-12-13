@@ -6,7 +6,8 @@
  * Windows 11 taskbar for as long as it runs. Nothing in Windows is patched, so Windows Update keeps working, and
  * "Exit Longhorn Shell" gives the Windows 11 taskbar back.
  *
- *   LonghornShell.exe            start the shell
+ *   LonghornShell.exe            open the control panel
+ *   LonghornShell.exe /start     start the shell explicitly
  *   LonghornShell.exe /exit      close the running shell and give the Windows taskbar back
  *   LonghornShell.exe /restore   give the Windows taskbar back
  *   LonghornShell.exe /demo /shots=DIR [/size=WxH] [/scale=S]   render every part into BMP files (testing)
@@ -80,6 +81,7 @@ static void session_ending(LPARAM flags);
 #include "desktop.c"
 #include "session.c"
 #include "toast.c"
+#include "control.c"
 
 static BOOL g_sb_registered, g_tb_registered;
 static int g_force_w, g_force_h;
@@ -529,7 +531,10 @@ static LRESULT CALLBACK exhost_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     }
     case WM_APP + 30: menu_close_all(); return 0;
-    case WM_APP_RELOAD: refresh_glass(); return 0;
+    case WM_APP_RELOAD:
+        if (wp==1) { pack_load(); reset_media_cache(); }
+        refresh_glass();
+        return 0;
     case WM_APP + 51: {
         /* a Settings or About window closed: the process ends when no window is left */
         int left = 0;
@@ -652,7 +657,7 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *ep)
     if (GetTickCount() - g_t0 > 120000) {
         wchar_t exe[MAX_PATH], line[MAX_PATH + 40];
         GetModuleFileNameW(NULL, exe, MAX_PATH);
-        _snwprintf(line, MAX_PATH + 40, L"\"%s\" /after=%lu", exe, GetCurrentProcessId());
+        _snwprintf(line, MAX_PATH + 40, L"\"%s\" /start /after=%lu", exe, GetCurrentProcessId());
         line[MAX_PATH + 39] = 0;
         STARTUPINFOW si;
         PROCESS_INFORMATION pi;
@@ -679,7 +684,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     SetDpiCtx_t sdc = u32 ? (SetDpiCtx_t)(void *)GetProcAddress(u32, "SetProcessDpiAwarenessContext") : NULL;
     if (!sdc || !sdc((HANDLE)-4 /* PER_MONITOR_AWARE_V2 */)) SetProcessDPIAware();
 
-    BOOL want_exit = FALSE, want_restore = FALSE, logon = FALSE, want_diag = FALSE;
+    BOOL want_start = FALSE, want_exit = FALSE, want_restore = FALSE, logon = FALSE, want_diag = FALSE;
     const wchar_t *ex_mode = NULL;
     wchar_t ex_arg[1024] = L"";
     int diag_delay = 0;
@@ -722,6 +727,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
             break;
         }
         if (!_wcsicmp(a, L"/demo")) g_demo = TRUE;
+        else if (!_wcsicmp(a, L"/start")) want_start = TRUE;
         else if (!_wcsicmp(a, L"/exit")) want_exit = TRUE;
         else if (!_wcsicmp(a, L"/restore")) want_restore = TRUE;
         else if (!_wcsicmp(a, L"/logon")) logon = TRUE;
@@ -762,6 +768,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
         win_taskbar_hide(FALSE);
         return 0;
     }
+    if (!g_demo && !want_start && !want_exit) return control_main();
     if (!g_demo) {
         HANDLE mx = CreateMutexW(NULL, TRUE, L"Local\\LonghornPortableShell-4074");
         if (GetLastError() == ERROR_ALREADY_EXISTS) {

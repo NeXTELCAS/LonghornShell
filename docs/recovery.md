@@ -2,7 +2,7 @@
 
 [English](recovery.en.md) · [文档目录](README.md) · [项目首页](../README.md)
 
-1. 右键单击 Longhorn 任务栏或通知区域中的 Longhorn 图标，选择 **Exit Longhorn Shell**。再关闭剩余的文件夹和设置窗口。
+1. 双击 EXE，选择 **恢复 Windows**，或右键单击 Longhorn 任务栏或通知区域中的 Longhorn 图标，选择 **Exit Longhorn Shell**。再关闭剩余的文件夹和设置窗口。
 2. 找不到退出入口时，按 **Ctrl+Shift+Esc** 打开任务管理器，选择“运行新任务”。浏览并选中免安装 EXE，在路径末尾的引号后加一个空格和 `/restore`，以当前用户运行。也可在下载目录的 PowerShell 里执行以下命令。Arm 设备请换成 Arm 版文件名。
 
    ```powershell

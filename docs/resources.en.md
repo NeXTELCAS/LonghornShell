@@ -6,11 +6,13 @@
 
 ## Switch packs in Longhorn Control
 
-1. Open **Start → Longhorn Control**. The **Resource packs** section shows the active selection and media counts.
+1. Double-click the EXE to open **Longhorn Control**. The **Resource packs** section shows the active selection and media counts.
 2. Choose **Import ZIP...** and select a local archive directly. **Link folder...** reads files in place instead. Keep a linked folder at its original path.
-3. Check the counts and choose **Yes**. The Start icon, Sidebar slides and sound selection refresh without restarting. Cancel to keep the previous pack.
-4. Select **Choose wallpaper...** and click a thumbnail to set a Windows background. This requires separate confirmation and persists when the shell exits.
+3. Check the counts and choose **Yes**. Importing a pack leaves Windows in place. A running Longhorn shell refreshes immediately. Cancel to keep the previous pack.
+4. Select **Wallpaper...** and click a thumbnail to set a Windows background. This requires separate confirmation and persists when the shell exits.
 5. Select **Use Jade** to restore the bundled pack. It includes a wallpaper, two slides, a Start icon and a menu sound.
+
+[Longhorn-4074-v0.1.0.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.0/Longhorn-4074-v0.1.0.zip) is an optional third-party collection outside the Apache-2.0 license.
 
 ## ZIP requirements
 
