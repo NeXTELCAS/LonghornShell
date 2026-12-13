@@ -8,7 +8,7 @@ DIST = Path(__file__).resolve().parent.parent / 'dist'
 
 
 def check(arch, machine):
-    path = DIST / f'LonghornShell-v0.1.0-{arch}.exe'
+    path = DIST / f'LonghornShell-v0.1.1-{arch}.exe'
     data = path.read_bytes()
     pe = struct.unpack_from('<I', data, 60)[0]
     if data[:2] != b'MZ' or data[pe:pe+4] != b'PE\0\0':
@@ -16,9 +16,9 @@ def check(arch, machine):
     if struct.unpack_from('<H', data, pe+4)[0] != machine or struct.unpack_from('<H', data, pe+92)[0] != 2:
         raise ValueError(f'Unexpected CPU or subsystem: {path}')
     vi = data.index(struct.pack('<I', 0xfeef04bd))
-    if struct.unpack_from('<4I', data, vi+8) != (1, 4074)*2:
+    if struct.unpack_from('<4I', data, vi+8) != (1, 65536 + 4074)*2:
         raise ValueError(f'Unexpected numeric version in {path}')
-    for field in ['0.1.0.4074', '0.1.0', 'NeXTELCAS', 'SettingsGlass', 'Exit Longhorn Shell', 'Find a setting']:
+    for field in ['0.1.1.4074', '0.1.1', 'NeXTELCAS', 'SettingsGlass', 'Exit Longhorn Shell', 'Find a setting', 'ResourceFolder', 'Import Longhorn Resources']:
         if (field+'\0').encode('utf-16le') not in data:
             raise ValueError(f'Missing field {field}')
     if b'level="asInvoker"' not in data:
@@ -35,6 +35,8 @@ if __name__ == '__main__':
     parser.add_argument('--write', action='store_true', help='generate checksums after a build')
     args = parser.parse_args()
     sums = check('x64', 0x8664) + check('arm64', 0xaa64)
+    sample = DIST / 'Jade-Sample-v0.1.1.zip'
+    sums += f'{hashlib.sha256(sample.read_bytes()).hexdigest()}  {sample.name}\n'
     output = DIST / 'SHA256SUMS.txt'
     if args.write:
         output.write_text(sums)
