@@ -1,2 +1,0 @@
-#define LH_CONTROL_APP 1
-#include "LonghornShell.rc"

@@ -478,8 +478,8 @@ static HFONT font_px(const wchar_t *face, int p, int weight, BOOL ul)
 {
     for (int i = 0; i < g_nfonts; i++)
         if (g_fonts[i].px == p && g_fonts[i].weight == weight && g_fonts[i].ul == ul && !wcscmp(g_fonts[i].face, face)) return g_fonts[i].f;
-    HFONT f = CreateFontW(-p, 0, 0, 0, weight, FALSE, ul, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
-                          ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, face);
+    HFONT f = CreateFontW(-p, 0, 0, 0, weight, FALSE, ul, FALSE, DEFAULT_CHARSET, OUT_TT_ONLY_PRECIS, CLIP_DEFAULT_PRECIS,
+                          ui_zh ? CLEARTYPE_NATURAL_QUALITY : ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, face);
     if (g_nfonts < (int)ARRAYSIZE(g_fonts)) {
         FontEntry *e = &g_fonts[g_nfonts++];
         wcsncpy(e->face, face, 31);
@@ -490,8 +490,8 @@ static HFONT font_px(const wchar_t *face, int p, int weight, BOOL ul)
     }
     return f;
 }
-static HFONT font(double px, int weight) { return font_px(g_ui_font, S(ui_zh && px<12 ? 12 : px), weight, FALSE); }
-static HFONT font_u(double px, int weight) { return font_px(g_ui_font, S(ui_zh && px<12 ? 12 : px), weight, TRUE); }
+static HFONT font(double px, int weight) { return font_px(g_ui_font, S(ui_zh && px<13 ? 13 : px), weight, FALSE); }
+static HFONT font_u(double px, int weight) { return font_px(g_ui_font, S(ui_zh && px<13 ? 13 : px), weight, TRUE); }
 
 static Canvas g_mask;
 #define TF_PREFIX 0x40000000u /* text_fx/text_measure: draw "&x" as an underlined access key */
@@ -599,7 +599,7 @@ static void text_fx(Canvas *c, HFONT f, const wchar_t *s, RECT r, UINT fmt, uint
         uint32_t *p = g_mask.px + (size_t)j * g_mask.w;
         for (int i = 0; i < w; i++) {
             uint32_t v = p[i];
-            cov[(size_t)j * w + i] = (uint8_t)((((v >> 16) & 255) + ((v >> 8) & 255) + (v & 255)) / 3);
+            cov[(size_t)j * w + i] = ui_zh ? (uint8_t)(v >> 8) : (uint8_t)((((v >> 16) & 255) + ((v >> 8) & 255) + (v & 255)) / 3);
         }
     }
     int ox = r.left - pad, oy = r.top - pad;

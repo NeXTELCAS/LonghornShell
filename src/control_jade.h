@@ -28,7 +28,7 @@ static void jade_rim(BOOL redraw)
         TextFx fx={.glow=0xFFFFFFFF,.glow_r=S(4),.glow_boost=105};
         RECT title={S(88),S(9),w-S(100),S(38)}, sub={S(89),S(37),w-S(28),S(59)};
         text_fx(c,g_font_title,tr(L"Longhorn Control"),title,DT_SINGLELINE|DT_VCENTER,0xFF102D40,&fx);
-        text_fx(c,g_font_sub,L"Windows Code Name Longhorn   ·   Build 4074   /   v0.1.1",
+        text_fx(c,g_font_sub,L"Windows Code Name Longhorn   ·   Build 4074   /   v0.1.2",
                 sub,DT_SINGLELINE|DT_VCENTER,0xFF0B3346,&fx);
         layered_update(g_rim,c,r.left-side,r.top-top,255);
     }

@@ -1,10 +1,12 @@
 # Longhorn Shell
 
-> **Longhorn asset notice · For study and research only.** The optional `Longhorn-4074-v0.1.1.zip` is a fan collection of wallpapers, Sidebar images, icons and sounds from several Longhorn builds. Some icons were extracted from screenshots. Microsoft and other rights holders retain their rights. **Redistribution permission has not been verified.** Apache-2.0 covers the code and original Jade pack. It does not cover this third-party collection. The restored Aero flag in both apps, the four-color Start flag and third-party imagery in previews are also excluded from the code license.
+> **Longhorn asset notice · For study and research only.** The optional `Longhorn-4074-v0.1.1.zip` is a fan collection of wallpapers, Sidebar images, icons and sounds from several Longhorn builds. Some icons were extracted from screenshots. Microsoft and other rights holders retain their rights. **Redistribution permission has not been verified.** Apache-2.0 covers the code and original Jade pack. It does not cover this third-party collection. The restored Aero flag, the four-color Start flag and third-party imagery in previews are also excluded from the code license.
 
-[简体中文](README.md) · [Guides](docs/README.en.md) · [Release notes](docs/v0.1.1.en.md) · [Recovery](docs/recovery.en.md)
+[![GitHub · x64](docs/x64.svg)](https://github.com/NeXTELCAS/LonghornShell/releases/latest/download/LonghornShell-x64.exe)  [![GitHub · arm64](docs/arm64.svg)](https://github.com/NeXTELCAS/LonghornShell/releases/latest/download/LonghornShell-arm64.exe)
 
-Try the two-column Start menu, taskbar, Sidebar and glass windows of Longhorn build 4074 on Windows 11. **Opening either app brings up Longhorn Control. Your desktop stays in place until you choose Start Longhorn.** No installer or administrator rights required.
+[简体中文](README.md) · [Guides](docs/README.en.md) · [Release notes](docs/v0.1.2.en.md) · [Recovery](docs/recovery.en.md)
+
+Try the two-column Start menu, taskbar, Sidebar and glass windows of Longhorn build 4074 on Windows 11. **Opening the EXE brings up Longhorn Control. Your desktop stays in place until you choose Start Longhorn.** No installer or administrator rights required.
 
 ### Longhorn 4074 · optional pack
 
@@ -14,36 +16,46 @@ Try the two-column Start menu, taskbar, Sidebar and glass windows of Longhorn bu
 
 ![Jade desktop with Chinese Settings](docs/jade.png)
 
-*Both previews use the v0.1.1 renderer and a sample account. Importing a pack keeps your wallpaper until you select a new one.*
+*Both previews use the v0.1.2 renderer and a sample account. Importing a pack keeps your wallpaper until you select a new one.*
 
-## [Download v0.1.1](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.1)
+## [Download v0.1.2](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.2)
 
 **Full release** · Windows 11 · English and Simplified Chinese · Unsigned EXEs
 
 Save your work and exit any running copy before testing. A spare Windows account or virtual machine is recommended.
 
-1. Check **Settings → System → About → System type**. Choose one file from the v0.1.1 release assets.
+1. Check **Settings → System → About → System type**. Choose one file from the v0.1.2 release assets.
 
    | Windows device | Portable download |
    | --- | --- |
-   | Intel or AMD, x64-based processor | [`LonghornShell-v0.1.1-x64.zip`](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/LonghornShell-v0.1.1-x64.zip) |
-   | Windows on Arm, including Windows 11 Arm VMs on Apple silicon | [`LonghornShell-v0.1.1-arm64.zip`](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/LonghornShell-v0.1.1-arm64.zip) |
+   | Intel or AMD, x64-based processor | [`LonghornShell-x64.exe`](https://github.com/NeXTELCAS/LonghornShell/releases/latest/download/LonghornShell-x64.exe) |
+   | Windows on Arm, including Windows 11 Arm VMs on Apple silicon | [`LonghornShell-arm64.exe`](https://github.com/NeXTELCAS/LonghornShell/releases/latest/download/LonghornShell-arm64.exe) |
 
-2. Compare the file's SHA-256 with [SHA256SUMS.txt](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/SHA256SUMS.txt). In PowerShell, run `Get-FileHash .\LonghornShell-v0.1.1-x64.zip -Algorithm SHA256` in the download folder. Substitute the Arm filename if needed.
-3. Extract the ZIP. Keep **LonghornControl.exe** and **LonghornShell.exe** together. Open **LonghornControl.exe**. In **Overview**, choose English or 简体中文. The setting applies to Longhorn Settings, the control center, property sheets and the main Start menu. Search Settings in either language. Some Explorer and Sidebar text remains English. Windows dialogs follow the system language.
+2. Compare the file's SHA-256 with [SHA256SUMS.txt](https://github.com/NeXTELCAS/LonghornShell/releases/latest/download/SHA256SUMS.txt). In PowerShell, run `Get-FileHash .\LonghornShell-x64.exe -Algorithm SHA256` in the download folder. Substitute the Arm filename if needed.
+3. Open the downloaded EXE. In **Overview**, choose English or 简体中文. The setting applies to Longhorn Settings, the control center, property sheets and the main Start menu. Search Settings in either language. Some Explorer and Sidebar text remains English. Windows dialogs follow the system language.
 4. In **Desktop and windows**, choose **Restore Longhorn 4074** or **Modern layout**. The nine switches above the buttons update immediately. You can also adjust them individually. The options below keep their values. Return to **Overview → Start Longhorn**. Closing the control center leaves the running desktop active.
 
-**To switch back**, select **Restore Windows** in Longhorn Control or right-click the Longhorn taskbar and choose **Exit Longhorn Shell**. Close the control panel and any remaining Longhorn folder or Settings windows. You can then delete the extracted folder. See [recovery and saved preferences](docs/recovery.en.md) if the taskbar is missing.
+**To switch back**, select **Restore Windows** in Longhorn Control or right-click the Longhorn taskbar and choose **Exit Longhorn Shell**. Close the control panel and any remaining Longhorn folder or Settings windows. You can then delete the downloaded EXE. See [recovery and saved preferences](docs/recovery.en.md) if the taskbar is missing.
+
+## Updates and taskbar
+
+**Overview → Check & download** saves a newer EXE for your architecture in `%LOCALAPPDATA%\LonghornShell\Updates` after checking its SHA-256. Automatic checks at launch are off by default. Restore Windows and close Longhorn before opening the new EXE. The license is written to `%LOCALAPPDATA%\LonghornShell\License\Apache-2.0.md` on first launch.
+
+**Taskbar** follows Windows grouping by default. Choose always, when full or never, or click **Follow Windows** to resume following changes. Click a combined icon repeatedly to cycle windows. You can keep pinned icons visible after closing an app. Longhorn reads the taskbar order through Windows UI Automation before switching desktops. Unmatched apps use pinned shortcuts, saved order and process start times. Windows may omit packaged apps or expose shortcuts in a different order from the native bar.
 
 ## Manage resource packs
 
-**Optional Longhorn pack** · [Download Longhorn-4074-v0.1.1.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Longhorn-4074-v0.1.1.zip). After importing, check for 24 wallpapers, 20 slides, 12 icons and 5 sounds. The panel labels this selection **Longhorn 4074**.
+**Optional Longhorn pack** · [Download Longhorn-4074-v0.1.1.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.2/Longhorn-4074-v0.1.1.zip). After importing, check for 24 wallpapers, 20 slides, 12 icons and 5 sounds. The panel labels this selection **Longhorn 4074**.
 
-When another pack is active, Longhorn Control recommends the original 4074 pack. Choose **Download** to save the verified ZIP to Downloads, **Import ZIP...** to select a local archive, or **Not now** to continue. To undo **Do not show again**, enable recommendations in **Resources**.
+When another pack is active, Longhorn Control recommends the original 4074 pack. Choose **Download** to save the verified ZIP to Themes, **Import ZIP...** to select a local archive, or **Not now** to continue. To undo **Do not show again**, enable recommendations in **Resources**.
 
 Both themes use a four-color XP-style Start flag. The application icon stays translucent Aero. **Jade** is built in and used by default. Importing a pack requires confirmation. Select **Choose wallpaper...** separately to change your background. Use **Link folder...** to keep local files in place or **Use Jade** to switch back.
 
-[Import guide and limits](docs/resources.en.md) · [Optional Jade template ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Jade-v0.1.1.zip)
+[Import guide and limits](docs/resources.en.md) · [Optional Jade template ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.2/Jade-v0.1.1.zip)
+
+**Resources → Theme manager** keeps up to 64 imported or linked themes. Select one and choose **Switch**, or choose **Use Jade**. Forgetting an inactive theme keeps its files. Downloads and imported media are stored in `%LOCALAPPDATA%\LonghornShell\Themes`. The app checks saved 4074 media or the cached ZIP before downloading. If you have an older ZIP in Downloads, import it once.
+
+**Pack versions change only when their content changes.** Each Shell release includes the current packs. Both v0.1.1 packs are unchanged in Shell v0.1.2. You can keep using your copies.
 
 ## Shortcuts after starting Longhorn
 

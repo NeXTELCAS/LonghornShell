@@ -13,3 +13,5 @@
 - Did exiting restore the desktop?
 
 Remove account names, file paths and other private details from screenshots and logs. Please keep security-sensitive reports out of public issues. For resource issues, include file types and dimensions. Do not attach media you cannot redistribute.
+
+The optional startup update check contacts GitHub for release checksums and downloads a matching EXE if a newer version exists. Theme downloads are separate. Taskbar matching stores application paths in your local preferences. Redact these before sharing a registry export.

@@ -93,7 +93,7 @@ if((Find-Class LonghornExplorer).ToInt64() -or (Find-Class LonghornPortableTaskb
 $state=[JadeTest]::State()
 $pc='^(This PC|Computer)$'
 try {
-    $controller=Start-Process (Join-Path (Split-Path $Shell) 'LonghornControl.exe') -PassThru
+    $controller=Start-Process $Shell -PassThru
     try {
         Wait-Until 'Longhorn Control' { [JadeTest]::FindWindow('LonghornControlWnd','Longhorn Control').ToInt64() -ne 0 }
         $panel=[JadeTest]::FindWindow('LonghornControlWnd','Longhorn Control')

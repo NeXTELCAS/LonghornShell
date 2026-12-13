@@ -3,9 +3,10 @@
 1 RT_MANIFEST "LonghornShell.manifest"
 702 RCDATA "startflag.bin"
 701 RCDATA "../dist/Jade-v0.1.1.zip"
+703 RCDATA "../LICENSE"
 1 VERSIONINFO
-FILEVERSION 0,1,1,4074
-PRODUCTVERSION 0,1,1,4074
+FILEVERSION 0,1,2,4074
+PRODUCTVERSION 0,1,2,4074
 FILEOS 0x40004
 FILETYPE 0x1
 BEGIN
@@ -14,16 +15,12 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "NeXTELCAS"
-#ifdef LH_CONTROL_APP
-      VALUE "FileDescription", "Longhorn Control"
-      VALUE "OriginalFilename", "LonghornControl.exe"
-#else
       VALUE "OriginalFilename", "LonghornShell.exe"
       VALUE "FileDescription", "Longhorn Shell (build 4074 desktop for Windows 11)"
-#endif
-      VALUE "FileVersion", "0.1.1.4074"
+
+      VALUE "FileVersion", "0.1.2.4074"
       VALUE "ProductName", "Longhorn 4074 for Windows 11"
-      VALUE "ProductVersion", "0.1.1"
+      VALUE "ProductVersion", "0.1.2"
       VALUE "LegalCopyright", "Copyright (c) 2026 NeXTELCAS"
     END
   END

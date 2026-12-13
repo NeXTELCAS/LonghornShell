@@ -11,18 +11,20 @@ python3 tools/audit.py
 (cd dist && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-The build generates the Jade ZIP with `tools/sample-pack.py`, embeds it in the x64 and ARM64 executables and writes `dist/SHA256SUMS.txt`. Verification checks the PE target, GUI subsystem, version, manifest, selected strings and checksums. The local checksum list covers the two application ZIPs and Jade. The release list also covers LICENSE.txt and the separate Longhorn pack, which the build does not generate.
+The build embeds Jade and LICENSE in both EXEs. Verification checks the PE architecture, GUI subsystem, version, manifest and embedded data. Keep the version header in SHA256SUMS.txt for the updater. Append the optional 4074 ZIP checksum when publishing.
 
-Both applications use **src/LonghornShell.ico**. The renderer in `src/artwork.h` uses native stock icons and draws the decorative backgrounds. No Windows disc or external art pack is needed.
+Both architectures use **src/LonghornShell.ico**. The renderer in `src/artwork.h` uses native stock icons and draws the decorative backgrounds. No Windows disc or external art pack is needed.
+
+For a release, run `python3 tools/stage-release.py /path/to/Longhorn-4074-v0.1.1.zip dist/release` with a new output directory. Upload all five files. Keep both EXE names stable for the Latest links.
 
 ## Preview and manual checks
 
 To render a sample desktop on Windows, run this in the project folder. The renderer uses demo data and writes a bitmap to the specified path.
 
 ```powershell
-.\dist\x64\LonghornShell.exe "/preview=$PWD\jade.bmp"
+.\dist\LonghornShell-x64.exe "/preview=$PWD\jade.bmp"
 # Optional pack / 可选素材包
-.\dist\x64\LonghornShell.exe "/pack=$PWD\Longhorn-4074-v0.1.1.zip" "/preview=$PWD\longhorn.bmp"
+.\dist\LonghornShell-x64.exe "/pack=$PWD\Longhorn-4074-v0.1.1.zip" "/preview=$PWD\longhorn.bmp"
 ```
 
 ### Repeatable Windows checks
@@ -30,8 +32,7 @@ To render a sample desktop on Windows, run this in the project folder. The rende
 Use a disposable English Windows 11 VM with a clean user profile and default settings. Close other programs and leave the test session in the foreground. Choose the EXE for the test architecture. Keep `Jade-v0.1.1.zip` beside the EXE for the resource test.
 
 ```powershell
-$exe = (Resolve-Path .\dist\arm64\LonghornShell.exe).Path
-Copy-Item .\dist\Jade-v0.1.1.zip (Split-Path $exe) -Force
+$exe = (Resolve-Path .\dist\LonghornShell-arm64.exe).Path
 .\tools\test-control.ps1 -Shell $exe -DisposableVM
 .\tools\test-resources.ps1 -Shell $exe
 .\tools\test-glass.ps1 -Shell $exe
@@ -53,10 +54,10 @@ Before a release, test on Windows 11 x64 and ARM64 using a separate user account
 - Test `/restore` and a second launch. Confirm that signing in again does not launch the portable shell automatically.
 - Follow the [import guide](resources.en.md), cancel the picker, preview a wallpaper, check live refresh and switch back to Jade. Verify that original files are unchanged.
 
-The control test uses 100%, 125%, 150% and 200% render scales. It checks three tabs, the nine visible preset switches and live language changes. It restores test preferences when finished. These tests leave the system DPI unchanged. Check mixed-DPI displays separately.
+The control test uses 100%, 125%, 150% and 200% render scales. It checks four tabs, the nine visible preset switches and live language changes. It restores test preferences when finished. These tests leave the system DPI unchanged. Check mixed-DPI displays separately.
 
 ## Check the original pack prompt
 
 1. Open Longhorn Control with Jade active. Choose Not now. The prompt should return on the next launch. Check Do not show again and dismiss it. Reopen the app and expect Overview. Re-enable recommendations in Resources.
-2. On a connected test machine, choose Download. Compare the ZIP in Downloads to the published SHA-256. Decline import and check that the current pack and wallpaper stay unchanged. Import the same ZIP manually and confirm. Reopen the app and check that it recognizes 4074 and skips the prompt.
-3. Check for the four-color Start flag with 4074 and built-in Jade. Both apps should keep the transparent Aero icon. The URL and SHA-256 are pinned in `src/theme_download.h`. When replacing the pack, check the file length, archive digest and media digest together.
+2. On a connected test machine, choose Download. Compare the ZIP in Themes to the published SHA-256. Decline import and check that the current pack and wallpaper stay unchanged. Import the same ZIP manually and confirm. Reopen the app and check that it recognizes 4074 and skips the prompt.
+3. Check for the four-color Start flag with 4074 and built-in Jade. Both architectures should keep the transparent Aero icon. The URL and SHA-256 are pinned in `src/theme_download.h`. When replacing the pack, check the file length, archive digest and media digest together.

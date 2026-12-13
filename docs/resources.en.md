@@ -4,20 +4,24 @@
 
 > **For study and research only.**
 
-Open **LonghornControl.exe**. Switch languages in **Overview**. Selecting a pack leaves the Windows desktop and wallpaper in place.
+Open **Longhorn Shell**. Switch languages in **Overview**. Selecting a pack leaves the Windows desktop and wallpaper in place.
 
 ## Choose a pack
 
 | Pack | Wallpapers | Slides | Icons | Sounds |
 | --- | ---: | ---: | ---: | ---: |
-| [Longhorn-4074-v0.1.1.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Longhorn-4074-v0.1.1.zip) | 24 | 20 | 12 | 5 |
-| Built-in Jade ([optional template ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.1/Jade-v0.1.1.zip)) | 1 | 2 | 1 | 1 |
+| [Longhorn-4074-v0.1.1.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.2/Longhorn-4074-v0.1.1.zip) | 24 | 20 | 12 | 5 |
+| Built-in Jade ([optional template ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.2/Jade-v0.1.1.zip)) | 1 | 2 | 1 | 1 |
 
 Jade is the default on a fresh profile. Existing selections are preserved. The Longhorn collection includes third-party media and icons extracted from screenshots. Their owners retain their rights. Apache-2.0 excludes this collection, and redistribution permission has not been verified. Only import trusted files you have permission to use.
 
 ## Download the original 4074 pack
 
-Choose **Download** in the startup prompt or **Resources → Download Longhorn 4074**. Only this action contacts GitHub. The app checks the 9.5 MiB ZIP against its built-in SHA-256 before saving to your local Downloads folder. Existing files are preserved. You can cancel the download or decline the subsequent import. A verified ZIP remains available for later use.
+Choose **Download** in the prompt or on the Resources page. The app checks the 9.5 MiB archive against its embedded SHA-256. Declining import keeps the verified ZIP.
+
+**Resources → Theme manager** keeps up to 64 imported or linked themes. Select one and choose **Switch**, or choose **Use Jade**. Forgetting an inactive theme keeps its files. Downloads and imported media are stored in `%LOCALAPPDATA%\LonghornShell\Themes`. The app checks saved 4074 media or the cached ZIP before downloading. If you have an older ZIP in Downloads, import it once.
+
+**Pack versions change only when their content changes.** Each Shell release includes the current packs. Both v0.1.1 packs are unchanged in Shell v0.1.2. You can keep using your copies.
 
 The prompt skips the original 4074 files distributed with v0.1.0 and v0.1.1, including linked folders. **Not now** skips one launch. **Do not show again** disables the prompt for this Windows user. Re-enable **Recommend Longhorn 4074 on startup when another pack is active** under **Resources**. Manual import works offline.
 
@@ -60,7 +64,7 @@ Supported sound names without extensions are `menu`, `nav`, `balloon`, `sidebar-
 
 ## Storage and recovery
 
-ZIP imports keep local media copies under `%LOCALAPPDATA%\LonghornShellPortable\Packs`. You can move the original ZIP after import. Switching packs leaves prior copies in place, including wallpapers Windows may still use. Folder links only store the source path.
+ZIP imports keep local media copies under `%LOCALAPPDATA%\LonghornShell\Themes`. You can move the original ZIP after import. Switching packs leaves prior copies in place, including wallpapers Windows may still use. Folder links only store the source path.
 
 Use a local fixed disk and short paths. Avoid network drives, links and online-only files. The folder scanner checks at most 2,048 entries per picture directory without recursion. Images are limited to 16,384 pixels per side and 64 megapixels. If a ZIP fails, check file types or extract it yourself and link its folder.
 

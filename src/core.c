@@ -244,15 +244,14 @@ static BOOL launch_any(const wchar_t *const *targets, int n)
 static BOOL lh_run(const wchar_t *args)
 {
     wchar_t exe[MAX_PATH];
-    if (!PathCombineW(exe,g_dir,L"LonghornShell.exe")) return FALSE;
+    DWORD n=GetModuleFileNameW(NULL,exe,MAX_PATH);
+    if (!n || n>=MAX_PATH) return FALSE;
     return launch(exe,args);
 }
 
 static void open_control(void)
 {
-    wchar_t exe[MAX_PATH];
-    if (!PathCombineW(exe,g_dir,L"LonghornControl.exe") || !launch(exe,NULL))
-        MessageBoxW(NULL,ui_zh?L"请将两个 EXE 一起解压到同一文件夹。":L"Extract both EXEs to the same folder.",L"Longhorn Shell",MB_ICONWARNING);
+    lh_run(NULL);
 }
 
 /* folders open in the Longhorn Explorer (its own process), unless it was switched off (LonghornExplorer = 0) */

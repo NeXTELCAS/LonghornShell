@@ -40,7 +40,7 @@ for path in guides + list(root.glob('README*.md')):
         if '://' not in url:
             assert (path.parent/url.split('#')[0]).exists(), (path,url)
     if not path.name.startswith('v0.1.0'):
-        for stale in ['More settings...', '更多设置', 'desktop.png', 'icon.mjs', 'ICO uses the first frame', 'ICO 读取第一帧','/download/v0.1.0/','-x64.exe','-arm64.exe']:
+        for stale in ['More settings...', '更多设置', 'desktop.png', 'icon.mjs', 'ICO uses the first frame', 'ICO 读取第一帧','/download/v0.1.0/']:
             assert stale not in text, (path,stale)
 print(f'{len(guides)//2} guide pairs, {len(pages)} pages, {len(labels)} entries, {len(options)} switches, {len(pairs)} translations')
 for path in root.glob('README*.md'):
@@ -48,7 +48,7 @@ for path in root.glob('README*.md'):
     for image in ('jade.png', 'longhorn.png'):
         assert readme.count('(docs/'+image+')') == 1, path
     for arch in ('x64','arm64'):
-        assert f'/download/v0.1.1/LonghornShell-v0.1.1-{arch}.zip' in readme
+        assert f'/latest/download/LonghornShell-{arch}.exe' in readme
     assert readme.index('docs/longhorn.png') < readme.index('docs/jade.png')
 
 # Optionally pass the original distribution ZIP. The app checks the exact archive

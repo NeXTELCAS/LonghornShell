@@ -11,18 +11,20 @@ python3 tools/audit.py
 (cd dist && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-脚本先用 `tools/sample-pack.py` 生成 Jade ZIP，再将它作为资源编入 x64 与 ARM64 的免安装 EXE，并在 `dist` 中写入 SHA-256 清单。验证脚本检查 PE 架构、图形子系统、版本、应用清单、关键字符串及校验值。本地清单包含两个架构的程序 ZIP 和 Jade 包。发布页的清单还包含 LICENSE.txt 和单独提供的 Longhorn 素材包，构建脚本不会生成这份第三方合集。
+构建会将 Jade 和 LICENSE 嵌入两个架构的 EXE。校验脚本检查 PE 架构、图形子系统、版本、清单及嵌入数据。发布时请保留 SHA256SUMS.txt 首行版本信息供更新程序读取，并追加可选 4074 ZIP 的校验值。
 
-两个程序使用仓库中的 **src/LonghornShell.ico**。程序从当前系统获取常用图标，并通过 `src/artwork.h` 绘制背景。构建无需 Windows 镜像或外部素材。
+两个架构使用仓库中的 **src/LonghornShell.ico**。程序从当前系统获取常用图标，并通过 `src/artwork.h` 绘制背景。构建无需 Windows 镜像或外部素材。
+
+正式发布时，用 `python3 tools/stage-release.py /path/to/Longhorn-4074-v0.1.1.zip dist/release` 将程序、主题和校验清单收集到新目录。请上传全部五个文件，保持两个 EXE 的名称不变，保证首页 Latest 直链有效。
 
 ## 生成预览图
 
 在 Windows 的项目目录中运行以下命令，用示例数据生成 BMP 预览图。
 
 ```powershell
-.\dist\x64\LonghornShell.exe "/preview=$PWD\jade.bmp"
+.\dist\LonghornShell-x64.exe "/preview=$PWD\jade.bmp"
 # Optional pack / 可选素材包
-.\dist\x64\LonghornShell.exe "/pack=$PWD\Longhorn-4074-v0.1.1.zip" "/preview=$PWD\longhorn.bmp"
+.\dist\LonghornShell-x64.exe "/pack=$PWD\Longhorn-4074-v0.1.1.zip" "/preview=$PWD\longhorn.bmp"
 ```
 
 ## Windows 自动化测试
@@ -30,8 +32,7 @@ python3 tools/audit.py
 使用可随时还原的英文 Windows 11 虚拟机和干净的默认用户配置。关闭其他应用，测试期间保持虚拟机前台空闲。按架构替换文件名，并把示例 ZIP 与 EXE 放在同一目录。
 
 ```powershell
-$exe = (Resolve-Path .\dist\arm64\LonghornShell.exe).Path
-Copy-Item .\dist\Jade-v0.1.1.zip (Split-Path $exe) -Force
+$exe = (Resolve-Path .\dist\LonghornShell-arm64.exe).Path
 .\tools\test-control.ps1 -Shell $exe -DisposableVM
 .\tools\test-resources.ps1 -Shell $exe
 .\tools\test-glass.ps1 -Shell $exe
@@ -49,10 +50,10 @@ Copy-Item .\dist\Jade-v0.1.1.zip (Split-Path $exe) -Force
 - 按[导入指南](resources.md)取消一次选择，再直接导入 ZIP，预览壁纸，检查即时刷新，切回 Jade 并确认原文件未变。
 - 分别在侧边栏开启和关闭时退出，确认快捷键、标题栏和任务栏恢复。复查 `/restore`、重复启动和重新登录后无自动启动。
 
-控制中心测试以 100%、125%、150%、200% 四档渲染比例检查三个页签、预设上方九个勾选框和语言实时切换，结束时恢复测试偏好。测试不会修改系统 DPI。多显示器混合缩放需另行复查。
+控制中心测试以 100%、125%、150%、200% 四档渲染比例检查四个页签、预设上方九个勾选框和语言实时切换，结束时恢复测试偏好。测试不会修改系统 DPI。多显示器混合缩放需另行复查。
 
 ## 复查原版包推荐
 
 1. 使用 Jade 启动控制中心。点“暂不使用”，重新打开后应再次提示。勾选“不再提示”并关闭，再次启动应直接显示概览。在“素材包”页重新开启推荐。
-2. 在联网的测试机点击下载，核对本地下载目录中的 ZIP 与发布页 SHA-256 一致。拒绝导入，确认原素材选择和壁纸不变。再从手动导入入口选择已下载的包，确认应用。重开后应识别 4074 并跳过推荐。
+2. 在联网的测试机点击下载，核对主题目录中的 ZIP 与发布页 SHA-256 一致。拒绝导入，确认原素材选择和壁纸不变。再从手动导入入口选择已下载的包，确认应用。重开后应识别 4074 并跳过推荐。
 3. 检查 4074 和内置 Jade 均显示四色开始标志。程序图标应保留透明 Aero 旗帜。下载地址及 SHA-256 固定在 `src/theme_download.h`，如替换素材包，请同步核对文件长度、压缩包和媒体内容摘要。

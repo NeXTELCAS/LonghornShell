@@ -25,14 +25,36 @@ static void stage_drop(PackStage *tmp)
     tmp->root[0]=0;
 }
 
-static BOOL pack_base(wchar_t *dir)
+static BOOL app_dir(const wchar_t *sub,wchar_t *dir)
 {
     if (FAILED(SHGetFolderPathW(NULL,CSIDL_LOCAL_APPDATA,NULL,0,dir)) || wcslen(dir)>MAX_PATH-115) return FALSE;
-    if (!PathAppendW(dir,L"LonghornShellPortable")) return FALSE;
+    if (!PathAppendW(dir,L"LonghornShell")) return FALSE;
     CreateDirectoryW(dir,NULL);
-    if (!pack_local(dir) || !PathAppendW(dir,L"Packs")) return FALSE;
+    if (!pack_local(dir) || !PathAppendW(dir,sub)) return FALSE;
     CreateDirectoryW(dir,NULL);
     return pack_local(dir);
+}
+
+static BOOL pack_base(wchar_t *dir) { return app_dir(L"Themes",dir); }
+
+static BOOL write_new(const wchar_t *path,const BYTE *data,DWORD size)
+{
+    HANDLE file=CreateFileW(path,GENERIC_WRITE,0,NULL,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,NULL);
+    if (file==INVALID_HANDLE_VALUE) return FALSE;
+    DWORD n=0;
+    BOOL ok=WriteFile(file,data,size,&n,NULL) && n==size;
+    CloseHandle(file);
+    if (!ok) DeleteFileW(path);
+    return ok;
+}
+
+static void install_license(void)
+{
+    wchar_t path[MAX_PATH];
+    HRSRC r=FindResourceW(NULL,MAKEINTRESOURCEW(703),RT_RCDATA);
+    if (!r || !app_dir(L"License",path) || !PathAppendW(path,L"Apache-2.0.md")) return;
+    const BYTE *data=LockResource(LoadResource(NULL,r));
+    if (data) write_new(path,data,SizeofResource(NULL,r));
 }
 
 static BOOL stage_new(PackStage *tmp)

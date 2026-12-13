@@ -47,6 +47,9 @@ static void tip_show(const wchar_t *text, int x, int y, BOOL above)
 typedef struct {
     HWND h;
     wchar_t title[256];
+    wchar_t app[MAX_PATH],appid[MAX_PATH],shortcut[MAX_PATH];
+    ULONGLONG born;
+    int rank;
     Img icon;
     BOOL icon_done, flash, seen;
     int x, w;                       /* device px, set by taskbar_layout() */
@@ -54,6 +57,7 @@ typedef struct {
 
 static Task g_tasks[128];
 static int g_ntasks;
+#include "task_order.h"
 static HWND g_active;
 static int g_tb_w, g_tb_hot = -1, g_tb_press = -1;
 static Canvas g_tb_cv;
@@ -134,6 +138,7 @@ static BOOL CALLBACK task_enum(HWND h, LPARAM lp)
         i = g_ntasks++;
         memset(&g_tasks[i], 0, sizeof(Task));
         g_tasks[i].h = h;
+        task_identity(&g_tasks[i]);
     }
     if (i >= 0) {
         g_tasks[i].seen = TRUE;
@@ -147,9 +152,13 @@ static BOOL CALLBACK task_enum(HWND h, LPARAM lp)
 static void tasks_refresh(void)
 {
     for (int i = 0; i < g_ntasks; i++) g_tasks[i].seen = FALSE;
-    if (!g_demo) EnumWindows(task_enum, 0);
+    if (!g_demo) {
+        for (int i=g_ntasks-1;i>=0;i--) if (!g_tasks[i].h) task_remove(i);
+        EnumWindows(task_enum,0);
+    }
     else for (int i = 0; i < g_ntasks; i++) g_tasks[i].seen = TRUE;
     for (int i = g_ntasks - 1; i >= 0; i--) if (!g_tasks[i].seen) task_remove(i);
+    if (!g_demo) order_tasks();
 }
 
 /* the window's icon: what it gives, its class icon, its app's icon (packaged apps), its program's icon */
@@ -158,6 +167,14 @@ static void task_icon(Task *t)
     if (t->icon_done) return;
     t->icon_done = TRUE;
     int sz = S(16);
+    if (!t->h) {
+        SHFILEINFOW info={0};
+        if (SHGetFileInfoW(t->shortcut,0,&info,sizeof(info),SHGFI_ICON|SHGFI_SMALLICON) && info.hIcon) {
+            icon_to_img(info.hIcon,sz,&t->icon);
+            DestroyIcon(info.hIcon);
+        }
+        return;
+    }
     HICON hi = NULL;
     DWORD_PTR res = 0;
     if (SendMessageTimeoutW(t->h, WM_GETICON, sz > 20 ? ICON_BIG : ICON_SMALL2, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 150, &res) && res) hi = (HICON)res;
@@ -248,16 +265,24 @@ static void taskbar_layout(void)
     if (reg_dword(L"TaskbarDesktops", 1)) { SetRect(&g_btn_desk, x0, S(3), x0 + S(28), S(27)); x0 += S(32); }
     if (x0 != S(85)) x0 += S(2);
     int x1 = g_ball.left - S(g_sidebar_on ? 5 : 4) - S(4), gap = S(4);
-    int n = g_ntasks;
-    if (n) {
-        int w = (x1 - x0 + gap) / n - gap;
-        if (w > S(160)) w = S(160);
-        if (w < S(36)) w = S(36);
-        for (int i = 0; i < n; i++) {
-            g_tasks[i].x = x0 + i * (w + gap);
-            g_tasks[i].w = w;
-            if (g_tasks[i].x + w > x1) g_tasks[i].w = 0; /* no room */
-        }
+    DWORD mode=group_mode();
+    compact_tasks=!g_demo && (!mode || (mode==1 && g_ntasks*(S(128)+gap)>x1-x0));
+    int n=0;
+    for (int i=0;i<g_ntasks;i++) {
+        Task *t=&g_tasks[i];
+        t->w=-1;
+        if (compact_tasks) for (int j=0;j<i;j++)
+            if (same_app(t,&g_tasks[j])) { t->w=0; break; }
+        if (t->w) n++;
+    }
+    if (!n) return;
+    int width=min(S(compact_tasks?40:160),max(S(24),(x1-x0+gap)/n-gap));
+    for (int i=0;i<g_ntasks;i++) {
+        Task *t=&g_tasks[i];
+        if (!t->w) continue;
+        t->x=x0;
+        t->w=x0+width<=x1?width:0;
+        x0+=width+gap;
     }
 }
 
@@ -401,7 +426,15 @@ static void draw_task(Canvas *c, Task *t, int state /* 0, 1 hover, 2 active, 3 f
     task_icon(t);
     int isz = S(16);
     int op = minimized ? 217 : 255;
-    if (t->icon.px) draw_img_at(c, &t->icon, x + S(5), y + (h - isz) / 2, isz, isz, op);
+    if (t->icon.px) draw_img_at(c, &t->icon, x + (compact_tasks || !t->h ? (w-isz)/2 : S(5)), y + (h - isz) / 2, isz, isz, op);
+    if (!t->h) return;
+    if (compact_tasks) {
+        for (int j=0;j<g_ntasks;j++) if (t!=&g_tasks[j] && same_app(t,&g_tasks[j])) {
+            fill_rect(c,x+S(5),y+h-S(3),w-S(10),S(2),0xFF9CEEFF);
+            break;
+        }
+        return;
+    }
     TextFx fx = { 0xE6000000, S(1.5) > 0 ? S(1.5) : 1, 22, 0xFF000000, 0, S(1), 0 };
     RECT tr = { x + S(24), y, x + w - S(8), y + h };
     if (tr.right > tr.left + S(4))
@@ -516,6 +549,12 @@ static void taskbar_paint(void)
         Task *t = &g_tasks[i];
         if (t->w <= 0) continue;
         int st = t->flash ? 3 : (t->h == g_active ? 2 : (g_tb_hot == HIT_TASK + i ? 1 : 0));
+        if (!t->h) st=g_tb_hot==HIT_TASK+i;
+        else if (compact_tasks) for (int j=i+1;j<g_ntasks;j++) {
+            if (!same_app(t,&g_tasks[j])) continue;
+            if (g_tasks[j].h==g_active) st=2;
+            if (g_tasks[j].flash) st=3;
+        }
         draw_task(c, t, st);
     }
     draw_ball(c, g_tb_hot == HIT_BALL);
@@ -583,6 +622,16 @@ static void task_click(int i)
 {
     if (i < 0 || i >= g_ntasks) return;
     HWND h = g_tasks[i].h;
+    if (!h) { launch(g_tasks[i].shortcut,NULL); return; }
+    if (compact_tasks) {
+        int current=task_find(g_active);
+        if (current>=0 && same_app(&g_tasks[i],&g_tasks[current])) {
+            for (int k=1;k<g_ntasks;k++) {
+                int j=(current+k)%g_ntasks;
+                if (same_app(&g_tasks[i],&g_tasks[j])) { i=j; h=g_tasks[j].h; break; }
+            }
+        }
+    }
     g_tasks[i].flash = FALSE;
     if (g_demo) { g_active = h; taskbar_paint(); return; }
     if (IsIconic(h)) {
@@ -619,6 +668,7 @@ static void task_menu(int i, int x, int y)
     m = menu_new(MK_STATIC, FALSE);
     if (!m || i < 0 || i >= g_ntasks) return;
     HWND h = g_tasks[i].h;
+    if (!h) return;
     g_ctx_task = h;
     LONG st = g_demo ? (WS_MINIMIZEBOX | WS_MAXIMIZEBOX) : GetWindowLongW(h, GWL_STYLE);
     BOOL ic = !g_demo && IsIconic(h), zm = !g_demo && IsZoomed(h);
@@ -1059,6 +1109,7 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         BOOL sidebar_was = cfg.sidebar, top_was = cfg.sidebar_top, wm_was = cfg.watermark;
         BOOL was_hidden = cfg.hide_win_taskbar, frames = cfg.frames;
         cfg_load();
+        tasks_changed();
         if (!g_demo) {
             if (cfg.hide_win_taskbar != was_hidden) {
                 KillTimer(g_tb, T_PEEK); g_peek = FALSE;

@@ -83,9 +83,7 @@ static void session_ending(LPARAM flags);
 #include "desktop.c"
 #include "session.c"
 #include "toast.c"
-#ifdef LH_CONTROL_APP
 #include "control.c"
-#endif
 
 static BOOL g_sb_registered, g_tb_registered;
 static int g_force_w, g_force_h;
@@ -760,9 +758,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     wchar_t *slash = wcsrchr(g_dir, L'\\');
     if (slash) slash[1] = 0;
     ui_language_load();
-#ifdef LH_CONTROL_APP
-    return control_main();
-#endif
+
     cfg_load();
     if (!g_demo && FindWindowW(L"LonghornTaskbar", NULL)) {
         MessageBoxW(NULL, L"Exit the installed Longhorn desktop before running the portable edition.", L"Longhorn Shell", MB_ICONINFORMATION);
@@ -784,7 +780,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
         win_taskbar_hide(FALSE);
         return 0;
     }
-    if (!g_demo && !want_start && !want_exit) { open_control(); return 0; }
+    if (!g_demo && !want_start && !want_exit) return control_main();
     if (!g_demo) {
         HANDLE mx = CreateMutexW(NULL, TRUE, L"Local\\LonghornPortableShell-4074");
         if (GetLastError() == ERROR_ALREADY_EXISTS) {
@@ -835,6 +831,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
         ChangeWindowMessageFilterEx(g_tb, WM_APP_EXIT, MSGFLT_ALLOW, NULL);
         ChangeWindowMessageFilterEx(g_tb, WM_APP_START, MSGFLT_ALLOW, NULL);
         if (!RegisterShellHookWindow(g_tb)) LOG(L"RegisterShellHookWindow failed: %lu", GetLastError());
+        snapshot_order();
         win_taskbar_hide(TRUE);
         tray_sync_windows(cfg.control_icon);
         hooks_install();

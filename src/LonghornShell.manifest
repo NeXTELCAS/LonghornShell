@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0" xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
-  <assemblyIdentity type="win32" name="Longhorn.Shell" version="0.1.1.4074" processorArchitecture="*"/>
+  <assemblyIdentity type="win32" name="Longhorn.Shell" version="0.1.2.4074" processorArchitecture="*"/>
   <description>Longhorn Shell</description>
   <dependency>
     <dependentAssembly>
