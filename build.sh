@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+VERSION=0.1.5a
 cd "$(dirname "$0")"
 mkdir -p dist
 python3 tools/sample-pack.py
@@ -7,7 +8,7 @@ for arch in x64 arm64; do
   case $arch in x64) target=x86_64-windows-gnu ;; arm64) target=aarch64-windows-gnu ;; esac
   mkdir -p "dist/$arch"
   zig build-obj src/zip.zig -target "$target" -O ReleaseFast -fstrip -femit-bin="dist/zip-$arch.obj" -lc
-  exe="dist/LonghornShell-$arch.exe"
+  exe="dist/LonghornShell-v$VERSION-$arch.exe"
   rc=LonghornShell
   zig cc -target "$target" -O2 -g0 -Wall -Wno-unused-function -Wno-unused-variable -municode \
     -o "$exe" src/main.c "src/$rc.rc" "dist/zip-$arch.obj" -lgdi32 -luser32 -ladvapi32 -lshell32 -lole32 -loleaut32 \

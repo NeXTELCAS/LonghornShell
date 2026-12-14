@@ -736,7 +736,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     SetDpiCtx_t sdc = u32 ? (SetDpiCtx_t)(void *)GetProcAddress(u32, "SetProcessDpiAwarenessContext") : NULL;
     if (!sdc || !sdc((HANDLE)-4 /* PER_MONITOR_AWARE_V2 */)) SetProcessDPIAware();
 
-    BOOL want_start = FALSE, want_exit = FALSE, want_restore = FALSE, logon = FALSE, want_diag = FALSE;
+    BOOL want_start = FALSE, want_exit = FALSE, want_restore = FALSE, logon = FALSE, want_diag = FALSE, want_restart_shell = FALSE;
     const wchar_t *ex_mode = NULL;
     wchar_t ex_arg[1024] = L"";
     int diag_delay = 0;
@@ -794,6 +794,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
             HANDLE old = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)_wtoi(a + 7));
             if (old) { WaitForSingleObject(old, 20000); CloseHandle(old); }
         }
+        else if (!_wcsnicmp(a, L"/oldexe=", 8)) { str_copy(g_old_exe, a + 8, MAX_PATH); }
+        else if (!_wcsicmp(a, L"/restart-shell")) want_restart_shell = TRUE;
     }
     if (argv) LocalFree(argv);
 
@@ -823,6 +825,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
         cfg.hide_win_taskbar = TRUE;
         win_taskbar_hide(FALSE);
         return 0;
+    }
+    if (want_restart_shell && !g_demo) {
+        wchar_t self_exe[MAX_PATH] = L"";
+        if (GetModuleFileNameW(NULL, self_exe, MAX_PATH)) launch(self_exe, L"/start");
     }
     if (!g_demo && !want_start && !want_exit) return control_main();
     if (!g_demo) {

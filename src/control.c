@@ -331,8 +331,8 @@ static void hover_info(int id, const wchar_t **title, const wchar_t **desc, BOOL
         return;
     case 970:
         *title=BI("Check & download updates","检查并下载更新");
-        *desc=BI("Queries GitHub Releases for a newer LonghornShell build and downloads the matching x64 or ARM64 executable into your Updates folder.",
-                 "连接 GitHub Releases 检查是否有更新版本的 LonghornShell，并将对应架构（x64 / ARM64）的可执行文件下载到 Updates 目录。");
+        *desc=BI("Queries GitHub Releases for a newer LonghornShell build, saves the versioned x64 or ARM64 executable in the current program folder, restarts into it, and prompts whether to delete the old version.",
+                 "连接 GitHub Releases 检查更新版本，将带版本号的 x64 / ARM64 新版保存到当前程序目录并重启至新版，随后弹窗确认是否删除旧版本。");
         return;
     case 954:
         *title=BI("Preset: Classic 4074","预设：纯净 4074 复古");
@@ -362,13 +362,13 @@ static void hover_info(int id, const wchar_t **title, const wchar_t **desc, BOOL
         return;
     case 971:
         *title=BI("Auto-download updates on startup","启动时自动检查并下载更新");
-        *desc=BI("When checked, opening Control Center automatically checks GitHub Releases in the background and downloads new builds into Updates.",
-                 "勾选后，每次打开控制中心都会在后台自动检查 GitHub Releases 并将新版下载至本地 Updates 目录（不会自动覆盖运行中的程序）。");
+        *desc=BI("When checked, opening Control Center automatically checks GitHub Releases in the background, saves the new versioned EXE into the current program folder, and restarts into it.",
+                 "勾选后，每次打开控制中心都会在后台自动检查 GitHub Releases，将带版本号的新版保存至当前程序目录并重启至新版，重启后询问是否删除旧版本。");
         return;
     case 972:
-        *title=BI("Open Updates folder","打开更新目录");
-        *desc=BI("Opens the local Updates folder where downloaded LonghornShell executables are saved.",
-                 "在资源管理器中打开本地 Updates 文件夹，方便查看或手动替换已下载的新版本 LonghornShell.exe。");
+        *title=BI("Open app folder","打开程序目录");
+        *desc=BI("Opens the current program folder where versioned LonghornShell executables are stored.",
+                 "在资源管理器中打开当前程序所在目录，方便查看或管理带版本号的 LonghornShell 可执行文件。");
         return;
     case 980:
         *title=BI("Keep pinned app icons when closed","关闭所有窗口后仍保留固定应用图标");
@@ -1016,7 +1016,7 @@ static void control_layout(void)
 
     group(0,178,284,568,160,BI("Activity log & updates","操作日志与更新"));
     add(0,971,BI("Auto-download updates on startup","启动时自动检查并下载更新"),JADE_CHECK,192,306,360,22);
-    add(0,972,BI("Open Updates","打开更新目录"),JADE_PUSH,580,304,152,26);
+    add(0,972,BI("Open app folder","打开程序目录"),JADE_PUSH,580,304,152,26);
     g_edit_log=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",g_log_buf,
         WS_CHILD|WS_VSCROLL|ES_MULTILINE|ES_AUTOVSCROLL|ES_READONLY,
         S(192),S(336),S(540),S(98),g_hwnd,(HMENU)990,g_inst,NULL);
@@ -1324,7 +1324,14 @@ static LRESULT CALLBACK control_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp)
             update_state=(int)wp;
             control_log(update_label());
             control_sync();
+            if (update_state==2 && update_new_path[0]) {
+                if (!update_restart_into_new(h))
+                    control_log(BI("Saved new version, but failed to restart automatically.","新版已保存，但自动重启失败，请手动运行。"));
+            }
         }
+        return 0;
+    case CLEANUP_OLD_MESSAGE:
+        update_prompt_delete_old(h);
         return 0;
     case OFFER_MESSAGE: recommend_pack(); return 0;
     case FETCH_MESSAGE: if (fetch_thread) download_done((DWORD)wp); return 0;
@@ -1376,9 +1383,13 @@ static LRESULT CALLBACK control_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp)
             check_update(); control_sync(); return 0;
         }
         if (id==971) { reg_set_dword(L"AutoUpdate",IsDlgButtonChecked(h,id)==BST_CHECKED); return 0; }
-        if (id==972 || id==947) {
+        if (id==972) {
+            launch(g_dir,NULL);
+            return 0;
+        }
+        if (id==947) {
             wchar_t path[MAX_PATH];
-            if (app_dir(id==972?L"Updates":L"Themes",path)) launch(path,NULL);
+            if (app_dir(L"Themes",path)) launch(path,NULL);
             return 0;
         }
         if (id==948) {
@@ -1563,7 +1574,8 @@ static int control_main(void)
     control_size(NULL,lh_dpi_window(g_hwnd));
     ShowWindow(g_hwnd,SW_SHOW); jade_rim(TRUE); SetTimer(g_hwnd,1,1200,NULL);
     if (reg_dword(L"AutoUpdate",0)) check_update();
-    PostMessageW(g_hwnd,OFFER_MESSAGE,0,0);
+    if (g_old_exe[0]) PostMessageW(g_hwnd,CLEANUP_OLD_MESSAGE,0,0);
+    else PostMessageW(g_hwnd,OFFER_MESSAGE,0,0);
     MSG m;
     while (GetMessageW(&m,NULL,0,0)>0) {
         if (g_st && IsWindowVisible(g_st) && (m.message==WM_KEYDOWN || m.message==WM_SYSKEYDOWN)) {

@@ -6,10 +6,11 @@ import struct
 
 
 DIST = Path(__file__).resolve().parent.parent / 'dist'
+VERSION = '0.1.5a'
 
 
 def check(arch, machine, app):
-    path = DIST / f'{app}-{arch}.exe'
+    path = DIST / f'{app}-v{VERSION}-{arch}.exe'
     data = path.read_bytes()
     pe = struct.unpack_from('<I', data, 60)[0]
     if data[:2] != b'MZ' or data[pe:pe+4] != b'PE\0\0':
@@ -22,7 +23,7 @@ def check(arch, machine, app):
     fields = ['0.1.5.4074', '0.1.5a', 'NeXTELCAS', 'ResourceFolder', app+'.exe', '/start']
     fields += ['SettingsGlass', 'Exit Longhorn Shell', 'Find a setting', '查找设置', 'Apache-2.0.md',
                'Import ZIP...', 'Use Jade', 'Link folder...', 'Start Longhorn', 'Restore Windows', '启动 Longhorn', 'TaskGrouping', 'KeepPins', 'AutoUpdate', 'ThemePath%d',
-               f'/NeXTELCAS/LonghornShell/releases/download/v%u.%u.%u/LonghornShell-{arch}.exe']
+               '/NeXTELCAS/LonghornShell/releases/download/v%ls/%ls', '/oldexe=']
     for field in fields:
         if (field+'\0').encode('utf-16le') not in data:
             raise ValueError(f'Missing field {field}')
