@@ -23,7 +23,7 @@ for arch in x64 arm64; do
 
   lui="dist/LonghornLogonUI-$arch.exe"
   zig cc -target "$target" -O2 -g0 -Wall -Wno-unused-function -Wno-unused-variable -municode \
-    -o "$lui" experimental/logonui.c -lgdi32 -luser32 -ladvapi32 -Wl,--subsystem,windows
+    -o "$lui" experimental/logonui.c -lgdi32 -luser32 -ladvapi32 -lole32 -lwindowscodecs -lshlwapi -Wl,--subsystem,windows
   rm -f "${lui%.exe}.pdb"
   echo "Built $lui"
 done

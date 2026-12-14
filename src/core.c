@@ -19,7 +19,7 @@ static DWORD g_t0;
 static HWINEVENTHOOK g_hook_show, g_hook_fg, g_hook_loc, g_hook_name;
 static HANDLE g_keyboard;
 static DWORD g_keyboard_tid;
-enum { KB_START=1, KB_SEARCH=2, KB_EXPLORER=4, KB_SETTINGS=8 };
+enum { KB_START=1, KB_SEARCH=2, KB_EXPLORER=4, KB_SETTINGS=8, KB_RUN=16, KB_SWITCHER=32 };
 static volatile LONG g_shortcuts;
 
 #define WM_APPBAR       (WM_APP + 10)
@@ -31,6 +31,8 @@ static volatile LONG g_shortcuts;
 #define WM_APP_RELOAD   (WM_APP + 17)   /* Longhorn Settings changed a setting: read them again */
 #define WM_APP_SETTINGS (WM_APP + 20)
 #define WM_APP_SEARCH   (WM_APP + 18)   /* Win+S: the Start menu, ready to search */
+#define WM_APP_RUN      (WM_APP + 21)   /* Win+R: Build 4074 Run dialog */
+#define WM_APP_SWITCHER (WM_APP + 22)   /* Alt+Tab: Longhorn Glass 3D Switcher */
 
 #define T_TASKS     1
 #define T_CLOCK     2
@@ -145,6 +147,8 @@ static void cfg_load(void)
     if (cfg.winkey && (reg_dword(L"StartSearch", 1) || reg_dword(L"TaskbarSearch", 1))) keys |= KB_SEARCH;
     if (reg_dword(L"LonghornExplorer", 1)) keys |= KB_EXPLORER;
     if (reg_dword(L"LonghornSettings", 1)) keys |= KB_SETTINGS;
+    if (reg_dword(L"LonghornRunDialog", 1)) keys |= KB_RUN;
+    if (reg_dword(L"LonghornSwitcher", 1)) keys |= KB_SWITCHER;
     InterlockedExchange(&g_shortcuts, keys);
     cfg.watermark = reg_dword(L"Watermark", 1);
     cfg.sounds = reg_dword(L"Sounds", 1);
@@ -660,7 +664,7 @@ static LRESULT CALLBACK kb_hook(int code, WPARAM wp, LPARAM lp)
     DWORD vk = k->vkCode;
     BOOL down = !(k->flags & LLKHF_UP), synthetic = (k->flags & LLKHF_INJECTED) != 0;
     unsigned win = vk == VK_LWIN ? 1 : vk == VK_RWIN ? 2 : 0;
-    unsigned bit = vk == 'E' ? KB_EXPLORER : vk == 'I' ? KB_SETTINGS : vk == 'S' ? KB_SEARCH : 0;
+    unsigned bit = vk == 'E' ? KB_EXPLORER : vk == 'I' ? KB_SETTINGS : vk == 'S' ? KB_SEARCH : vk == 'R' ? KB_RUN : 0;
     LONG keys = InterlockedCompareExchange(&g_shortcuts, 0, 0);
     if (win && !synthetic) {
         if (down) {
@@ -691,11 +695,17 @@ static LRESULT CALLBACK kb_hook(int code, WPARAM wp, LPARAM lp)
                swallow ordinary typing after focus returns. */
             held &= ~bit;
         }
+        /* Alt+Tab: Longhorn 4074 Glass 3D Window Switcher */
+        if (!synthetic && down && vk == VK_TAB && (k->flags & LLKHF_ALTDOWN) &&
+            !kb_pressed(VK_CONTROL) && !kb_pressed(VK_LWIN) && !kb_pressed(VK_RWIN) && (keys & KB_SWITCHER)) {
+            if (PostMessageW(g_tb, WM_APP_SWITCHER, kb_pressed(VK_SHIFT) ? 1 : 0, 0))
+                return 1;
+        }
         if (down && ((bit & keys) || vk == VK_ESCAPE) && !kb_pressed(VK_MENU) && !kb_pressed(VK_SHIFT)) {
             BOOL windows = kb_pressed(VK_LWIN) || kb_pressed(VK_RWIN);
             BOOL ctrl = kb_pressed(VK_CONTROL);
             if (windows && !ctrl && (bit & keys) && (!synthetic || bit != KB_SEARCH)) {
-                UINT msg = bit == KB_EXPLORER ? WM_APP_EXPLORER : bit == KB_SETTINGS ? WM_APP_SETTINGS : WM_APP_SEARCH;
+                UINT msg = bit == KB_EXPLORER ? WM_APP_EXPLORER : bit == KB_SETTINGS ? WM_APP_SETTINGS : bit == KB_RUN ? WM_APP_RUN : WM_APP_SEARCH;
                 if (PostMessageW(g_tb, msg, 0, 0)) {
                     held |= bit;
                     INPUT in[2] = {0};

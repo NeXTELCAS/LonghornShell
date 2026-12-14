@@ -1,8 +1,8 @@
-/* Longhorn 4074 Experimental LogonUI Replacement (VM Only, v0.1.4)
+/* Longhorn 4074 Experimental LogonUI Replacement (VM Only, v0.1.5)
  * Renders a 1:1 Build 4074 Aurora + User Tile logon screen on WinSta0\Winlogon
  * (or on the normal desktop with /preview).
  *
- * v0.1.4 Win10/11 performance & compatibility fixes:
+ * v0.1.5 Win10/11 performance & compatibility fixes:
  * - SetProcessDPIAware() for crisp native resolution on Win10/11
  * - Fast low-res (256x144) Aurora generation + one-shot StretchBlt & full-screen
  *   pre-rendered backbuffer (< 5 ms startup, single BitBlt on WM_PAINT, WM_ERASEBKGND=1)
@@ -15,8 +15,12 @@
 #ifndef _UNICODE
 #define _UNICODE
 #endif
+#define COBJMACROS
+#define CINTERFACE
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <wincodec.h>
+#include <shlwapi.h>
 #include <wchar.h>
 #include <math.h>
 #include <stdlib.h>
@@ -146,69 +150,156 @@ static void draw_user_tile(HDC dc, int x, int y, int sz) {
     DeleteObject(white);
 }
 
-/* Pre-render the entire static Build 4074 Aurora scene once into g_bg_dc (< 5 ms) */
-static BOOL build_scene_cache(int w, int h) {
-    const int sw = 256, sh = 144;
-    BITMAPINFO sbi = {0};
-    sbi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    sbi.bmiHeader.biWidth = sw;
-    sbi.bmiHeader.biHeight = -sh;
-    sbi.bmiHeader.biPlanes = 1;
-    sbi.bmiHeader.biBitCount = 32;
-    sbi.bmiHeader.biCompression = BI_RGB;
-    DWORD *spx = NULL;
-    HBITMAP smallBmp = CreateDIBSection(NULL, &sbi, DIB_RGB_COLORS, (void**)&spx, NULL, 0);
-    if (!smallBmp || !spx) return FALSE;
+/* Try loading the active non-Jade theme pack's wallpaper into g_bg_dc */
+static BOOL load_theme_wallpaper_to_dc(HDC dst, int w, int h) {
+    wchar_t root[MAX_PATH] = {0};
+    DWORD cb = sizeof(root);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\NeXTELCAS\\LonghornShell",
+                     L"ResourceFolder", RRF_RT_REG_SZ, NULL, root, &cb) != ERROR_SUCCESS || !root[0])
+        return FALSE;
+    wchar_t dir[MAX_PATH], pat[MAX_PATH], best[MAX_PATH] = {0}, first[MAX_PATH] = {0};
+    _snwprintf(dir, MAX_PATH, L"%s\\wallpapers", root);
+    DWORD attr = GetFileAttributesW(dir);
+    if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY))
+        wcsncpy(dir, root, MAX_PATH - 1);
+    _snwprintf(pat, MAX_PATH, L"%s\\*", dir);
+    WIN32_FIND_DATAW fd;
+    HANDLE hf = FindFirstFileW(pat, &fd);
+    if (hf == INVALID_HANDLE_VALUE) return FALSE;
+    do {
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        const wchar_t *ext = PathFindExtensionW(fd.cFileName);
+        if (_wcsicmp(ext, L".jpg") && _wcsicmp(ext, L".jpeg") && _wcsicmp(ext, L".png")) continue;
+        wchar_t full[MAX_PATH];
+        _snwprintf(full, MAX_PATH, L"%s\\%s", dir, fd.cFileName);
+        if (!first[0]) wcsncpy(first, full, MAX_PATH - 1);
+        if (StrStrIW(fd.cFileName, L"aurora") || StrStrIW(fd.cFileName, L"logon") || StrStrIW(fd.cFileName, L"bliss")) {
+            wcsncpy(best, full, MAX_PATH - 1);
+            break;
+        }
+    } while (FindNextFileW(hf, &fd));
+    FindClose(hf);
+    const wchar_t *pick = best[0] ? best : first;
+    if (!pick[0]) return FALSE;
 
-    int sTop = (int)(sh * 0.13);
-    int sBot = (int)(sh * 0.87);
-    for (int y = 0; y < sh; y++) {
-        for (int x = 0; x < sw; x++) {
-            double nx = (double)x / (double)(sw - 1);
-            int r, g, b;
-            if (y < sTop || y > sBot) {
-                double t = (y < sTop) ? (double)y / (sTop ? sTop : 1)
-                                      : (double)(y - sBot) / (sh - sBot ? sh - sBot : 1);
-                r = (int)(8 + 14 * (1.0 - t));
-                g = (int)(26 + 30 * (1.0 - t));
-                b = (int)(54 + 44 * (1.0 - t));
-            } else {
-                double my = (double)(y - sTop) / (double)(sBot - sTop);
-                double band1 = sin(nx * 5.2 + my * 2.1) * 0.5 + 0.5;
-                double band2 = sin(nx * 9.5 - my * 3.4 + 1.2) * 0.5 + 0.5;
-                double dx = nx - 0.34, dy = my - 0.42;
-                double glow = exp(-(dx * dx * 4.5 + dy * dy * 3.8));
-                double bmix = band1 * 0.65 + band2 * 0.35;
-                double shaft = (bmix * bmix) * (1.0 - fabs(my - 0.45));
-                r = (int)(10 + 36 * glow + 28 * shaft);
-                g = (int)(44 + 108 * glow + 92 * shaft + 20 * (1.0 - my));
-                b = (int)(92 + 132 * glow + 110 * shaft + 32 * (1.0 - my));
+    HRESULT hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    IWICImagingFactory *fac = NULL;
+    IWICBitmapDecoder *dec = NULL;
+    IWICBitmapFrameDecode *frm = NULL;
+    IWICBitmapScaler *scl = NULL;
+    IWICFormatConverter *conv = NULL;
+    BOOL ok = FALSE;
+    if (SUCCEEDED(CoCreateInstance(&CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, &IID_IWICImagingFactory, (void**)&fac)) && fac) {
+        if (SUCCEEDED(IWICImagingFactory_CreateDecoderFromFilename(fac, pick, NULL, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)) && dec) {
+            if (SUCCEEDED(IWICBitmapDecoder_GetFrame(dec, 0, &frm)) && frm) {
+                if (SUCCEEDED(IWICImagingFactory_CreateBitmapScaler(fac, &scl)) && scl &&
+                    SUCCEEDED(IWICBitmapScaler_Initialize(scl, (IWICBitmapSource*)frm, (UINT)w, (UINT)h, WICBitmapInterpolationModeFant)) &&
+                    SUCCEEDED(IWICImagingFactory_CreateFormatConverter(fac, &conv)) && conv &&
+                    SUCCEEDED(IWICFormatConverter_Initialize(conv, (IWICBitmapSource*)scl, &GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, NULL, 0.0, WICBitmapPaletteTypeCustom))) {
+                    BITMAPINFO bi = {0};
+                    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+                    bi.bmiHeader.biWidth = w;
+                    bi.bmiHeader.biHeight = -h;
+                    bi.bmiHeader.biPlanes = 1;
+                    bi.bmiHeader.biBitCount = 32;
+                    bi.bmiHeader.biCompression = BI_RGB;
+                    BYTE *px = NULL;
+                    HBITMAP hb = CreateDIBSection(NULL, &bi, DIB_RGB_COLORS, (void**)&px, NULL, 0);
+                    if (hb && px) {
+                        if (SUCCEEDED(IWICFormatConverter_CopyPixels(conv, NULL, (UINT)(w * 4), (UINT)(w * h * 4), px))) {
+                            int topBar = (int)(h * 0.13), botBar = (int)(h * 0.87);
+                            for (int y = 0; y < h; y++) {
+                                if (y >= topBar && y <= botBar) continue;
+                                BYTE *row = px + (size_t)y * w * 4;
+                                for (int x = 0; x < w; x++) {
+                                    row[x * 4 + 0] = (BYTE)(row[x * 4 + 0] * 45 / 100);
+                                    row[x * 4 + 1] = (BYTE)(row[x * 4 + 1] * 45 / 100);
+                                    row[x * 4 + 2] = (BYTE)(row[x * 4 + 2] * 45 / 100);
+                                }
+                            }
+                            HDC sdc = CreateCompatibleDC(dst);
+                            HGDIOBJ ob = SelectObject(sdc, hb);
+                            BitBlt(dst, 0, 0, w, h, sdc, 0, 0, SRCCOPY);
+                            SelectObject(sdc, ob);
+                            DeleteDC(sdc);
+                            ok = TRUE;
+                        }
+                        DeleteObject(hb);
+                    }
+                }
             }
-            if (r > 255) r = 255;
-            if (g > 255) g = 255;
-            if (b > 255) b = 255;
-            spx[y * sw + x] = (0xFFu << 24) | ((DWORD)r << 16) | ((DWORD)g << 8) | (DWORD)b;
         }
     }
+    if (conv) IWICFormatConverter_Release(conv);
+    if (scl) IWICBitmapScaler_Release(scl);
+    if (frm) IWICBitmapFrameDecode_Release(frm);
+    if (dec) IWICBitmapDecoder_Release(dec);
+    if (fac) IWICImagingFactory_Release(fac);
+    if (SUCCEEDED(hr)) CoUninitialize();
+    return ok;
+}
 
+/* Pre-render the entire static Build 4074 Aurora scene once into g_bg_dc (< 5 ms) */
+static BOOL build_scene_cache(int w, int h) {
     HDC screenDC = GetDC(NULL);
     g_bg_dc = CreateCompatibleDC(screenDC);
     g_bg_bmp = CreateCompatibleBitmap(screenDC, w, h);
     ReleaseDC(NULL, screenDC);
-    if (!g_bg_dc || !g_bg_bmp) {
-        DeleteObject(smallBmp);
-        return FALSE;
-    }
+    if (!g_bg_dc || !g_bg_bmp) return FALSE;
     g_bg_old = (HBITMAP)SelectObject(g_bg_dc, g_bg_bmp);
 
-    HDC smallDC = CreateCompatibleDC(g_bg_dc);
-    HGDIOBJ oldSmall = SelectObject(smallDC, smallBmp);
-    SetStretchBltMode(g_bg_dc, HALFTONE);
-    SetBrushOrgEx(g_bg_dc, 0, 0, NULL);
-    StretchBlt(g_bg_dc, 0, 0, w, h, smallDC, 0, 0, sw, sh, SRCCOPY);
-    SelectObject(smallDC, oldSmall);
-    DeleteDC(smallDC);
-    DeleteObject(smallBmp);
+    if (!load_theme_wallpaper_to_dc(g_bg_dc, w, h)) {
+        const int sw = 256, sh = 144;
+        BITMAPINFO sbi = {0};
+        sbi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        sbi.bmiHeader.biWidth = sw;
+        sbi.bmiHeader.biHeight = -sh;
+        sbi.bmiHeader.biPlanes = 1;
+        sbi.bmiHeader.biBitCount = 32;
+        sbi.bmiHeader.biCompression = BI_RGB;
+        DWORD *spx = NULL;
+        HBITMAP smallBmp = CreateDIBSection(NULL, &sbi, DIB_RGB_COLORS, (void**)&spx, NULL, 0);
+        if (!smallBmp || !spx) return FALSE;
+
+        int sTop = (int)(sh * 0.13);
+        int sBot = (int)(sh * 0.87);
+        for (int y = 0; y < sh; y++) {
+            for (int x = 0; x < sw; x++) {
+                double nx = (double)x / (double)(sw - 1);
+                int r, g, b;
+                if (y < sTop || y > sBot) {
+                    double t = (y < sTop) ? (double)y / (sTop ? sTop : 1)
+                                          : (double)(y - sBot) / (sh - sBot ? sh - sBot : 1);
+                    r = (int)(8 + 14 * (1.0 - t));
+                    g = (int)(26 + 30 * (1.0 - t));
+                    b = (int)(54 + 44 * (1.0 - t));
+                } else {
+                    double my = (double)(y - sTop) / (double)(sBot - sTop);
+                    double band1 = sin(nx * 5.2 + my * 2.1) * 0.5 + 0.5;
+                    double band2 = sin(nx * 9.5 - my * 3.4 + 1.2) * 0.5 + 0.5;
+                    double dx = nx - 0.34, dy = my - 0.42;
+                    double glow = exp(-(dx * dx * 4.5 + dy * dy * 3.8));
+                    double bmix = band1 * 0.65 + band2 * 0.35;
+                    double shaft = (bmix * bmix) * (1.0 - fabs(my - 0.45));
+                    r = (int)(10 + 36 * glow + 28 * shaft);
+                    g = (int)(44 + 108 * glow + 92 * shaft + 20 * (1.0 - my));
+                    b = (int)(92 + 132 * glow + 110 * shaft + 32 * (1.0 - my));
+                }
+                if (r > 255) r = 255;
+                if (g > 255) g = 255;
+                if (b > 255) b = 255;
+                spx[y * sw + x] = (0xFFu << 24) | ((DWORD)r << 16) | ((DWORD)g << 8) | (DWORD)b;
+            }
+        }
+        HDC smallDC = CreateCompatibleDC(g_bg_dc);
+        HGDIOBJ oldSmall = SelectObject(smallDC, smallBmp);
+        SetStretchBltMode(g_bg_dc, HALFTONE);
+        SetBrushOrgEx(g_bg_dc, 0, 0, NULL);
+        StretchBlt(g_bg_dc, 0, 0, w, h, smallDC, 0, 0, sw, sh, SRCCOPY);
+        SelectObject(smallDC, oldSmall);
+        DeleteDC(smallDC);
+        DeleteObject(smallBmp);
+    }
 
     /* Crisp luminous horizontal divider lines at native resolution */
     int topBar = (int)(h * 0.13);
@@ -253,6 +344,8 @@ static BOOL build_scene_cache(int w, int h) {
     DrawTextW(dc, L"Click your user tile or enter your password to sign in.", -1, &lr2, DT_RIGHT | DT_WORDBREAK);
 
     int cardX = midX + 36, cardY = midY - 68, cardW = 340, cardH = 136;
+    if (cardX + cardW > w - 16) cardX = w - cardW - 16;
+    if (cardX < 16) cardX = 16;
     HPEN cPen = CreatePen(PS_SOLID, 1, RGB(150, 210, 242));
     HBRUSH cBr = CreateSolidBrush(RGB(14, 58, 96));
     HGDIOBJ oP = SelectObject(dc, cPen);
@@ -276,7 +369,7 @@ static BOOL build_scene_cache(int w, int h) {
     SetTextColor(dc, RGB(166, 206, 232));
     const wchar_t *foot = g_preview
         ? L"Preview Mode \x2014 Press Esc or click Exit Preview to return to desktop"
-        : L"LonghornLogonUI v0.1.4 (VM Experimental) \x2014 Press Esc for Windows Sign-in";
+        : L"LonghornLogonUI v0.1.5 (VM Experimental) \x2014 Press Esc for Windows Sign-in";
     RECT fr = { 24, botBar + 16, w - 28, h - 14 };
     DrawTextW(dc, foot, -1, &fr, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
     return TRUE;
@@ -367,6 +460,8 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE prev, LPWSTR cmdLine, int show) {
     int midX = (int)(g_w * 0.44);
     int midY = (topBar + botBar) / 2;
     int cardX = midX + 36, cardY = midY - 68;
+    if (cardX + 340 > g_w - 16) cardX = g_w - 356;
+    if (cardX < 16) cardX = 16;
 
     g_edit_pwd = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_PASSWORD | ES_AUTOHSCROLL,

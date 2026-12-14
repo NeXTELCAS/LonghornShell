@@ -193,10 +193,25 @@ static BOOL period_exband(Img *out)
     return TRUE;
 }
 
+static const wchar_t *pack_aurora_wall(void)
+{
+    if (pack.nw <= 0) return NULL;
+    for (int i = 0; i < pack.nw; i++) {
+        const wchar_t *fn = PathFindFileNameW(pack.walls[i]);
+        if (StrStrIW(fn, L"aurora") || StrStrIW(fn, L"logon") || StrStrIW(fn, L"bliss")) return pack.walls[i];
+    }
+    return pack.walls[0];
+}
+
 static BOOL pack_art(const wchar_t *name,Img *out)
 {
     if (!wcscmp(name,L"startflag") && period_start(out)) return TRUE;
     if (!wcscmp(name,L"ex-band") && period_exband(out)) return TRUE;
+    if (!wcscmp(name,L"aurora") && !pack.jade && pack.nw>0) {
+        const wchar_t *w = pack_aurora_wall();
+        int tw = g_scr_w > 1280 ? g_scr_w : 1280, th = g_scr_h > 720 ? g_scr_h : 720;
+        if (w && pack_image(w, tw, th, out)) return TRUE;
+    }
     if (pack.nc && !wcsncmp(name,L"cal-",4)) {
         int m=_wtoi(name+4)-1;
         if (m>=0 && m<pack.nc && pack.calendar[m][0]) return pack_image(pack.calendar[m],436,220,out);

@@ -1,4 +1,4 @@
-/* Independent portable control center (v0.1.4, left-right Jade layout with hover help & Experimental tab).
+/* Independent portable control center (v0.1.5, left-right Jade layout with hover help & Experimental tab).
    Only the Start button launches /start. */
 #define IDC_NAV 90
 #define BI(en,zh) (ui_zh ? L##zh : L##en)
@@ -135,6 +135,8 @@ static void set_resources(HWND owner,const wchar_t *action,const wchar_t *downlo
     theme_list();
     tmp.root[0]=0; /* The selected ZIP is now retained for this user. */
     reset_media_cache();
+    img_free(&g_st_bg);
+    g_st_bg_tried=FALSE;
     img_free(&ctrl_images[5]);
     img_load(L"aurora",&ctrl_images[5]);
     control_log(reset?BI("Switched to the built-in Jade resource pack.","已切换到内置 Jade 素材包。"):
@@ -183,7 +185,13 @@ static const Option options[]={
     {L"ControlTrayIcon",L"Show Control Center icon in tray",L"在托盘显示 Longhorn 控制中心",
      L"Places a small Longhorn flag icon in the system notification area so you can reopen this Control Center or restore Windows with a right-click.",
      L"在系统托盘区显示一个 Longhorn 旗帜图标，方便随时双击重新打开本控制中心，或右键快速恢复 Windows 原生桌面。",1,0,FALSE},
-    /* Group 1: Sidebar, windows & desktop (16 items) */
+    {L"TaskbarThumbnails",L"Taskbar live thumbnail previews",L"任务栏悬停实时缩略图预览",
+     L"Shows a dark-glass Build 4074 DWM live thumbnail card with window title and quick close button when hovering over taskbar buttons.",
+     L"鼠标悬停在任务栏窗口按钮上时，弹出 Build 4074 深色玻璃 DWM 实时缩略图卡片，支持预览内容与快捷关闭。",1,0,FALSE},
+    {L"LonghornSwitcher",L"Longhorn glass Alt+Tab switcher",L"Longhorn 玻璃 Alt+Tab 窗口切换",
+     L"Replaces Alt+Tab with a horizontal Build 4074 glass carousel featuring live DWM window thumbnails, glowing active card, and wheel/click switching.",
+     L"按 Alt+Tab 时弹出 Build 4074 横向玻璃 DWM 缩略图切换器，居中放大高亮当前窗口，支持键盘、滚轮和鼠标点击切换。",1,0,FALSE},
+    /* Group 1: Sidebar, windows & desktop (19 items) */
     {L"Sidebar",L"Show Longhorn Sidebar",L"显示 Longhorn 侧边栏",
      L"Displays the iconic Build 4074 right-hand Jade Sidebar with the analog clock, photo slide show, quick launch tiles, and tray strip.",
      L"在屏幕右侧显示经典的 Build 4074 Jade 侧边栏，包含模拟表盘时钟、照片轮播磁贴、快捷启动区与托盘栏。",1,1,FALSE},
@@ -196,7 +204,7 @@ static const Option options[]={
     {L"CalendarMonthPictures",L"Monthly calendar pictures",L"日历每月配图",
      L"Shows the Longhorn 4074 seasonal banner picture at the top of the clock/calendar flyout when clicking the Sidebar clock.",
      L"点击侧边栏时钟弹出日历浮层时，在顶部显示对应月份的 Longhorn 4074 风格主题配图。",1,1,FALSE},
-    {L"JadeFrames",L"Jade colors for system title bars (Win11)",L"系统标题栏使用 Jade 配色和边框 (Win11)",
+    {L"JadeFrames",L"Jade colors for system title bars (Win11)",L"系统标题栏 Jade 配色边框 (Win11)",
      L"Applies matching Jade blue-teal accent colors to standard Windows 11 DWM title bars and borders (Windows 10 does not expose per-window DWM caption tinting; Longhorn windows still use Jade glass).",
      L"为 Windows 11 常规应用程序的 DWM 标题栏和边框套用与 Longhorn Jade 一致的蓝绿色调（Windows 10 不支持单窗口 DWM 标题栏着色，但 Longhorn 自带窗口仍正常使用 Jade 玻璃）。",1,1,FALSE},
     {L"LonghornExplorer",L"Use Longhorn Explorer (Win+E)",L"使用 Longhorn 资源管理器 (Win+E)",
@@ -232,6 +240,22 @@ static const Option options[]={
     {L"GlassMaximized",L"Dark translucent title bar when maximized",L"清透模式下最大化保留深色半透明标题栏",
      L"Keeps maximized Longhorn Explorer windows topped with a dark translucent glass header instead of turning completely opaque.",
      L"最大化 Longhorn 资源管理器窗口时，仍保留深色半透明玻璃标题栏，而非切换为完全不透明的纯色顶栏。",0,1,TRUE},
+    {L"JadeChromeOverlay",L"4074 glass chrome on third-party windows",L"第三方窗口 4074 玻璃标题栏叠层",
+     L"Draws a pure user-mode Build 4074 Jade glass reflection and recessed 3D Minimize/Maximize/Close overlay on standard third-party windows (zero DLL injection).",
+     L"纯用户态在常规第三方窗口标题栏上叠加 Build 4074 Jade 玻璃反光与立体凹槽最小化/最大化/关闭按钮，零注入且安全可随时关闭。",1,1,FALSE},
+    {L"ExplorerPreviewPane",L"Explorer bottom 4074 preview & metadata bar",L"资源管理器底部 4074 预览与属性栏",
+     L"Shows the classic Build 4074 blue-jade preview & metadata strip at the bottom of Longhorn Explorer displaying selected file details, size, and date.",
+     L"在 Longhorn 资源管理器底部显示经典的 Build 4074 蓝绿色预览与元数据栏，实时展示选中文件的图标、类型、大小与修改时间。",1,1,FALSE},
+    {L"LiveAuroraWallpaper",L"Animated 4074 Aurora live wallpaper",L"动态 4074 Aurora 极光壁纸",
+     L"Renders an animated Build 4074 Aurora ribbon canvas behind your desktop icons via WorkerW, automatically pausing while full-screen apps run.",
+     L"通过 WorkerW 在桌面图标底层实时渲染流动的 Build 4074 Aurora 极光光带，并在全屏应用运行时自动暂停以节省资源。",0,1,FALSE},
+    /* Group 2: Left-bottom card extras (2 items) */
+    {L"LonghornRunDialog",L"Build 4074 Run dialog (Win+R)",L"Build 4074 运行对话框 (Win+R)",
+     L"Replaces Win+R and Start menu Run with the Build 4074 Jade/Aurora Run dialog featuring command history (MRU) and Browse.",
+     L"按 Win+R 或从开始菜单点击“运行”时，弹出 Build 4074 Jade 极光横幅风格运行对话框，支持历史记录与浏览选择程序。",1,2,FALSE},
+    {L"MultiMonTaskbar",L"Secondary-monitor Longhorn taskbars",L"多显示器副屏 Longhorn 任务栏",
+     L"Displays matching Longhorn 4074 Jade glass taskbars on secondary monitors with per-monitor DPI scaling.",
+     L"在多显示器环境下的副屏底部同步绘制 Longhorn 4074 Jade 玻璃任务栏，支持单屏独立 DPI 缩放。",1,2,FALSE},
     /* Group 3: Startup & power transitions (3 items) */
     {L"BootScreen",L"Play Longhorn boot logo animation on sign-in",L"登录时播放 Longhorn 徽标与橙色进度条动画",
      L"Plays a short full-screen Build 4074 boot logo and scrolling orange progress bar animation when starting the Longhorn shell. Purely user-mode; never modifies UEFI or BCD.",
@@ -403,6 +427,32 @@ static void hover_info(int id, const wchar_t **title, const wchar_t **desc, BOOL
         *desc=BI("Opens your user Themes folder where imported ZIP packs and cached downloads are stored.",
                  "打开当前用户的本地 Themes 目录，方便查看、备份或手动整理已导入的主题压缩包文件。");
         return;
+    case 948:
+        *title=BI("Pack Theme ZIP...","打包主题 ZIP...");
+        *desc=BI("Scans a local folder of wallpapers, slides, calendar photos, icons, or WAV sounds and packages it into a standard LonghornShell theme ZIP.",
+                 "扫描本地图片、轮播图、日历配图、图标或 WAV 音效目录，一键打包为标准 LonghornShell 主题包 ZIP，打包后可直接导入应用。");
+        return;
+    case 9401:
+        *title=BI("Sidebar Slideshow Folder...","侧边栏相册目录...");
+        *desc=BI("Choose a custom local photo folder for the Sidebar Slide Show tile (or cancel to clear and use the active theme pack's slides).",
+                 "为侧边栏图片放映磁贴选择自定义本地照片文件夹；若留空则自动使用当前主题包内置的 4074 轮播图。");
+        return;
+    case 9402:
+    case 968:
+        *title=BI("Aurora Screensaver Preview","动态 Aurora 极光屏保预览");
+        *desc=BI("Launches a full-screen animated Build 4074 Aurora ribbon screensaver preview. Click anywhere or press Esc to exit.",
+                 "全屏预览流动的 Build 4074 Aurora 极光动态屏保效果。单击屏幕或按 Esc 键即可随时退出。");
+        return;
+    case 967:
+        *title=BI("Turn Off Computer Dialog Preview","经典关机对话框预览");
+        *desc=BI("Previews the Build 4074 dimmed-screen Turn Off Computer 3-button dialog (Stand By / Turn Off / Restart) safely without executing any power action.",
+                 "安全预览 Build 4074 全屏暗化“关闭计算机”三按钮对话框（待机 / 关机 / 重新启动），不会执行任何真实电源操作。");
+        return;
+    case 9891:
+        *title=BI("Sidebar Edge (Right / Left)","侧边栏停靠位置（右侧 / 左侧）");
+        *desc=BI("Chooses whether the Longhorn Sidebar docks to the Right edge (4074 default) or Left edge of your chosen monitor.",
+                 "选择 Longhorn 侧边栏停靠在屏幕右侧（4074 原版默认）还是左侧，支持多显示器环境。");
+        return;
     case 960: case 961: case 962: case 963:
         *title=BI("Full-screen transition preview","全屏过渡画面预览");
         *desc=BI("Displays the selected Longhorn 4074 Aurora screen full-screen for a few seconds without starting the shell or triggering any power action. Press Esc or click to exit.",
@@ -541,7 +591,7 @@ static BOOL exp_ensure_component(HWND owner, const wchar_t *base, const wchar_t 
     BOOL ok=FALSE;
     if (buf) {
         wchar_t url1[256], url2[256];
-        _snwprintf(url1,ARRAYSIZE(url1),RELEASE_ROOT L"download/v0.1.4/%s-%s.%s",base,arch,ext);
+        _snwprintf(url1,ARRAYSIZE(url1),RELEASE_ROOT L"download/v0.1.5/%s-%s.%s",base,arch,ext);
         _snwprintf(url2,ARRAYSIZE(url2),RELEASE_ROOT L"latest/download/%s-%s.%s",base,arch,ext);
         url1[ARRAYSIZE(url1)-1]=0; url2[ARRAYSIZE(url2)-1]=0;
         DWORD r=github_get(url1,buf,cap,&got,NULL);
@@ -603,6 +653,7 @@ static BOOL exp_run_elevated_script(HWND owner, const char *script_utf8, DWORD *
         if (exit_code) *exit_code=ec;
     }
     DeleteFileW(spath);
+    if (owner && IsWindow(owner)) SetForegroundWindow(owner);
     return TRUE;
 }
 
@@ -655,7 +706,7 @@ static void exp_credential_provider_action(HWND owner)
             reg_set_dword(L"ExperimentalCredProvider",1);
             control_sync();
             control_log(BI("Installed & registered LonghornCredProvider.dll successfully.","已成功提权安装并注册官方 LonghornCredProvider.dll。"));
-            MessageBoxW(owner,BI("LonghornCredProvider.dll installed and registered. Lock Windows (Win+L) to see the tile.","LonghornCredProvider.dll 已安装并注册成功，按 Win+L 锁屏即可看到磁贴。"),L"Longhorn",MB_ICONINFORMATION);
+            MessageBoxW(owner,BI("LonghornCredProvider.dll installed and registered. Lock Windows (Win+L) to see the tile.","LonghornCredProvider.dll 已安装并注册成功，按 Win+L 锁屏即可看到磁贴。"),L"Longhorn",MB_ICONINFORMATION|MB_SETFOREGROUND);
         } else {
             control_log(BI("Credential Provider installation failed or UAC was cancelled.","Credential Provider 安装失败或已取消 UAC 提权。"));
         }
@@ -714,13 +765,13 @@ static void exp_logonui_restore(HWND owner)
         control_log(BI("Restored original C:\\Windows\\System32\\LogonUI.exe successfully.","已成功还原原版 C:\\Windows\\System32\\LogonUI.exe（大小校验一致）。"));
         MessageBoxW(owner,
             BI("Original Windows LogonUI.exe has been restored and verified.","已成功恢复并校验 Windows 原版 LogonUI.exe。"),
-            BI("Restore Original LogonUI","恢复原版 LogonUI"),MB_ICONINFORMATION);
+            BI("Restore Original LogonUI","恢复原版 LogonUI"),MB_ICONINFORMATION|MB_SETFOREGROUND);
     } else {
         control_log(BI("Failed to restore LogonUI.exe. Check UAC / TrustedInstaller permissions.","恢复原版 LogonUI.exe 失败，请检查管理员权限或尝试以管理员运行 sfc /scannow。"));
         MessageBoxW(owner,
             BI("Could not restore LogonUI.exe (file size mismatch or permission denied). Try running from an elevated prompt.",
                "未能恢复 LogonUI.exe（权限不足或文件大小校验未通过），请检查 UAC 授权或在管理员命令行手动还原 LogonUI.exe.bak。"),
-            BI("Restore Original LogonUI","恢复原版 LogonUI"),MB_ICONWARNING);
+            BI("Restore Original LogonUI","恢复原版 LogonUI"),MB_ICONWARNING|MB_SETFOREGROUND);
     }
 }
 
@@ -813,18 +864,18 @@ static void exp_logonui_action(HWND owner)
         MessageBoxW(owner,
             BI("System32\\LogonUI.exe has been replaced and verified!\n\nOriginal backup: C:\\Windows\\System32\\LogonUI.exe.bak\nPress Win+L to test (press Esc on the Longhorn screen to hand off to Windows sign-in). Use 'Restore Original LogonUI' anytime to revert.",
                "System32\\LogonUI.exe 已提权替换并校验成功！\n\n原版备份：C:\\Windows\\System32\\LogonUI.exe.bak\n现在可以按 Win+L 测试锁屏（在 Longhorn 登录画面按 Esc 或点击按钮可无缝转交原版完成解锁）。随时可点击旁边的“恢复原版 LogonUI”还原。"),
-            BI("LogonUI Replaced","LogonUI 替换成功"),MB_ICONINFORMATION);
+            BI("LogonUI Replaced","LogonUI 替换成功"),MB_ICONINFORMATION|MB_SETFOREGROUND);
     } else {
         control_log(BI("LogonUI replacement failed (permission denied or antivirus/file protection blocked write).","替换 LogonUI.exe 失败（可能被权限、文件占用或安全软件拦截）。"));
         MessageBoxW(owner,
             BI("Could not replace C:\\Windows\\System32\\LogonUI.exe.\n\nMake sure you accepted the UAC prompt and that no security software is blocking TrustedInstaller ownership changes.",
                "未能替换 C:\\Windows\\System32\\LogonUI.exe。\n\n请确认已在 UAC 弹窗点击“是”授权管理员权限，且未被安全软件拦截对 System32 文件的写入。"),
-            BI("LogonUI Replacement Failed","替换 LogonUI 失败"),MB_ICONERROR);
+            BI("LogonUI Replacement Failed","替换 LogonUI 失败"),MB_ICONERROR|MB_SETFOREGROUND);
     }
 }
 
-static HWND children[144];
-static int pages[144], count;
+static HWND children[240];
+static int pages[240], count;
 static HWND add(int page,int id,const wchar_t *s,int kind,int x,int y,int w,int h)
 {
     HWND b=CreateWindowExW(0,kind?L"BUTTON":L"STATIC",s,WS_CHILD|
@@ -887,8 +938,16 @@ static void control_sync(void)
     CheckDlgButton(g_hwnd,980,reg_dword(L"KeepPins",1)?BST_CHECKED:BST_UNCHECKED);
     CheckDlgButton(g_hwnd,981,reg_dword(L"ExperimentalCredProvider",0)?BST_CHECKED:BST_UNCHECKED);
     wchar_t cur_lui[MAX_PATH]={0}, bak_lui[MAX_PATH]={0};
-    BOOL has_bak=exp_logonui_paths(cur_lui,ARRAYSIZE(cur_lui),bak_lui,ARRAYSIZE(bak_lui)) && exp_file_size(bak_lui)>4096;
-    SetDlgItemTextW(g_hwnd,996,has_bak?
+    ULONGLONG cur_sz=0, bak_sz=0;
+    if (exp_logonui_paths(cur_lui,ARRAYSIZE(cur_lui),bak_lui,ARRAYSIZE(bak_lui))) {
+        cur_sz=exp_file_size(cur_lui);
+        bak_sz=exp_file_size(bak_lui);
+    }
+    BOOL has_bak=bak_sz>4096;
+    BOOL restored_orig=has_bak && cur_sz==bak_sz;
+    SetDlgItemTextW(g_hwnd,996,restored_orig?
+        BI("Original LogonUI.exe is active (safety backup System32\\LogonUI.exe.bak kept).",
+           "当前已是原版 LogonUI.exe（已保留安全备份 System32\\LogonUI.exe.bak）。"):has_bak?
         BI("Backup detected: System32\\LogonUI.exe.bak exists · Click 'Restore Original LogonUI' anytime to revert.",
            "检测到原版备份：System32\\LogonUI.exe.bak 已存在 · 随时可点击“恢复原版 LogonUI”一键还原。"):is_process_admin()?
         BI("Current privilege: Administrator (UAC elevated) · Components auto-cache in %LOCALAPPDATA%\\LonghornShell\\Resources.",
@@ -899,6 +958,10 @@ static void control_sync(void)
     if (mode>3) mode=3;
     HWND grp=GetDlgItem(g_hwnd,988);
     if (grp) { SendMessageW(grp,CB_SETCURSEL,mode,0); InvalidateRect(grp,NULL,FALSE); }
+    DWORD side=reg_dword(L"SidebarSide",0);
+    if (side>1) side=0;
+    HWND sbc=GetDlgItem(g_hwnd,9891);
+    if (sbc) { SendMessageW(sbc,CB_SETCURSEL,side,0); InvalidateRect(sbc,NULL,FALSE); }
     DWORD blur=reg_dword(L"GlassBlur",0);
     if (blur>2) blur=0;
     HWND gls=GetDlgItem(g_hwnd,949);
@@ -922,13 +985,13 @@ static void control_layout(void)
     /* ---- Left Sidebar Navigation Rail (x: 0..164) ---- */
     const wchar_t *tabs[]={
         BI("Overview","概览"),
-        BI("Desktop & windows","桌面与窗口"),
-        BI("Resources & themes","素材包与主题"),
+        BI("Desktop & UI","桌面与窗口"),
+        BI("Themes & packs","素材包与主题"),
         BI("Startup & power","启动与关机"),
         BI("Experimental","实验性")
     };
     for (int i=0;i<TAB_COUNT;i++) add(-1,IDC_NAV+i,tabs[i],JADE_TAB,10,14+i*46,144,40);
-    add(-1,940,BI("v0.1.4 · Portable\nChanges auto-save","v0.1.4 · 免安装便携版\n更改自动保存"),0,14,454,136,34);
+    add(-1,940,BI("v0.1.5 · Portable\nChanges auto-save","v0.1.5 · 免安装便携版\n更改自动保存"),0,14,454,136,34);
     add(-1,IDCANCEL,BI("Close","关闭"),JADE_PUSH,14,496,136,32);
 
     /* ---- Tab 0: Overview (x: 178..746, w: 568) ---- */
@@ -961,40 +1024,47 @@ static void control_layout(void)
     pages[count]=0; children[count++]=g_edit_log;
 
     /* ---- Tab 1: Desktop & windows (two columns inside right pane) ---- */
-    group(1,178,12,278,232,BI("Taskbar & Start menu","任务栏与开始菜单"));
-    group(1,178,250,278,134,BI("Taskbar pins & grouping","任务栏固定与合并"));
-    group(1,466,12,280,372,BI("Sidebar, windows & desktop","侧边栏、窗口与桌面"));
+    group(1,178,12,278,238,BI("Taskbar & Start menu","任务栏与开始菜单"));
+    group(1,178,254,278,132,BI("Pins, Run & multi-monitor","固定、运行与多屏"));
+    group(1,466,12,280,374,BI("Sidebar, windows & desktop","侧边栏、窗口与桌面"));
 
-    int y0=32, y1=31, y3=38;
+    int y0=30, y1=29, y2=290, y3=38;
     for (int i=0;i<(int)ARRAYSIZE(options);++i) {
         const Option *o=&options[i];
         const wchar_t *txt=ui_zh?o->zh:o->en;
         if (o->group==0) {
-            add(1,1000+i,txt,JADE_CHECK,190,y0,256,19);
-            y0+=20;
+            add(1,1000+i,txt,JADE_CHECK,190,y0,256,17);
+            y0+=18;
         } else if (o->group==1) {
-            add(1,1000+i,txt,JADE_CHECK,478,y1,258,18);
-            y1+=18;
+            add(1,1000+i,txt,JADE_CHECK,478,y1,258,16);
+            y1+=16;
+        } else if (o->group==2) {
+            add(1,1000+i,txt,JADE_CHECK,190,y2,256,17);
+            y2+=18;
         } else if (o->group==3) {
             add(3,1000+i,txt,JADE_CHECK,192,y3,352,24);
             y3+=34;
         }
     }
 
-    add(1,980,BI("Keep pinned app icons when closed","关闭所有窗口后仍保留固定应用图标"),JADE_CHECK,190,270,256,20);
-    add(1,985,BI("Window button grouping","任务栏窗口合并方式"),0,190,295,256,18);
-    HWND grp=add_combo(1,988,190,315,252,130);
+    add(1,980,BI("Keep pinned app icons when closed","关闭所有窗口后仍保留固定应用图标"),JADE_CHECK,190,272,256,17);
+    add(1,985,BI("Sidebar edge","侧边栏位置"),0,190,330,114,16);
+    HWND sbc=add_combo(1,9891,190,348,116,100);
+    SendMessageW(sbc,CB_ADDSTRING,0,(LPARAM)BI("Right edge","右侧停靠"));
+    SendMessageW(sbc,CB_ADDSTRING,0,(LPARAM)BI("Left edge","左侧停靠"));
+
+    add(1,987,BI("Window grouping","窗口合并方式"),0,312,330,134,16);
+    HWND grp=add_combo(1,988,312,348,134,130);
     SendMessageW(grp,CB_ADDSTRING,0,(LPARAM)BI("Always combine","始终合并"));
     SendMessageW(grp,CB_ADDSTRING,0,(LPARAM)BI("Combine when full","任务栏已满时合并"));
     SendMessageW(grp,CB_ADDSTRING,0,(LPARAM)BI("Never combine","从不合并"));
-    SendMessageW(grp,CB_ADDSTRING,0,(LPARAM)BI("Follow Windows setting","跟随 Windows 当前设置"));
-    add(1,987,BI("Click a combined icon repeatedly to cycle windows.","连续点击已合并图标可依次切换窗口。"),0,190,348,256,28);
+    SendMessageW(grp,CB_ADDSTRING,0,(LPARAM)BI("Follow Windows","跟随 Windows"));
 
-    add(1,959,BI("Longhorn window glass","Longhorn 窗口玻璃"),0,478,325,256,18);
-    HWND gls=add_combo(1,949,478,345,256,120);
-    SendMessageW(gls,CB_ADDSTRING,0,(LPARAM)BI("Clear Jade glass (no blur, default)","Jade 清透（无模糊，默认）"));
-    SendMessageW(gls,CB_ADDSTRING,0,(LPARAM)BI("Blurred glass (Blur)","模糊玻璃 (Blur)"));
-    SendMessageW(gls,CB_ADDSTRING,0,(LPARAM)BI("Frosted glass (Acrylic)","亚克力磨砂 (Acrylic)"));
+    add(1,959,BI("Window glass","窗口玻璃"),0,478,348,96,18);
+    HWND gls=add_combo(1,949,576,345,160,120);
+    SendMessageW(gls,CB_ADDSTRING,0,(LPARAM)BI("Clear Jade (default)","Jade 清透（默认）"));
+    SendMessageW(gls,CB_ADDSTRING,0,(LPARAM)BI("Blurred (Blur)","模糊玻璃 (Blur)"));
+    SendMessageW(gls,CB_ADDSTRING,0,(LPARAM)BI("Frosted (Acrylic)","亚克力磨砂 (Acrylic)"));
 
     add(1,957,BI("Original 4074 · Solid panes","原版 4074 · 文件区实色"),JADE_PUSH,178,392,184,28);
     add(1,956,BI("Extended · Translucent panes","扩展 · 整窗半透明"),JADE_PUSH,370,392,184,28);
@@ -1011,32 +1081,37 @@ static void control_layout(void)
     add(2,942,BI("Recommend Longhorn 4074 on startup when another pack is active","使用其他素材包时，启动控制中心会推荐 Longhorn 4074"),JADE_CHECK,192,146,540,22);
     add(2,937,BI("Importing or switching packs keeps your current desktop wallpaper unchanged.","导入或切换素材包不会自动修改你的当前桌面壁纸。"),0,192,174,540,20);
 
-    group(2,178,220,568,224,BI("Theme manager & wallpaper","主题管理与壁纸"));
-    add(2,931,L"",0,192,244,540,20);
-    add_combo(2,944,192,272,280,170);
+    group(2,178,220,568,224,BI("Theme manager, builder & slideshow","主题管理、打包器与相册"));
+    add(2,931,L"",0,192,242,540,20);
+    add_combo(2,944,192,268,280,170);
     theme_list();
-    add(2,945,BI("Switch","切换"),JADE_PUSH,482,270,100,28);
-    add(2,946,BI("Forget (keep files)","移除记录（保留文件）"),JADE_PUSH,590,270,142,28);
-    add(2,935,BI("Choose wallpaper...","选择壁纸..."),JADE_PUSH,192,314,174,30);
-    add(2,934,BI("Use Jade","使用 Jade"),JADE_PUSH,376,314,172,30);
-    add(2,947,BI("Open Themes","打开主题目录"),JADE_PUSH,558,314,174,30);
-    add(2,938,BI("Imported ZIPs are extracted to an isolated folder; linked folders stay in place. Supports PNG/JPG wallpapers and slides, ICO icons, and WAV sounds.","已导入的 ZIP 会解压到独立目录，已关联的本地文件夹保持原位不动。支持 PNG/JPG 壁纸与轮播图、ICO 图标和 WAV 音效。"),0,192,356,540,74);
+    add(2,945,BI("Switch","切换"),JADE_PUSH,482,266,100,28);
+    add(2,946,BI("Forget (keep files)","移除记录（保留文件）"),JADE_PUSH,590,266,142,28);
+    add(2,935,BI("Choose wallpaper...","选择壁纸..."),JADE_PUSH,192,306,174,28);
+    add(2,934,BI("Use Jade","使用 Jade"),JADE_PUSH,376,306,172,28);
+    add(2,947,BI("Open Themes","打开主题目录"),JADE_PUSH,558,306,174,28);
+    add(2,948,BI("Pack Theme ZIP...","打包主题 ZIP..."),JADE_PUSH,192,342,174,28);
+    add(2,9401,BI("Slideshow folder...","侧边栏相册目录..."),JADE_PUSH,376,342,172,28);
+    add(2,9402,BI("Aurora Preview","动态极光预览"),JADE_PUSH,558,342,174,28);
+    add(2,938,BI("Pack any local folder into a standard Longhorn theme ZIP, pick a custom Sidebar photo folder, or preview the animated 4074 Aurora screensaver.","可将本地素材目录一键打包为标准主题 ZIP、为侧边栏图片放映指定自定义相册目录，或全屏预览 Build 4074 动态极光屏保。"),0,192,378,540,56);
 
     /* ---- Tab 3: Startup & power ---- */
     group(3,178,12,568,148,BI("Sign-in & exit screens","登录与退出效果"));
-    group(3,178,170,568,122,BI("Full-screen preview","全屏预览"));
+    group(3,178,170,568,148,BI("Full-screen preview","全屏预览"));
     const wchar_t *screens[]={
         BI("Welcome screen","欢迎画面"),
         BI("Restart","重新启动"),
         BI("Shut down","关机"),
         BI("Sign out","注销")
     };
-    for (int i=0;i<4;i++) add(3,960+i,screens[i],JADE_PUSH,192+138*i,196,128,32);
-    add(3,964,BI("Preview anytime without starting the shell. Click or press Esc to return; no power action is performed.","无需启动外壳即可全屏预览。单击画面或按 Esc 立即返回，预览不会执行任何电源操作。"),0,192,238,540,42);
+    for (int i=0;i<4;i++) add(3,960+i,screens[i],JADE_PUSH,192+138*i,194,128,30);
+    add(3,967,BI("Turn Off dialog (4074)","经典关机对话框 (4074)"),JADE_PUSH,192,232,266,30);
+    add(3,968,BI("Aurora screensaver","动态 Aurora 极光屏保"),JADE_PUSH,468,232,264,30);
+    add(3,964,BI("Preview anytime without starting the shell. Click or press Esc to return; no power action is performed.","无需启动外壳即可全屏预览。单击画面或按 Esc 立即返回，预览不会执行任何电源操作。"),0,192,270,540,40);
 
-    group(3,178,302,568,142,BI("Portable mode & recovery","免安装说明与恢复"));
-    add(3,965,BI("Portable edition runs alongside Explorer without administrator rights and never patches UEFI, BCD, or Windows system files.","免安装版与 Windows 资源管理器并行运行，无需管理员权限，不修改 UEFI、BCD 或任何系统文件。"),0,192,326,540,44);
-    add(3,966,BI("To exit at any time, click Restore Windows on Overview, choose Exit Longhorn Shell from the taskbar menu, or run LonghornShell.exe /restore.","随时可在“概览”点击“恢复 Windows”、在任务栏右键选择“退出 Longhorn Shell”，或运行 LonghornShell.exe /restore 恢复原生桌面。"),0,192,378,540,54);
+    group(3,178,326,568,118,BI("Portable mode & recovery","免安装说明与恢复"));
+    add(3,965,BI("Portable edition runs alongside Explorer without administrator rights and never patches UEFI, BCD, or Windows system files.","免安装版与 Windows 资源管理器并行运行，无需管理员权限，不修改 UEFI、BCD 或任何系统文件。"),0,192,348,540,38);
+    add(3,966,BI("To exit at any time, click Restore Windows on Overview, choose Exit Longhorn Shell from the taskbar menu, or run LonghornShell.exe /restore.","随时可在“概览”点击“恢复 Windows”、在任务栏右键选择“退出 Longhorn Shell”，或运行 LonghornShell.exe /restore 恢复原生桌面。"),0,192,390,540,46);
 
     /* ---- Tab 4: Experimental (High Risk) ---- */
     add(4,991,BI("WARNING: May cause system crashes. Use at your own risk.",
@@ -1278,6 +1353,11 @@ static LRESULT CALLBACK control_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp)
                 reg_set_dword(L"TaskGrouping",(DWORD)sel);
                 control_log(BI("Updated taskbar window grouping mode.","已更新任务栏窗口合并方式。"));
                 control_notify();
+            } else if (id==9891 && sel>=0 && sel<=1) {
+                reg_set_dword(L"SidebarSide",(DWORD)sel);
+                control_log(sel==0?BI("Sidebar docked to Right edge.","侧边栏已设为右侧停靠。"):
+                    BI("Sidebar docked to Left edge.","侧边栏已设为左侧停靠。"));
+                control_notify();
             } else if (id==944) {
                 control_sync();
             }
@@ -1299,6 +1379,74 @@ static LRESULT CALLBACK control_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp)
         if (id==972 || id==947) {
             wchar_t path[MAX_PATH];
             if (app_dir(id==972?L"Updates":L"Themes",path)) launch(path,NULL);
+            return 0;
+        }
+        if (id==948) {
+            wchar_t out_zip[MAX_PATH]={0};
+            if (pack_build_zip_dialog(h,out_zip,ARRAYSIZE(out_zip)) && out_zip[0]) {
+                control_log(BI("Built custom theme ZIP; importing...","已生成自定义主题 ZIP，正在导入..."));
+                PackStage tmp={0};
+                ResourcePack *next=calloc(1,sizeof(*next));
+                if (next && pack_archive(next,out_zip,&tmp)) {
+                    if (RegSetKeyValueW(HKEY_CURRENT_USER,REG_KEY,PACK_VALUE,REG_SZ,next->root,(DWORD)((wcslen(next->root)+1)*sizeof(wchar_t)))==ERROR_SUCCESS) {
+                        pack=*next;
+                        using_original=original_pack(&pack);
+                        remember_theme(out_zip);
+                        theme_list();
+                        tmp.root[0]=0;
+                        reset_media_cache();
+                        img_free(&g_st_bg); g_st_bg_tried=FALSE;
+                        img_free(&ctrl_images[5]); img_load(L"aurora",&ctrl_images[5]);
+                        HWND host=FindWindowExW(HWND_MESSAGE,NULL,L"LonghornPortableExplorerHost",NULL);
+                        if (host && host!=g_exhost) PostMessageW(host,WM_APP_RELOAD,1,0);
+                        HWND tb=FindWindowW(L"LonghornPortableTaskbar",NULL);
+                        if (tb) PostMessageW(tb,WM_APP_RELOAD,1,0);
+                        control_log(BI("Applied newly built custom theme ZIP.","已应用新打包的自定义主题 ZIP。"));
+                    }
+                }
+                stage_drop(&tmp);
+                free(next);
+                control_sync();
+            }
+            return 0;
+        }
+        if (id==9401) {
+            IFileOpenDialog *dlg=NULL;
+            IShellItem *item=NULL;
+            PWSTR path=NULL;
+            if (SUCCEEDED(CoCreateInstance(&CLSID_FileOpenDialog,NULL,CLSCTX_INPROC_SERVER,&IID_IFileOpenDialog,(void**)&dlg))) {
+                IFileOpenDialog_SetTitle(dlg,BI("Choose Sidebar Slideshow photo folder (Cancel to clear)","选择侧边栏图片放映相册目录（取消可恢复默认主题包轮播）"));
+                IFileOpenDialog_SetOptions(dlg,FOS_PICKFOLDERS|FOS_FORCEFILESYSTEM|FOS_PATHMUSTEXIST);
+                if (SUCCEEDED(IFileOpenDialog_Show(dlg,h)) && SUCCEEDED(IFileOpenDialog_GetResult(dlg,&item))) {
+                    IShellItem_GetDisplayName(item,SIGDN_FILESYSPATH,&path);
+                    IShellItem_Release(item);
+                }
+                IFileOpenDialog_Release(dlg);
+            }
+            if (path) {
+                reg_set_str(L"SidebarSlidesFolder",path);
+                CoTaskMemFree(path);
+                control_log(BI("Updated custom Sidebar slideshow folder.","已更新侧边栏自定义相册目录。"));
+            } else {
+                RegDeleteKeyValueW(HKEY_CURRENT_USER,REG_KEY,L"SidebarSlidesFolder");
+                control_log(BI("Reset Sidebar slideshow to active theme pack.","已恢复侧边栏轮播为当前主题包图片。"));
+            }
+            HWND tb=FindWindowW(L"LonghornPortableTaskbar",NULL);
+            if (tb) PostMessageW(tb,WM_APP_RELOAD,1,0);
+            return 0;
+        }
+        if (id==9402 || id==968) {
+            g_scr_w=GetSystemMetrics(SM_CXSCREEN);
+            g_scr_h=GetSystemMetrics(SM_CYSCREEN);
+            aurora_start(TRUE);
+            control_log(BI("Opened full-screen 4074 Aurora screensaver preview.","已打开 Build 4074 动态极光屏保预览。"));
+            return 0;
+        }
+        if (id==967) {
+            g_scr_w=GetSystemMetrics(SM_CXSCREEN);
+            g_scr_h=GetSystemMetrics(SM_CYSCREEN);
+            session_shutdown_prompt(TRUE);
+            control_log(BI("Opened Build 4074 Turn Off Computer dialog preview.","已打开 Build 4074 经典关机对话框预览。"));
             return 0;
         }
         if (id==945 || id==946) {
@@ -1404,11 +1552,14 @@ static int control_main(void)
     if (!RegisterClassW(&wc)) return 1;
     wc.lpfnWndProc=st_proc; wc.lpszClassName=L"LonghornStatus";
     RegisterClassW(&wc);
+    wc.lpfnWndProc=pw_proc; wc.lpszClassName=L"LonghornPowerDlg";
+    RegisterClassW(&wc);
     g_hwnd=CreateWindowExW(WS_EX_APPWINDOW,L"LonghornControlWnd",L"Longhorn Control",WS_POPUP|WS_SYSMENU|WS_MINIMIZEBOX|WS_CLIPCHILDREN,0,0,1,1,NULL,NULL,g_inst,NULL);
     if (!g_hwnd) return 1;
     g_rim=CreateWindowExW(WS_EX_LAYERED|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,L"LonghornControlRim",L"",WS_POPUP,0,0,1,1,g_hwnd,NULL,g_inst,NULL);
     if (!g_rim) return 1;
-    control_log(BI("Longhorn Control v0.1.4 ready. Click Start Longhorn to switch desktops.","Longhorn 控制中心 v0.1.4 已就绪。点击“启动 Longhorn”才会切换桌面。"));
+    g_pw_wnd=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST|WS_EX_LAYERED,L"LonghornPowerDlg",L"",WS_POPUP,0,0,1,1,NULL,NULL,g_inst,NULL);
+    control_log(BI("Longhorn Control v0.1.5 ready. Click Start Longhorn to switch desktops.","Longhorn 控制中心 v0.1.5 已就绪。点击“启动 Longhorn”才会切换桌面。"));
     control_size(NULL,lh_dpi_window(g_hwnd));
     ShowWindow(g_hwnd,SW_SHOW); jade_rim(TRUE); SetTimer(g_hwnd,1,1200,NULL);
     if (reg_dword(L"AutoUpdate",0)) check_update();
@@ -1419,12 +1570,18 @@ static int control_main(void)
             if (m.wParam==VK_ESCAPE) status_hide();
             continue;
         }
+        if (g_pw_wnd && IsWindowVisible(g_pw_wnd) && (m.message==WM_KEYDOWN || m.message==WM_SYSKEYDOWN)) {
+            if (m.wParam==VK_ESCAPE) pw_close();
+            continue;
+        }
         if (m.message==WM_KEYDOWN && m.wParam==VK_TAB && GetKeyState(VK_CONTROL)<0) {
             select_page((g_cur_tab+(GetKeyState(VK_SHIFT)<0?TAB_COUNT-1:1))%TAB_COUNT);
             SetFocus(GetDlgItem(g_hwnd,IDC_NAV+g_cur_tab)); continue;
         }
         if (!IsDialogMessageW(g_hwnd,&m)) { TranslateMessage(&m); DispatchMessageW(&m); }
     }
+    aurora_stop();
+    pw_close();
     OleUninitialize();
     return 0;
 }

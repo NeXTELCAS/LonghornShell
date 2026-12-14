@@ -4,7 +4,7 @@
 
 [![Download Windows x64](https://img.shields.io/badge/Download-Windows%20x64-518AF7?style=for-the-badge&logo=github&logoColor=white&labelColor=202432)](https://github.com/NeXTELCAS/LonghornShell/releases/latest/download/LonghornShell-x64.exe)  [![Download Windows arm64](https://img.shields.io/badge/Download-Windows%20arm64-518AF7?style=for-the-badge&logo=github&logoColor=white&labelColor=202432)](https://github.com/NeXTELCAS/LonghornShell/releases/latest/download/LonghornShell-arm64.exe)
 
-[简体中文](README.md) · [Guides](docs/README.en.md) · [Release notes](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.4) · [Recovery](docs/recovery.en.md)
+[简体中文](README.md) · [Guides](docs/README.en.md) · [Release notes](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.5) · [Recovery](docs/recovery.en.md)
 
 Try the two-column Start menu, taskbar, Sidebar and glass windows of Longhorn build 4074 on Windows 10 and Windows 11. **Opening the EXE brings up Longhorn Control. Your desktop stays in place until you choose Start Longhorn.** No installer or administrator rights required.
 
@@ -18,13 +18,13 @@ Try the two-column Start menu, taskbar, Sidebar and glass windows of Longhorn bu
 
 *Both previews use the v0.1.2 renderer and a sample account. Importing a pack keeps your wallpaper until you select a new one.*
 
-## [Download v0.1.4](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.4)
+## [Download v0.1.5](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.5)
 
 **Starting with v0.1.3, Longhorn Shell supports Windows 10 and Windows 11.** The portable EXEs are unsigned and available in English and Simplified Chinese.
 
 Save your work and exit any running copy before testing. A spare Windows account or virtual machine is recommended.
 
-1. Check **Settings → System → About → System type**. Choose one file from the v0.1.4 release assets.
+1. Check **Settings → System → About → System type**. Choose one file from the v0.1.5 release assets.
 
    | Windows device | Portable download |
    | --- | --- |
@@ -45,13 +45,13 @@ Save your work and exit any running copy before testing. A spare Windows account
 
 ## Manage resource packs
 
-**Optional Longhorn pack** · [Download Theme-Longhorn-4074-v0.1.2.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.4/Theme-Longhorn-4074-v0.1.2.zip). After importing, check for 24 wallpapers, 20 slides, 12 monthly calendar images, 12 icons and 5 sounds. The panel labels this selection **Longhorn 4074**.
+**Optional Longhorn pack** · [Download Theme-Longhorn-4074-v0.1.2.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.5/Theme-Longhorn-4074-v0.1.2.zip). After importing, check for 24 wallpapers, 20 slides, 12 monthly calendar images, 12 icons and 5 sounds. The panel labels this selection **Longhorn 4074**.
 
 When another pack is active, Longhorn Control recommends the original 4074 pack. Choose **Download** to save the verified ZIP to Themes, **Import ZIP...** to select a local archive, or **Not now** to continue. To undo **Do not show again**, enable recommendations in **Resources**.
 
 Both themes use a four-color XP-style Start flag. The application icon stays translucent Aero. **Jade** is built in and used by default. Importing a pack requires confirmation. Select **Choose wallpaper...** separately to change your background. Use **Link folder...** to keep local files in place or **Use Jade** to switch back.
 
-[Import guide and limits](docs/resources.en.md) · [Optional Jade template ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.4/Theme-Jade-v0.1.1.zip)
+[Import guide and limits](docs/resources.en.md) · [Optional Jade template ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.5/Theme-Jade-v0.1.1.zip)
 
 **Resources → Theme manager** keeps up to 64 imported or linked themes. Select one and choose **Switch**, or choose **Use Jade**. Forgetting an inactive theme keeps its files. Downloads and imported media are stored in `%LOCALAPPDATA%\LonghornShell\Themes`. The app checks saved 4074 media or the cached ZIP before downloading. If you have an older ZIP in Downloads, import it once.
 

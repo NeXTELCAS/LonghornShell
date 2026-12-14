@@ -6,10 +6,10 @@
  * Part of LonghornShell.exe; included by main.c.
  */
 
-enum { TILE_FEEDS, TILE_CONTACTS, TILE_CLOCK, TILE_SLIDES, TILE_SEARCH, TILE_MSG, TILE_TRAY, TILE_COUNT };
-static const wchar_t *const TILE_ID[] = { L"feeds", L"contacts", L"clock", L"slideshow", L"search", L"messages", L"tray" };
-static const wchar_t *const TILE_NAME[] = { L"RSS Feeds", L"Contacts", L"Clock", L"Slide Show", L"Search", L"Notifications", L"Notification Area" };
-static const int TILE_H[] = { 100, 37, 102, 113, 45, 36, 70 };
+enum { TILE_FEEDS, TILE_CONTACTS, TILE_CLOCK, TILE_SLIDES, TILE_SEARCH, TILE_MSG, TILE_TRAY, TILE_PERF, TILE_MEDIA, TILE_NOTES, TILE_COUNT };
+static const wchar_t *const TILE_ID[] = { L"feeds", L"contacts", L"clock", L"slideshow", L"search", L"messages", L"tray", L"perf", L"media", L"notes" };
+static const wchar_t *const TILE_NAME[] = { L"RSS Feeds", L"Contacts", L"Clock", L"Slide Show", L"Search", L"Notifications", L"Notification Area", L"Performance", L"Media Player", L"Notes" };
+static const int TILE_H[] = { 100, 37, 102, 113, 45, 36, 70, 72, 54, 68 };
 
 static int g_order[TILE_COUNT], g_norder;
 
@@ -21,9 +21,12 @@ static int g_order[TILE_COUNT], g_norder;
 #define SBH_SLIDE   40
 #define SBH_SEARCH  50
 #define SBH_BUBBLE  60   /* + 0 (notifications), 1 (mail) */
-#define SBH_TRAY    70   /* + 0 browser, 1 show desktop, 2 network, 3 volume, 4 security, 5 Windows notification area */
-#define SBH_ICON    80
-#define SBH_TILE    100  /* + tile: anywhere else on a tile */
+#define SBH_TRAY    70   /* + 0 browser, 1 show desktop */
+#define SBH_ICON    80   /* + TR_* (up to ~24 tray slots) */
+#define SBH_MEDIA   140  /* + 0 prev, 1 play/pause, 2 next */
+#define SBH_NOTES   150
+#define SBH_PERF    152
+#define SBH_TILE    200  /* + tile: anywhere else on a tile */
 
 typedef struct { RECT r; int code; } HitBox;
 
@@ -35,7 +38,7 @@ typedef struct {
     int hot, hot_tile;
     int ytile[TILE_COUNT];
     int x, y, w, hgt;
-    HitBox hb[48];
+    HitBox hb[64];
     int nhb;
 } View;
 
@@ -56,16 +59,193 @@ static const wchar_t *const HEADLINES[][2] = {
 #define NHEAD 8
 static int g_feed_at, g_feed_fade = 256; /* 0..256 opacity of the headlines */
 static BOOL g_feed_out;
+static wchar_t g_rss_title[16][160], g_rss_link[16][320];
+static volatile LONG g_rss_count, g_rss_busy;
+static int g_cpu_pct, g_ram_pct;
+static ULONGLONG g_cpu_idle0, g_cpu_kern0, g_cpu_user0;
+static wchar_t g_media_title[128] = L"Windows Media Player";
+static DWORD g_media_tick;
+static wchar_t g_note_text[512];
+static HWND g_note_wnd, g_note_edit;
 static Img g_slides[24];
 static int g_nslides, g_slide_at, g_slide_next = -1, g_slide_mix; /* mix 0..256 */
 static DWORD g_slide_t0;
 static Img g_bubble1, g_bubble2, g_tray_img[6], g_img_contact;
 static wchar_t g_search_text[256];
 
+static ULONGLONG ft_u64(FILETIME f) { return ((ULONGLONG)f.dwHighDateTime << 32) | f.dwLowDateTime; }
+
+static void perf_sample(void)
+{
+    FILETIME fi, fk, fu;
+    if (GetSystemTimes(&fi, &fk, &fu)) {
+        ULONGLONG id = ft_u64(fi), kn = ft_u64(fk), us = ft_u64(fu);
+        if (g_cpu_kern0 || g_cpu_user0) {
+            ULONGLONG di = id - g_cpu_idle0, dk = kn - g_cpu_kern0, du = us - g_cpu_user0;
+            ULONGLONG tot = dk + du;
+            if (tot > 0) {
+                int p = (int)((tot - di) * 100 / tot);
+                if (p < 0) p = 0;
+                if (p > 100) p = 100;
+                g_cpu_pct = p;
+            }
+        }
+        g_cpu_idle0 = id; g_cpu_kern0 = kn; g_cpu_user0 = us;
+    }
+    MEMORYSTATUSEX ms = { sizeof(ms) };
+    if (GlobalMemoryStatusEx(&ms)) g_ram_pct = (int)ms.dwMemoryLoad;
+}
+
+static BOOL CALLBACK media_enum_cb(HWND h, LPARAM lp)
+{
+    wchar_t *out = (wchar_t *)lp;
+    if (!IsWindowVisible(h)) return TRUE;
+    wchar_t cls[64] = L"", ttl[256] = L"";
+    GetClassNameW(h, cls, 64);
+    GetWindowTextW(h, ttl, 256);
+    if (!ttl[0]) return TRUE;
+    if (!_wcsicmp(cls, L"WMPlayerApp") || StrStrIW(ttl, L"Spotify") || StrStrIW(ttl, L"VLC media player") ||
+        StrStrIW(ttl, L"Media Player") || StrStrIW(ttl, L"foobar2000") || StrStrIW(ttl, L"MusicBee")) {
+        str_copy(out, ttl, 128);
+        return FALSE;
+    }
+    return TRUE;
+}
+
+static void media_scan(void)
+{
+    DWORD now = GetTickCount();
+    if (now - g_media_tick < 2000 && g_media_tick) return;
+    g_media_tick = now;
+    wchar_t found[128] = L"";
+    EnumWindows(media_enum_cb, (LPARAM)found);
+    str_copy(g_media_title, found[0] ? found : L"Windows Media Player", 128);
+}
+
+static void rss_decode_xml(const char *src, size_t len, wchar_t *out, int cap)
+{
+    if (len >= 9 && !memcmp(src, "<![CDATA[", 9)) {
+        src += 9; len -= 9;
+        if (len >= 3 && !memcmp(src + len - 3, "]]>", 3)) len -= 3;
+    }
+    char tmp[512];
+    size_t j = 0;
+    for (size_t i = 0; i < len && j + 1 < sizeof(tmp); i++) {
+        if (src[i] == '&') {
+            if (i + 4 < len && !memcmp(src + i, "&amp;", 5)) { tmp[j++] = '&'; i += 4; continue; }
+            if (i + 3 < len && !memcmp(src + i, "&lt;", 4)) { tmp[j++] = '<'; i += 3; continue; }
+            if (i + 3 < len && !memcmp(src + i, "&gt;", 4)) { tmp[j++] = '>'; i += 3; continue; }
+            if (i + 5 < len && !memcmp(src + i, "&quot;", 6)) { tmp[j++] = '"'; i += 5; continue; }
+            if (i + 4 < len && !memcmp(src + i, "&#39;", 5)) { tmp[j++] = '\''; i += 4; continue; }
+        }
+        char ch = src[i];
+        if (ch == '\r' || ch == '\n' || ch == '\t') ch = ' ';
+        tmp[j++] = ch;
+    }
+    tmp[j] = 0;
+    while (j > 0 && tmp[j - 1] == ' ') tmp[--j] = 0;
+    const char *p = tmp;
+    while (*p == ' ') p++;
+    MultiByteToWideChar(CP_UTF8, 0, p, -1, out, cap);
+    out[cap - 1] = 0;
+}
+
+static DWORD WINAPI rss_fetch_thread(LPVOID arg)
+{
+    wchar_t *url = (wchar_t *)arg;
+    if (!url) { InterlockedExchange(&g_rss_busy, 0); return 0; }
+    URL_COMPONENTSW uc;
+    memset(&uc, 0, sizeof(uc));
+    wchar_t host[256] = L"", path[512] = L"";
+    uc.dwStructSize = sizeof(uc);
+    uc.lpszHostName = host; uc.dwHostNameLength = 256;
+    uc.lpszUrlPath = path; uc.dwUrlPathLength = 512;
+    if (!WinHttpCrackUrl(url, 0, 0, &uc) || !host[0]) { free(url); InterlockedExchange(&g_rss_busy, 0); return 0; }
+    HINTERNET hS = WinHttpOpen(L"LonghornShell/0.1.5", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (hS) {
+        WinHttpSetTimeouts(hS, 4000, 4000, 4000, 4000);
+        HINTERNET hC = WinHttpConnect(hS, host, uc.nPort, 0);
+        if (hC) {
+            DWORD flags = (uc.nScheme == INTERNET_SCHEME_HTTPS) ? WINHTTP_FLAG_SECURE : 0;
+            HINTERNET hR = WinHttpOpenRequest(hC, L"GET", path[0] ? path : L"/", NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
+            if (hR) {
+                if (WinHttpSendRequest(hR, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+                    WinHttpReceiveResponse(hR, NULL)) {
+                    size_t cap = 65536, used = 0;
+                    char *buf = (char *)malloc(cap + 1);
+                    if (buf) {
+                        DWORD got = 0;
+                        while (used < cap && WinHttpReadData(hR, buf + used, (DWORD)(cap - used), &got) && got > 0) used += got;
+                        buf[used] = 0;
+                        int cnt = 0;
+                        const char *p = buf;
+                        while (cnt < 16) {
+                            const char *it = strstr(p, "<item");
+                            const char *en = strstr(p, "<entry");
+                            const char *node = (it && (!en || it < en)) ? it : en;
+                            if (!node) break;
+                            const char *t1 = strstr(node, "<title");
+                            if (!t1) break;
+                            const char *t1e = strchr(t1, '>');
+                            const char *t2 = t1e ? strstr(t1e + 1, "</title>") : NULL;
+                            if (!t1e || !t2) break;
+                            wchar_t wt[160] = L"", wl[320] = L"";
+                            rss_decode_xml(t1e + 1, (size_t)(t2 - (t1e + 1)), wt, 160);
+                            const char *l1 = strstr(node, "<link");
+                            if (l1 && l1 < node + 1200) {
+                                const char *href = strstr(l1, "href=\"");
+                                const char *l1e = strchr(l1, '>');
+                                if (href && l1e && href < l1e) {
+                                    const char *hq = strchr(href + 6, '"');
+                                    if (hq) rss_decode_xml(href + 6, (size_t)(hq - (href + 6)), wl, 320);
+                                } else if (l1e) {
+                                    const char *l2 = strstr(l1e + 1, "</link>");
+                                    if (l2) rss_decode_xml(l1e + 1, (size_t)(l2 - (l1e + 1)), wl, 320);
+                                }
+                            }
+                            if (wt[0]) {
+                                str_copy(g_rss_title[cnt], wt, 160);
+                                str_copy(g_rss_link[cnt], wl, 320);
+                                cnt++;
+                            }
+                            p = t2 + 8;
+                        }
+                        if (cnt > 0) {
+                            InterlockedExchange(&g_rss_count, cnt);
+                            if (g_sb) PostMessageW(g_sb, WM_TIMER, T_FEEDS + 100, 0);
+                        }
+                        free(buf);
+                    }
+                }
+                WinHttpCloseHandle(hR);
+            }
+            WinHttpCloseHandle(hC);
+        }
+        WinHttpCloseHandle(hS);
+    }
+    free(url);
+    InterlockedExchange(&g_rss_busy, 0);
+    return 0;
+}
+
+static void rss_start_fetch(void)
+{
+    if (g_demo || g_shotdir[0]) return;
+    wchar_t url[512] = L"";
+    reg_str(L"FeedUrl", url, 512, L"");
+    if (!url[0]) { InterlockedExchange(&g_rss_count, 0); return; }
+    if (InterlockedCompareExchange(&g_rss_busy, 1, 0) != 0) return;
+    wchar_t *copy = _wcsdup(url);
+    if (!copy) { InterlockedExchange(&g_rss_busy, 0); return; }
+    HANDLE th = CreateThread(NULL, 0, rss_fetch_thread, copy, 0, NULL);
+    if (th) CloseHandle(th);
+    else { free(copy); InterlockedExchange(&g_rss_busy, 0); }
+}
+
 static void tiles_load_order(void)
 {
     wchar_t s[256];
-    reg_str(L"SidebarTiles", s, 256, L"feeds,contacts,clock,slideshow,search,messages,tray");
+    reg_str(L"SidebarTiles", s, 256, L"feeds,clock,perf,media,notes,slideshow,tray");
     g_norder = 0;
     wchar_t *ctx = NULL;
     for (wchar_t *tok = wcstok(s, L",", &ctx); tok; tok = wcstok(NULL, L",", &ctx))
@@ -178,7 +358,7 @@ static void draw_clock(Canvas *c, double ox, double oy, double size, const SYSTE
 /* ---------------------------------------------------------------------------------------------------- layout */
 static void hb_add(View *v, int l, int t, int r, int b, int code)
 {
-    if (v->nhb >= 48) return;
+    if (v->nhb >= 64) return;
     RECT rc = { l, t, r, b };
     v->hb[v->nhb].r = rc;
     v->hb[v->nhb].code = code;
@@ -222,6 +402,17 @@ static void view_layout(View *v)
                 hb_add(v, S(7+i*27), y+S(40), S(31+i*27), y+S(64), SBH_ICON+tray_pins[i]);
             break;
         }
+        case TILE_PERF:
+            hb_add(v, S(6), y + S(4), W - S(6), y + S(68), SBH_PERF);
+            break;
+        case TILE_MEDIA:
+            hb_add(v, S(12), y + S(26), S(48), y + S(48), SBH_MEDIA);
+            hb_add(v, S(54), y + S(26), S(96), y + S(48), SBH_MEDIA + 1);
+            hb_add(v, S(102), y + S(26), S(138), y + S(48), SBH_MEDIA + 2);
+            break;
+        case TILE_NOTES:
+            hb_add(v, S(8), y + S(6), W - S(8), y + S(62), SBH_NOTES);
+            break;
         }
         y += h;
     }
@@ -288,6 +479,7 @@ static void tile_sep(Canvas *c, int y, int W)
 static void paint_feeds(View *v, Canvas *c, int y)
 {
     HFONT f = font(11, FW_NORMAL), fu = font_u(11, FW_NORMAL);
+    int rcnt = (int)InterlockedCompareExchange(&g_rss_count, 0, 0);
     for (int i = 0; i < 2; i++) {
         RECT r = view_box(v, SBH_FEED + i);
         BOOL hot = v->hot == SBH_FEED + i;
@@ -298,13 +490,41 @@ static void paint_feeds(View *v, Canvas *c, int y)
         RadialCtx rg = { bx - SF(1.35), by - SF(1.8), 0, SF(1.35), SF(1.8), SF(5.5), bs, 3 };
         fill_disc(c, bx, by, SF(5.5), (uint32_t)(op * 0x50 / 256) << 24);
         fill_disc_fn(c, bx, by, SF(4.5), pixc_radial, &rg);
-        const wchar_t *head = HEADLINES[(g_feed_at + i) % NHEAD][0];
+        const wchar_t *head = rcnt > 0 ? g_rss_title[(g_feed_at + i) % rcnt] : HEADLINES[(g_feed_at + i) % NHEAD][0];
         TextFx fx = { 0, 0, 0, 0x80000000, 0, S(1), 0 };
         RECT tr = { r.left + S(17), r.top, r.right, r.bottom };
         uint32_t ink = ((uint32_t)(op > 255 ? 255 : op) << 24) | 0xFFFFFF;
         text_fx(c, hot ? fu : f, head, tr, DT_WORDBREAK | DT_END_ELLIPSIS, ink, &fx);
     }
     (void)y;
+}
+
+static void draw_perf_dial(Canvas *c, double cx, double cy, double r, int pct, const wchar_t *label)
+{
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    static const Stop bez[] = { { 0, 0xFFE8EEF5 }, { 450, 0xFF6B7788 }, { 1000, 0xFFC5CFD9 } };
+    LinCtx lg = { cx - r, cy - r, cx + r, cy + r, bez, 3 };
+    fill_disc(c, cx, cy, r + SF(1), 0xAA000000);
+    fill_disc_fn(c, cx, cy, r, pixc_linear, &lg);
+    static const Stop face[] = { { 0, 0xFF1E3E78 }, { 550, 0xFF0A1B3D }, { 1000, 0xFF020714 } };
+    RadialCtx rg = { cx, cy - r * .2, r * .1, 0, r * .2, r * .9, face, 3 };
+    fill_disc_fn(c, cx, cy, r - SF(2.2), pixc_radial, &rg);
+    /* gauge ticks from -135 deg to +135 deg */
+    for (int i = 0; i <= 10; i++) {
+        double a = (-135.0 + i * 27.0) * M_PI / 180.0;
+        double sx = sin(a), sy = -cos(a);
+        uint32_t tc = i >= 8 ? 0xFFE86644 : 0xFF7CAEE8;
+        draw_line(c, cx + sx * (r * .64), cy + sy * (r * .64), cx + sx * (r * .82), cy + sy * (r * .82), SF(1.2), tc, FALSE);
+    }
+    double na = (-135.0 + pct * 2.7) * M_PI / 180.0;
+    uint32_t nc = pct >= 80 ? 0xFFFF7A4D : 0xFF5EE8FF;
+    draw_line(c, cx, cy, cx + sin(na) * (r * .72), cy - cos(na) * (r * .72), SF(1.8), nc, TRUE);
+    fill_disc(c, cx, cy, SF(2.6), 0xFFEAF2FA);
+    wchar_t num[16];
+    _snwprintf(num, 16, L"%d%%", pct);
+    text_at(c, font(9.5, FW_BOLD), num, (int)(cx - r), (int)(cy + r * .22), (int)(2 * r), S(12), DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFFEAF6FF);
+    text_at(c, font(9, FW_NORMAL), label, (int)(cx - r), (int)(cy + r + SF(1)), (int)(2 * r), S(12), DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFFC5D5E8);
 }
 
 static void paint_tile(View *v, Canvas *c, int k)
@@ -372,8 +592,42 @@ static void paint_tile(View *v, Canvas *c, int k)
             if (v->hot == SBH_TRAY+i) fill_rrect(c, r.left, r.top, r.right-r.left, r.bottom-r.top, SF(3), 0x44FFFFFF);
             draw_img_at(c, &g_tray_img[i], r.left + S(4), r.top + S(4), S(16), S(16), 255);
         }
-        for (int i = 0; i < v->nhb; i++) if (v->hb[i].code >= SBH_ICON)
+        for (int i = 0; i < v->nhb; i++) if (v->hb[i].code >= SBH_ICON && v->hb[i].code < SBH_MEDIA)
             tray_draw(c, v->hb[i].r, v->hb[i].code-SBH_ICON, v->hot == v->hb[i].code);
+        break;
+    }
+    case TILE_PERF: {
+        draw_perf_dial(c, W * 0.28, y + SF(31), SF(23), g_cpu_pct, L"CPU");
+        draw_perf_dial(c, W * 0.72, y + SF(31), SF(23), g_ram_pct, L"RAM");
+        break;
+    }
+    case TILE_MEDIA: {
+        media_scan();
+        RECT tr = { S(8), y + S(6), W - S(8), y + S(22) };
+        text_fx(c, font(11, FW_NORMAL), g_media_title, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFFCFE8FF, &fx);
+        static const wchar_t *const MGLYPH[3] = { L"|<", L">||", L">|" };
+        for (int i = 0; i < 3; i++) {
+            RECT r = view_box(v, SBH_MEDIA + i);
+            int bw = r.right - r.left, bh = r.bottom - r.top;
+            BOOL hot = v->hot == SBH_MEDIA + i;
+            static const Stop mb_n[] = { { 0, 0xCC4B6A88 }, { 480, 0xCC243B54 }, { 520, 0xDD15283C }, { 1000, 0xCC2B4E6E } };
+            static const Stop mb_h[] = { { 0, 0xE678A8D6 }, { 480, 0xE63C6B98 }, { 520, 0xEE22486C }, { 1000, 0xE64B88BD } };
+            fill_rrect_vgrad(c, r.left, r.top, bw, bh, SF(bh / 2.0), hot ? mb_h : mb_n, 4);
+            stroke_rrect(c, r.left, r.top, bw, bh, SF(bh / 2.0), hot ? 0xFFAEE0FF : 0x807CA5C8);
+            text_at(c, font(10, FW_BOLD), MGLYPH[i], r.left, r.top, bw, bh, DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFFFFFFFF);
+        }
+        break;
+    }
+    case TILE_NOTES: {
+        RECT r = view_box(v, SBH_NOTES);
+        int nw = r.right - r.left, nh = r.bottom - r.top;
+        static const Stop ng[] = { { 0, 0xEBFFF8C8 }, { 1000, 0xE2F3DF8E } };
+        fill_rrect_vgrad(c, r.left, r.top, nw, nh, SF(4), ng, 2);
+        fill_rect(c, r.left + 1, r.top + 1, nw - 2, S(11), 0x55D4B648);
+        stroke_rrect(c, r.left, r.top, nw, nh, SF(4), v->hot == SBH_NOTES ? 0xFFFFFFFF : 0xA0C8AE52);
+        const wchar_t *txt = g_note_text[0] ? g_note_text : tr(L"Click to write a note...");
+        text_at(c, font(10.5, FW_NORMAL), txt, r.left + S(5), r.top + S(13), nw - S(10), nh - S(15),
+                DT_WORDBREAK | DT_END_ELLIPSIS, g_note_text[0] ? 0xFF3A3214 : 0xFF7B6F42);
         break;
     }
     }
@@ -525,7 +779,7 @@ static void fly_paint(void)
 
 static void fly_open(void)
 {
-    if (!g_fly || IsWindowVisible(g_fly)) return;
+    if (!g_fly || IsWindowVisible(g_fly) || g_sm_open) return;
     SYSTEMTIME st;
     GetLocalTime(&st);
     g_cal_month = st.wMonth - 1;
@@ -547,8 +801,10 @@ static void fly_open(void)
 
 static void fly_close(void)
 {
+    if (g_sb) KillTimer(g_sb, T_HOVER);
     if (!g_fly || !IsWindowVisible(g_fly)) return;
     KillTimer(g_fly, T_CLOCK);
+    KillTimer(g_fly, T_HOVER);
     ShowWindow(g_fly, SW_HIDE);
 }
 
@@ -854,6 +1110,96 @@ static void search_show(View *v)
     view_paint(v, v == &g_popv);
 }
 
+/* ---------------------------------------------------------------------------------------------------- quick notes popup */
+static WNDPROC g_note_edit_old;
+
+static void note_hide(BOOL save)
+{
+    if (save && g_note_edit) {
+        GetWindowTextW(g_note_edit, g_note_text, 512);
+        reg_set_str(L"SidebarNote", g_note_text);
+    }
+    if (g_note_wnd && IsWindowVisible(g_note_wnd)) ShowWindow(g_note_wnd, SW_HIDE);
+    tiles_repaint_kind(TILE_NOTES);
+}
+
+static LRESULT CALLBACK note_edit_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    if (msg == WM_KEYDOWN && wp == VK_ESCAPE) { note_hide(FALSE); return 0; }
+    if (msg == WM_KEYDOWN && wp == VK_RETURN && (GetKeyState(VK_CONTROL) < 0)) { note_hide(TRUE); return 0; }
+    if (msg == WM_KILLFOCUS) { LRESULT r = CallWindowProcW(g_note_edit_old, h, msg, wp, lp); note_hide(TRUE); return r; }
+    return CallWindowProcW(g_note_edit_old, h, msg, wp, lp);
+}
+
+static LRESULT CALLBACK note_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    static HBRUSH br;
+    switch (msg) {
+    case WM_CTLCOLOREDIT:
+        if (!br) br = CreateSolidBrush(RGB(255, 248, 200));
+        SetTextColor((HDC)wp, RGB(58, 50, 20));
+        SetBkColor((HDC)wp, RGB(255, 248, 200));
+        return (LRESULT)br;
+    case WM_ACTIVATE:
+        if (LOWORD(wp) == WA_INACTIVE) note_hide(TRUE);
+        else if (g_note_edit) SetFocus(g_note_edit);
+        return 0;
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        HDC dc = BeginPaint(h, &ps);
+        RECT r;
+        GetClientRect(h, &r);
+        HBRUSH b = CreateSolidBrush(RGB(255, 248, 200));
+        FillRect(dc, &r, b);
+        DeleteObject(b);
+        HPEN p = CreatePen(PS_SOLID, 1, RGB(200, 174, 82));
+        HGDIOBJ op = SelectObject(dc, p), ob = SelectObject(dc, GetStockObject(NULL_BRUSH));
+        Rectangle(dc, 0, 0, r.right, r.bottom);
+        SelectObject(dc, op);
+        SelectObject(dc, ob);
+        DeleteObject(p);
+        EndPaint(h, &ps);
+        return 0;
+    }
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+
+static void note_show(View *v)
+{
+    if (!g_note_wnd) {
+        WNDCLASSEXW wc = { sizeof(wc) };
+        wc.lpfnWndProc = note_proc;
+        wc.hInstance = g_inst;
+        wc.hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW);
+        wc.lpszClassName = L"LonghornNotePop";
+        RegisterClassExW(&wc);
+        g_note_wnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"LonghornNotePop", L"", WS_POPUP, 0, 0, 10, 10, NULL, NULL, g_inst, NULL);
+        if (g_note_wnd) {
+            g_note_edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN,
+                                          0, 0, 10, 10, g_note_wnd, NULL, g_inst, NULL);
+            if (g_note_edit) {
+                SendMessageW(g_note_edit, EM_SETLIMITTEXT, 500, 0);
+                g_note_edit_old = (WNDPROC)SetWindowLongPtrW(g_note_edit, GWLP_WNDPROC, (LONG_PTR)note_edit_proc);
+            }
+        }
+    }
+    if (!g_note_wnd || !g_note_edit) return;
+    RECT r = view_box(v, SBH_NOTES);
+    int w = max(r.right - r.left, S(180)), h = max(r.bottom - r.top, S(110));
+    int x = v->x + r.left;
+    if (x + w > g_scr_w - S(4)) x = g_scr_w - w - S(4);
+    int y = v->y + r.top;
+    if (y + h > g_scr_h - S(40)) y = g_scr_h - h - S(40);
+    SetWindowPos(g_note_wnd, HWND_TOPMOST, x, y, w, h, SWP_SHOWWINDOW);
+    SendMessageW(g_note_edit, WM_SETFONT, (WPARAM)font(11, FW_NORMAL), TRUE);
+    SetWindowPos(g_note_edit, NULL, S(4), S(4), w - S(8), h - S(8), SWP_NOZORDER);
+    SetWindowTextW(g_note_edit, g_note_text);
+    SendMessageW(g_note_edit, EM_SETSEL, (WPARAM)wcslen(g_note_text), (LPARAM)wcslen(g_note_text));
+    force_foreground(g_note_wnd);
+    SetFocus(g_note_edit);
+}
+
 /* ---------------------------------------------------------------------------------------------------- menus */
 #define SBM_ADD      200   /* + tile */
 #define SBM_ONTOP    1
@@ -898,7 +1244,13 @@ static void sb_menu_cb(int id, MenuItem *it)
     case SBM_SHOW: sidebar_set_open(TRUE); break;
     case SBM_CONTROL: open_control(); break;
     case SBM_PROPERTIES: lh_run(L"/properties sidebar"); break;
-    case SBM_REFRESH: g_feed_at = (g_feed_at + 2) % NHEAD; tiles_repaint_kind(TILE_FEEDS); break;
+    case SBM_REFRESH: {
+        rss_start_fetch();
+        int n = (int)InterlockedCompareExchange(&g_rss_count, 0, 0);
+        g_feed_at = (g_feed_at + 2) % (n > 0 ? n : NHEAD);
+        tiles_repaint_kind(TILE_FEEDS);
+        break;
+    }
     case SBM_DATETIME: launch(L"ms-settings:dateandtime", NULL); break;
     case SBM_FOLDER: { launch_explorer(L"pictures"); break; }
     case SBM_WINTRAY: win_taskbar_peek(); break;
@@ -975,6 +1327,11 @@ static void view_click(View *v, int code)
         break;
     }
     case SBH_FEED: case SBH_FEED + 1: {
+        int rcnt = (int)InterlockedCompareExchange(&g_rss_count, 0, 0);
+        if (rcnt > 0) {
+            int idx = (g_feed_at + code - SBH_FEED) % rcnt;
+            if (g_rss_link[idx][0]) { launch(g_rss_link[idx], NULL); break; }
+        }
         const wchar_t *head = HEADLINES[(g_feed_at + code - SBH_FEED) % NHEAD][0];
         wchar_t esc[300], url[400];
         DWORD n = 300;
@@ -991,8 +1348,20 @@ static void view_click(View *v, int code)
         if (!g_demo && AssocQueryStringW(0, ASSOCSTR_EXECUTABLE, L"http", L"open", exe, &n) == S_OK && file_exists(exe) && launch(exe, NULL)) break;
         launch_any(t, 2); break; }
     case SBH_TRAY + 1: show_desktop(); break;
+    case SBH_PERF: launch(L"taskmgr.exe", NULL); break;
+    case SBH_MEDIA: case SBH_MEDIA + 1: case SBH_MEDIA + 2: {
+        static const BYTE MVK[3] = { VK_MEDIA_PREV_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_NEXT_TRACK };
+        BYTE vk = MVK[code - SBH_MEDIA];
+        keybd_event(vk, 0, 0, 0);
+        keybd_event(vk, 0, KEYEVENTF_KEYUP, 0);
+        g_media_tick = 0;
+        media_scan();
+        tiles_repaint_kind(TILE_MEDIA);
+        break;
+    }
+    case SBH_NOTES: note_show(v); break;
     default:
-        if (code >= SBH_ICON && code < SBH_TILE) {
+        if (code >= SBH_ICON && code < SBH_MEDIA) {
             RECT r = view_box(v, code);
             tray_activate(code-SBH_ICON, v->x + (r.left+r.right)/2, v->y + r.top);
         }
@@ -1005,13 +1374,18 @@ static void view_dblclick(View *v, int code)
     (void)v;
     if (code == SBH_CLOCK) launch(L"ms-settings:dateandtime", NULL);
     else if (code == SBH_SLIDE) { launch_explorer(L"pictures"); }
+    else if (code == SBH_PERF) launch(L"taskmgr.exe", NULL);
 }
 
 static const wchar_t *view_tip(int code)
 {
     static wchar_t buf[300];
     switch (code) {
-    case SBH_FEED: case SBH_FEED + 1: return HEADLINES[(g_feed_at + code - SBH_FEED) % NHEAD][1];
+    case SBH_FEED: case SBH_FEED + 1: {
+        int rcnt = (int)InterlockedCompareExchange(&g_rss_count, 0, 0);
+        if (rcnt > 0) return g_rss_title[(g_feed_at + code - SBH_FEED) % rcnt];
+        return HEADLINES[(g_feed_at + code - SBH_FEED) % NHEAD][1];
+    }
     case SBH_CLOCK: {
         SYSTEMTIME st;
         GetLocalTime(&st);
@@ -1022,8 +1396,15 @@ static const wchar_t *view_tip(int code)
     case SBH_BUBBLE + 1: return tr(L"E-mail\nClick to open your mail.");
     case SBH_TRAY: return tr(L"Launch Internet Browser");
     case SBH_TRAY + 1: return tr(L"Show Desktop");
+    case SBH_PERF:
+        _snwprintf(buf, 300, L"CPU: %d%% | RAM: %d%%\n%s", g_cpu_pct, g_ram_pct, tr(L"Click to open Task Manager"));
+        return buf;
+    case SBH_MEDIA: return tr(L"Previous Track");
+    case SBH_MEDIA + 1: return tr(L"Play / Pause");
+    case SBH_MEDIA + 2: return tr(L"Next Track");
+    case SBH_NOTES: return tr(L"Quick Notes\nClick to edit");
     default:
-        if (code >= SBH_ICON && code < SBH_TILE) return tray_name(code-SBH_ICON);
+        if (code >= SBH_ICON && code < SBH_MEDIA) return tray_name(code-SBH_ICON);
     }
     return NULL;
 }
@@ -1095,7 +1476,7 @@ static LRESULT view_proc(View *v, BOOL popup, HWND h, UINT msg, WPARAM wp, LPARA
         ClientToScreen(h, &pt);
         tip_hide();
         menu_close_all();
-        if (hit >= SBH_ICON && hit < SBH_TILE) tray_menu(pt.x, pt.y, hit-SBH_ICON);
+        if (hit >= SBH_ICON && hit < SBH_MEDIA) tray_menu(pt.x, pt.y, hit-SBH_ICON);
         else sb_menu(pt.x, pt.y, tile);
         return 0;
     }
@@ -1110,17 +1491,30 @@ static LRESULT CALLBACK sb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     }
     if (msg == WM_TIMER && wp == T_CLOCK) {
-        /* the clock, the headlines and the slide show */
+        /* the clock, the headlines, performance dials and media title */
         SYSTEMTIME st;
         GetLocalTime(&st);
         static int last_sec = -1;
-        if (st.wSecond != last_sec) { last_sec = st.wSecond; tiles_repaint_kind(TILE_CLOCK); }
+        if (st.wSecond != last_sec) {
+            last_sec = st.wSecond;
+            perf_sample();
+            tiles_repaint_kind(TILE_CLOCK);
+            tiles_repaint_kind(TILE_PERF);
+            if (st.wSecond % 3 == 0) { media_scan(); tiles_repaint_kind(TILE_MEDIA); }
+        }
         return 0;
     }
     if (msg == WM_TIMER && wp == T_FEEDS) {
         if (g_feed_out) {
             g_feed_fade -= 40;
-            if (g_feed_fade <= 0) { g_feed_fade = 0; g_feed_at = (g_feed_at + 2) % NHEAD; g_feed_out = FALSE; KillTimer(h, T_FEEDS); SetTimer(h, T_FEEDS + 100, 30, NULL); }
+            if (g_feed_fade <= 0) {
+                int n = (int)InterlockedCompareExchange(&g_rss_count, 0, 0);
+                g_feed_fade = 0;
+                g_feed_at = (g_feed_at + 2) % (n > 0 ? n : NHEAD);
+                g_feed_out = FALSE;
+                KillTimer(h, T_FEEDS);
+                SetTimer(h, T_FEEDS + 100, 30, NULL);
+            }
             tiles_repaint_kind(TILE_FEEDS);
         } else KillTimer(h, T_FEEDS);
         return 0;
@@ -1233,7 +1627,15 @@ static void reload_slides(void)
     for (int i=0;i<12;i++) { img_free(&g_month_img[i]); g_month_tried[i]=FALSE; }
     for (int i=0;i<g_nslides;i++) img_free(&g_slides[i]);
     g_nslides = 0;
-    for (int i=0;i<pack.ns;i++)
+    wchar_t custom_dir[MAX_PATH] = L"";
+    reg_str(L"SidebarSlidesFolder", custom_dir, MAX_PATH, L"");
+    if (custom_dir[0]) {
+        wchar_t files[24][MAX_PATH];
+        int n = pack_pictures(custom_dir, files, 24, FALSE);
+        for (int i = 0; i < n && g_nslides < 24; i++)
+            if (pack_image(files[i], 320, 192, &g_slides[g_nslides])) g_nslides++;
+    }
+    if (!g_nslides) for (int i=0;i<pack.ns && g_nslides < 24;i++)
         if (pack_image(pack.slides[i],320,192,&g_slides[g_nslides])) g_nslides++;
     if (!g_nslides) for (int i = 1; i <= 20 && g_nslides < 24; i++) {
         wchar_t n[16];
@@ -1247,6 +1649,9 @@ static void reload_slides(void)
 static void tiles_init(void)
 {
     tiles_load_order();
+    perf_sample();
+    reg_str(L"SidebarNote", g_note_text, 512, L"");
+    rss_start_fetch();
     img_load(L"bubble1", &g_bubble1);
     img_load(L"bubble2", &g_bubble2);
     static const wchar_t *const TRAY[] = { L"t-ie", L"t-showdesk", L"t-net", L"t-vol", L"t-security", NULL };

@@ -45,6 +45,7 @@
 #include <powerbase.h>
 #include <imm.h>
 #include <winnetwk.h>
+#include <winhttp.h>
 #include <limits.h>
 #include <wincodec.h>
 #include <exdisp.h>
@@ -74,15 +75,36 @@ static double g_force_scale;
 #include "explorer.c"
 #include "settings.c"
 #include "properties.c"
+static void run4074_open(void);
+static void session_shutdown_prompt(BOOL preview_only);
 #include "startmenu.c"
 #include "tray.c"
 static void status_hide(void);
 static void session_ending(LPARAM flags);
+static void thumb_show(HWND target, const wchar_t *title, const Img *icon, int anchor_x, int anchor_y);
+static void thumb_close(void);
+static void switcher_step(int dir);
+static void switcher_close(BOOL activate);
+static void aurora_start(BOOL preview);
+static void aurora_stop(void);
+static void chrome_sync(void);
+static void chrome_hide(void);
+static void multimon_sync_taskbars(void);
+static void multimon_repaint_all(void);
+static void multimon_destroy(void);
+static void rss_start_fetch(void);
 #include "taskbar.c"
+#include "tbpreview.h"
+#include "switcher.h"
+#include "multimon.h"
 #include "sidebar.c"
+#include "winchrome.h"
 #include "desktop.c"
+#include "aurora_live.h"
 #include "session.c"
+#include "run_power.h"
 #include "toast.c"
+#include "pack_builder.h"
 #include "control.c"
 
 static BOOL g_sb_registered, g_tb_registered;
@@ -113,18 +135,24 @@ static void apply_layout(void)
     layout_metrics();
     BOOL own = (cfg.hide_win_taskbar && !g_peek) || g_demo;
     if (!own && g_tb_registered) { appbar_remove(g_tb); g_tb_registered = FALSE; }
+    BOOL sb_left = FALSE, sb_primary = TRUE;
     if (g_sidebar_on) {
         if (!g_sb_registered && !g_demo) { appbar_new(g_sb); g_sb_registered = TRUE; }
         RECT want = { g_scr_w - SB_W, 0, g_scr_w, g_scr_h };
         if (!g_demo) {
-            RECT placed = appbar_place(g_sb, ABE_RIGHT, want);
-            if (!own && placed.bottom > placed.top) want = placed;
+            if (multimon_sidebar_rect(SB_W, &sb_left, &want, &sb_primary)) {
+                RECT placed = appbar_place(g_sb, sb_left ? ABE_LEFT : ABE_RIGHT, want);
+                if (!own && placed.bottom > placed.top) want = placed;
+            } else {
+                RECT placed = appbar_place(g_sb, ABE_RIGHT, want);
+                if (!own && placed.bottom > placed.top) want = placed;
+            }
         }
-        g_sbv.x = g_scr_w - SB_W;
+        g_sbv.x = want.left;
         g_sbv.y = want.top;
-        g_sbv.w = SB_W;
+        g_sbv.w = want.right - want.left;
         g_sbv.hgt = want.bottom - want.top;
-        SetWindowPos(g_sb, cfg.sidebar_top ? HWND_TOPMOST : HWND_NOTOPMOST, g_sbv.x, g_sbv.y, SB_W, g_sbv.hgt, SWP_NOACTIVATE | (g_fullscreen ? 0 : SWP_SHOWWINDOW));
+        SetWindowPos(g_sb, cfg.sidebar_top ? HWND_TOPMOST : HWND_NOTOPMOST, g_sbv.x, g_sbv.y, g_sbv.w, g_sbv.hgt, SWP_NOACTIVATE | (g_fullscreen ? 0 : SWP_SHOWWINDOW));
         if (!cfg.sidebar_top) SetWindowPos(g_sb, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         view_relayout();
         SetTimer(g_sb, T_CLOCK, 250, NULL);
@@ -137,23 +165,26 @@ static void apply_layout(void)
         KillTimer(g_sb, T_SLIDE);
         KillTimer(g_sb, T_FEEDS + 200);
     }
-    g_tb_w = g_sidebar_on ? g_scr_w - SB_W : g_scr_w;
+    int tb_left = (g_sidebar_on && sb_primary && sb_left) ? SB_W : 0;
+    g_tb_w = (g_sidebar_on && sb_primary) ? g_scr_w - SB_W : g_scr_w;
     if (!own) {
         RECT work;
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
         g_tb_y = work.bottom;
         ShowWindow(g_tb, SW_HIDE);
+        multimon_destroy();
         watermark_update();
         return;
     }
     if (!g_tb_registered && !g_demo) { appbar_new(g_tb); g_tb_registered = TRUE; }
-    RECT want = { 0, g_scr_h - TB_H, g_tb_w, g_scr_h };
+    RECT want = { tb_left, g_scr_h - TB_H, tb_left + g_tb_w, g_scr_h };
     if (!g_demo) appbar_place(g_tb, ABE_BOTTOM, want);
-    g_tb_x = 0;
+    g_tb_x = tb_left;
     g_tb_y = g_scr_h - TB_H;
     SetWindowPos(g_tb, HWND_TOPMOST, g_tb_x, g_tb_y, g_tb_w, TB_H, SWP_NOACTIVATE | (g_fullscreen ? 0 : SWP_SHOWWINDOW));
     taskbar_layout();
     taskbar_paint();
+    if (!g_demo) multimon_sync_taskbars();
     watermark_update();
     LOG(L"layout: screen %dx%d scale %.2f, taskbar %d, sidebar %s", g_scr_w, g_scr_h, g_s, TB_H, g_sidebar_on ? L"open" : L"closed");
 }
@@ -167,6 +198,7 @@ static void CALLBACK win_event(HWINEVENTHOOK hk, DWORD ev, HWND h, LONG obj, LON
     switch (ev) {
     case EVENT_OBJECT_SHOW:
         frame_tint(h);
+        chrome_sync();
         SetTimer(g_tb, T_MAXMODE, 150, NULL);
         break;
     case EVENT_SYSTEM_FOREGROUND:
@@ -174,20 +206,23 @@ static void CALLBACK win_event(HWINEVENTHOOK hk, DWORD ev, HWND h, LONG obj, LON
         if (g_last_active && g_last_active != h) frame_tint(g_last_active);
         g_last_active = h;
         frame_tint(h);
+        chrome_sync();
         SetTimer(g_tb, T_MAXMODE, 100, NULL);
         if (g_win_taskbar_hidden && !g_peek && h == win_taskbar()) { /* the Windows taskbar took the focus */ }
         break;
     case EVENT_OBJECT_LOCATIONCHANGE:
         frame_tint(h);
+        if (h == g_chrome_target || h == GetForegroundWindow()) chrome_sync();
         SetTimer(g_tb, T_MAXMODE, 200, NULL);
         break;
     case EVENT_SYSTEM_MINIMIZESTART: case EVENT_SYSTEM_MINIMIZEEND:
+        chrome_sync();
         SetTimer(g_tb, T_MAXMODE, 100, NULL);
         taskbar_paint();
         break;
     case EVENT_OBJECT_NAMECHANGE: {
         int i = task_find(h);
-        if (i >= 0) { GetWindowTextW(h, g_tasks[i].title, 256); taskbar_paint(); }
+        if (i >= 0) { GetWindowTextW(h, g_tasks[i].title, 256); taskbar_paint(); multimon_repaint_all(); }
         break;
     }
     case EVENT_OBJECT_CLOAKED: case EVENT_OBJECT_UNCLOAKED:
@@ -218,6 +253,14 @@ static void shell_exit(BOOL restore_windows_taskbar)
     LOG(L"exit");
     menu_close_all();
     sm_close();
+    thumb_close();
+    switcher_close(FALSE);
+    chrome_hide();
+    aurora_stop();
+    run4074_close();
+    pw_close();
+    note_hide(TRUE);
+    multimon_destroy();
     UnhookWinEvent(g_hook_fg);
     UnhookWinEvent(g_hook_show);
     UnhookWinEvent(g_hook_loc);
@@ -252,6 +295,9 @@ static BOOL register_classes(void)
         { L"LonghornTip", DefWindowProcW, 0 }, { L"LonghornVolume", vol_proc, 0 }, { L"LonghornSearch", search_proc, 0 },
         { L"LonghornWatermark", wm_proc, 0 }, { L"LonghornLogoff", lo_proc, 0 },
         { L"LonghornToast", toast_proc, 0 }, { L"LonghornStatus", st_proc, 0 },
+        { L"LonghornWinChrome", chrome_proc, 0 }, { L"LonghornThumb", thumb_proc, 0 },
+        { L"LonghornSwitcher", switcher_proc, 0 }, { L"LonghornRunDlg", run4074_proc, 0 },
+        { L"LonghornPowerDlg", pw_proc, 0 }, { L"LonghornSecTaskbar", sec_tb_proc, 0 },
     };
     HCURSOR arrow = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW);
     for (size_t i = 0; i < sizeof(cl) / sizeof(cl[0]); i++) {
@@ -282,6 +328,12 @@ static void create_windows(void)
     g_vol = make_popup(L"LonghornVolume", WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED);
     g_toast = make_popup(L"LonghornToast", bar);
     g_lo = make_popup(L"LonghornLogoff", WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED);
+    g_chrome_wnd = make_popup(L"LonghornWinChrome", WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE);
+    g_thumb_wnd = make_popup(L"LonghornThumb", WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE);
+    g_sw_wnd = make_popup(L"LonghornSwitcher", WS_EX_TOOLWINDOW | WS_EX_TOPMOST);
+    g_pw_wnd = make_popup(L"LonghornPowerDlg", WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED);
+    g_run_wnd = CreateWindowExW(WS_EX_DLGMODALFRAME | WS_EX_TOPMOST, L"LonghornRunDlg", L"Run",
+        WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN, 0, 0, S(410), S(215), NULL, NULL, g_inst, NULL);
     g_search = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"LonghornSearch", L"", WS_POPUP | WS_CLIPCHILDREN, 0, 0, 1, 1, NULL, NULL, g_inst, NULL);
     if (g_search) {
         g_search_edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 0, 0, 10, 10, g_search, NULL, g_inst, NULL);
@@ -830,6 +882,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
         deskmenu_start();
         g_last_active = GetForegroundWindow();
         EnumWindows(tint_enum, 0);
+        chrome_sync();
+        if (reg_dword(L"LiveAuroraWallpaper", 0)) aurora_start(FALSE);
     } else fake_tasks();
     tasks_refresh();
     apply_layout();

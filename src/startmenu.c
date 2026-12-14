@@ -41,6 +41,7 @@ static DWORD g_allprog_t;
 static int g_sm_anim;                      /* 0..256 fade-in */
 
 static void sm_close(void);
+static void fly_close(void);
 static void taskbar_paint(void);
 static void session_logoff_prompt(void);
 static void session_power(int what);
@@ -402,7 +403,8 @@ static void turnoff_cb(int id, MenuItem *it)
 {
     (void)it;
     sm_close();
-    if (id) session_power(id);
+    if (id == 99) session_shutdown_prompt(FALSE);
+    else if (id) session_power(id);
 }
 
 static void sm_open_turnoff(int idx)
@@ -421,6 +423,8 @@ static void sm_open_turnoff(int idx)
     menu_sep(g_turnoff);
     menu_add(g_turnoff, tr(L"Shut down"), PW_SHUTDOWN, 0);
     menu_add(g_turnoff, tr(L"Restart"), PW_RESTART, 0);
+    menu_sep(g_turnoff);
+    menu_add(g_turnoff, ui_zh ? L"\u5173\u95ed\u8ba1\u7b97\u673a\u5bf9\u8bdd\u6846..." : L"Turn Off Computer...", 99, 0);
     g_turnoff->minw = 170;
     SmItem *sb = NULL;
     for (int i = 0; i < g_nsmi; i++) if (g_smi[i].kind == SK_STANDBY) sb = &g_smi[i];
@@ -467,7 +471,10 @@ static void sm_do(int idx)
     case A_HARDWARE: launch(L"control.exe", L"/name Microsoft.HardwareAndSound"); break;
     case A_HELP: { const wchar_t *t[] = { L"ms-contact-support:", L"https://support.microsoft.com/windows" }; launch_any(t, 2); break; }
     case A_SEARCH: launch(L"search-ms:", NULL); break;
-    case A_RUN: if (!run_dialog()) launch(L"explorer.exe", L"shell:::{2559a1f3-21d7-11d4-bdaf-00c04f60b9f0}"); break;
+    case A_RUN:
+        if (reg_dword(L"LonghornRunDialog", 1)) run4074_open();
+        else if (!run_dialog()) launch(L"explorer.exe", L"shell:::{2559a1f3-21d7-11d4-bdaf-00c04f60b9f0}");
+        break;
     case A_LOGOFF: session_logoff_prompt(); break;
     case A_STANDBY: session_power(PW_STANDBY); break;
     }
@@ -543,6 +550,7 @@ static void sm_open(void)
     SetTimer(g_sm, T_ANIM, 15, NULL);
     SetTimer(g_sm, T_SMCARET, 530, NULL);
     tip_hide();
+    fly_close();
     taskbar_paint();
     LOG(L"start menu opened");
 }

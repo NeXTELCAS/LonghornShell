@@ -137,6 +137,7 @@ static BOOL g_st_ending;
 static BOOL status_load_boot(Img *image) { return img_load(L"boot4074", image); }
 static void status_load_background(Img *background, Img *flag)
 {
+    img_free(background);
     img_load(L"aurora", background);
     if (!flag->px) img_load(L"lhflag",flag);
 }

@@ -24,16 +24,17 @@
 #define T_EX_REFRESH 31
 #define T_EX_HOVER   32
 
-enum { VW_THUMBS, VW_TILES, VW_ICONS, VW_LIST, VW_DETAILS, VW_COUNT };
+enum { VW_THUMBS, VW_TILES, VW_ICONS, VW_LIST, VW_DETAILS, VW_STACKS, VW_COUNT };
 enum { LK_FOLDER, LK_CPL, LK_CPLCAT, LK_SETTINGS };
 enum {
     HP_NONE, HP_BACK, HP_FWD, HP_CRUMBBAR, HP_SEARCHBTN, HP_FAV, HP_SEARCHBOX, HP_ADDR, HP_TREEX, HP_BANDMORE, HP_BANDINFO,
     HP_FILTERBOX, HP_FAVHEAD, HP_VIEWMAIN, HP_VIEWSPIN_UP, HP_VIEWSPIN_DN, HP_CPSWITCH, HP_RENAME,
     HP_NEWTAB, HP_TAB = 40, HP_CLOSETAB = 60,
-    HP_CRUMB = 100, HP_CRUMBSEP = 140, HP_MENU = 200, HP_BANDTASK = 300, HP_FAVITEM = 400, HP_COL = 500, HP_GROUP = 600, HP_LINK = 700
+    HP_CRUMB = 100, HP_CRUMBSEP = 140, HP_MENU = 200, HP_BANDTASK = 300, HP_FAVITEM = 400, HP_COL = 500, HP_GROUP = 600, HP_LINK = 700,
+    HP_STACK_BACK = 890, HP_STACK = 900
 };
 
-static const wchar_t *const VIEW_NAMES[VW_COUNT] = { L"T&humbnails", L"Tile&s", L"Ico&ns", L"&List", L"&Details" };
+static const wchar_t *const VIEW_NAMES[VW_COUNT] = { L"T&humbnails", L"Tile&s", L"Ico&ns", L"&List", L"&Details", L"Stac&ks" };
 #define INK 0xFF00025C
 
 typedef struct {
@@ -43,6 +44,7 @@ typedef struct {
 } ExLoc;
 
 typedef struct { wchar_t name[80]; int count; BOOL collapsed; int y, first; } ExGroup;
+typedef struct { wchar_t name[80]; int count; int rep; int x, y, w, h; } ExStack;
 typedef struct { RECT r; int kind, arg; } ExLink;
 
 typedef struct {
@@ -72,10 +74,13 @@ typedef struct ExWin {
     struct { wchar_t name[80]; PIDLIST_ABSOLUTE pidl; int x0, x1; } crumbs[12];
     ExGroup grp[64];
     int ngrp;
+    ExStack stacks[64];
+    int nstacks;
+    wchar_t stack_filter[80];
     int *order;                 /* display order of the items (filtered, sorted, grouped) */
     int norder;
     /* layout, device px, window coordinates */
-    RECT rc_client, rc_tree, rc_treehead, rc_main, rc_menubar, rc_band, rc_filter, rc_content, rc_items, rc_colhead;
+    RECT rc_client, rc_tree, rc_treehead, rc_main, rc_menubar, rc_band, rc_filter, rc_content, rc_items, rc_colhead, rc_preview;
     int menu_x[5][2];
     int col_w[COL_COUNT], ncols, cols[COL_COUNT];
     ScrollBar vs, tvs;
@@ -453,6 +458,8 @@ static void ex_navigate(ExWin *e, const ExLoc *where, BOOL push)
     e->hot = e->focus = e->anchor = -1;
     e->vs.pos = 0;
     e->ngrp = 0;
+    e->nstacks = 0;
+    e->stack_filter[0] = 0;
     e->failed = FALSE;
     if (loc.kind == LK_FOLDER) {
         e->sf = folder_of(loc.pidl);
@@ -636,11 +643,14 @@ static void ex_set_order(ExWin *e)
     e->order = (int *)malloc(sizeof(int) * (size_t)(e->list.n ? e->list.n : 1));
     e->norder = 0;
     e->ngrp = 0;
+    e->nstacks = 0;
     if (!e->order || e->loc.kind != LK_FOLDER) return;
     const wchar_t *q = e->filter.s;
     for (int i = 0; i < e->list.n; i++) {
         ExItem *it = &e->list.items[i];
-        it->hide = q[0] && !StrStrIW(it->name, q);
+        const wchar_t *tp = it->type[0] ? it->type : L"Other";
+        BOOL match_stack = !(e->view == VW_STACKS && e->stack_filter[0]) || !_wcsicmp(tp, e->stack_filter);
+        it->hide = (q[0] && !StrStrIW(it->name, q)) || !match_stack;
         if (!it->hide) e->order[e->norder++] = i;
     }
     /* groups by type, in the order of the sorted items */
@@ -651,7 +661,26 @@ static void ex_set_order(ExWin *e)
     g_sort_sf = !e->fs_folder && e->sort_col == COL_NAME ? e->sf : NULL;
     g_order_view_groups = 0;
     qsort(e->order, (size_t)e->norder, sizeof(int), order_cmp);
-    if (e->groups) {
+    if (e->view == VW_STACKS && !e->stack_filter[0]) {
+        for (int k = 0; k < e->norder; k++) {
+            int idx = e->order[k];
+            ExItem *it = &e->list.items[idx];
+            const wchar_t *g = it->type[0] ? it->type : L"Other";
+            int si = -1;
+            for (int j = 0; j < e->nstacks; j++) if (!_wcsicmp(e->stacks[j].name, g)) { si = j; break; }
+            if (si < 0 && e->nstacks < 64) {
+                si = e->nstacks++;
+                memset(&e->stacks[si], 0, sizeof(ExStack));
+                str_copy(e->stacks[si].name, g, 80);
+                e->stacks[si].rep = idx;
+            }
+            if (si >= 0) e->stacks[si].count++;
+        }
+        for (int a = 1; a < e->nstacks; a++)
+            for (int b = a; b > 0 && StrCmpLogicalW(e->stacks[b - 1].name, e->stacks[b].name) > 0; b--) {
+                ExStack tmp = e->stacks[b]; e->stacks[b] = e->stacks[b - 1]; e->stacks[b - 1] = tmp;
+            }
+    } else if (e->groups) {
         for (int k = 0; k < e->norder; k++) {
             ExItem *it = &e->list.items[e->order[k]];
             const wchar_t *g = it->type[0] ? it->type : L"Other";
@@ -733,15 +762,31 @@ static const wchar_t *col_name(ExWin *e, int col)
 static void ex_layout_items(ExWin *e)
 {
     int w = e->rc_items.right - e->rc_items.left - S(17);
-    int x0 = S(5), y = S(4);
+    if (e->view == VW_STACKS && !e->stack_filter[0]) {
+        int cw = S(136), ch = S(128), gap = S(10), x0 = S(12), y = S(10);
+        int per = max(1, (w - x0) / (cw + gap));
+        e->cell_w = cw; e->cell_h = ch; e->per_row = per;
+        int col = 0;
+        for (int s = 0; s < e->nstacks; s++) {
+            e->stacks[s].x = x0 + col * (cw + gap);
+            e->stacks[s].y = y;
+            e->stacks[s].w = cw;
+            e->stacks[s].h = ch;
+            if (++col >= per) { col = 0; y += ch + gap; }
+        }
+        if (col) y += ch + gap;
+        e->content_h = y + S(10);
+        return;
+    }
+    int x0 = S(5), y = (e->view == VW_STACKS && e->stack_filter[0]) ? S(32) : S(4);
     switch (e->view) {
-    case VW_TILES: e->cell_w = S(256); e->cell_h = S(56); break;
+    case VW_TILES: case VW_STACKS: e->cell_w = S(256); e->cell_h = S(56); break;
     case VW_THUMBS: e->cell_w = S(112); e->cell_h = S(126); break;
     case VW_ICONS: e->cell_w = S(84); e->cell_h = S(70); break;
     case VW_LIST: e->cell_w = S(220); e->cell_h = S(20); break;
     default: e->cell_w = w; e->cell_h = S(20); break;
     }
-    if (e->view == VW_TILES || e->view == VW_LIST) e->cell_w = min(e->cell_w, max(S(100), w - x0));
+    if (e->view == VW_TILES || e->view == VW_STACKS || e->view == VW_LIST) e->cell_w = min(e->cell_w, max(S(100), w - x0));
     int gap = e->view == VW_DETAILS ? 0 : S(2);
     int per = e->view == VW_DETAILS ? 1 : (w - x0) / (e->cell_w + gap);
     if (per < 1) per = 1;
@@ -750,7 +795,7 @@ static void ex_layout_items(ExWin *e)
     if (e->view == VW_DETAILS) { x0 = S(4); y = 0; }
     for (int k = 0; k < e->norder; k++) {
         ExItem *it = &e->list.items[e->order[k]];
-        if (e->groups && it->group != cur_g) {
+        if (e->groups && e->view != VW_STACKS && it->group != cur_g) {
             if (cur_g >= 0) { if (col) y += e->cell_h + gap; y += S(11); }
             cur_g = it->group;
             e->grp[cur_g].y = y;
@@ -758,7 +803,7 @@ static void ex_layout_items(ExWin *e)
             y += S(22) + S(3);
             col = 0;
         }
-        if (e->groups && e->grp[cur_g].collapsed) { it->w = 0; continue; }
+        if (e->groups && e->view != VW_STACKS && e->grp[cur_g].collapsed) { it->w = 0; continue; }
         it->x = x0 + col * (e->cell_w + gap);
         it->y = y;
         it->w = e->view == VW_DETAILS ? w - S(4) : e->cell_w;
@@ -807,6 +852,13 @@ static void ex_relayout(ExWin *e)
     e->rc_colhead.bottom = page ? e->rc_content.top : e->rc_content.top + S(22);
     e->rc_items = e->rc_content;
     e->rc_items.top = e->rc_colhead.bottom;
+    if (!page && reg_dword(L"ExplorerPreviewPane", 1) && e->rc_items.bottom - e->rc_items.top > S(140)) {
+        e->rc_preview = e->rc_items;
+        e->rc_preview.top = e->rc_items.bottom - S(68);
+        e->rc_items.bottom = e->rc_preview.top;
+    } else {
+        SetRectEmpty(&e->rc_preview);
+    }
     ex_cols(e);
     if (!page) ex_layout_items(e);
     e->vs.r.left = e->rc_items.right - S(17);
@@ -1586,7 +1638,54 @@ static void paint_items(ExWin *e, Canvas *c)
     int oy = -e->vs.pos;
     HFONT f = font(12, FW_NORMAL);
     BOOL focus = GetFocus() == e->h && e->view_focus && !e->tf;
-    if (e->groups) {
+    if (e->view == VW_STACKS && !e->stack_filter[0]) {
+        for (int s = 0; s < e->nstacks; s++) {
+            ExStack *st = &e->stacks[s];
+            int sx = st->x, sy = st->y + oy, sw = st->w, sh = st->h;
+            if (sy > h || sy + sh < 0) continue;
+            BOOL hot = e->hot_part == HP_STACK + s;
+            if (hot) sel_box(p, sx, sy, sw, sh, 1);
+            /* 3 layered white-bordered 4074 stack cards */
+            int cw = S(84), ch = S(68);
+            int cx = sx + (sw - cw) / 2, cy = sy + S(12);
+            for (int layer = 2; layer >= 0; layer--) {
+                int ox2 = cx + layer * S(4) - S(4), oy2 = cy - layer * S(3) + S(3);
+                fill_rrect(p, ox2 + S(2), oy2 + S(2), cw, ch, SF(3), 0x2A000000);
+                fill_rrect(p, ox2, oy2, cw, ch, SF(3), layer == 0 ? 0xFFFFFFFF : 0xFFF5F8FC);
+                stroke_rrect(p, ox2, oy2, cw, ch, SF(3), hot && layer == 0 ? 0xFF5B9CD6 : 0xFFB0BECB);
+            }
+            ExItem *rep = ex_item(e, st->rep);
+            if (rep) {
+                Img *ic = rep->thumb.px ? &rep->thumb : place_image(rep->icon, S(48));
+                if (ic) draw_img_at(p, ic, cx + (cw - S(48)) / 2 - S(4), cy + (ch - S(48)) / 2 + S(3), S(48), S(48), 255);
+            }
+            wchar_t cnt[32];
+            _snwprintf(cnt, 32, L"%d %s", st->count, st->count == 1 ? L"item" : L"items");
+            text_at(p, font(11.5, FW_BOLD), st->name, sx + S(4), cy + ch + S(8), sw - S(8), S(16), DT_SINGLELINE | DT_CENTER | DT_END_ELLIPSIS, INK);
+            text_at(p, font(10.5, FW_NORMAL), cnt, sx + S(4), cy + ch + S(24), sw - S(8), S(15), DT_SINGLELINE | DT_CENTER | DT_END_ELLIPSIS, 0xFF5A6D84);
+        }
+        if (!e->loading && !e->nstacks) {
+            text_at(p, f, L"This folder is empty.", S(16), S(14), w - S(40), S(20), DT_SINGLELINE | DT_VCENTER, 0xFF6B7480);
+        }
+        canvas_blit(c, p, r.left, r.top);
+        sb_paint(&e->vs, c);
+        return;
+    }
+    if (e->view == VW_STACKS && e->stack_filter[0]) {
+        int py = S(4) + oy;
+        if (py + S(22) >= 0 && py < h) {
+            BOOL hot = e->hot_part == HP_STACK_BACK;
+            static const Stop pb[] = { { 0, 0xFFEAF4FC }, { 1000, 0xFFC8E0F4 } };
+            static const Stop pbh[] = { { 0, 0xFFF4FAFF }, { 1000, 0xFFD8ECFC } };
+            fill_rrect_vgrad(p, S(8), py, S(116), S(22), SF(11), hot ? pbh : pb, 2);
+            stroke_rrect(p, S(8), py, S(116), S(22), SF(11), hot ? 0xFF4C8AC9 : 0xFF8CB4D6);
+            text_at(p, font(11, FW_BOLD), L"\x2190 All Stacks", S(14), py, S(104), S(22), DT_SINGLELINE | DT_CENTER | DT_VCENTER, INK);
+            wchar_t hdr[128];
+            _snwprintf(hdr, 128, L"Stack: %s (%d)", e->stack_filter, e->norder);
+            text_at(p, font(12, FW_BOLD), hdr, S(132), py, w - S(150), S(22), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF2A4A73);
+        }
+    }
+    if (e->groups && e->view != VW_STACKS) {
         for (int g = 0; g < e->ngrp; g++) {
             int gy = e->grp[g].y + oy, gx = S(5), gw = w - S(17) - S(10);
             if (gy > h || gy + S(22) < 0) continue;
@@ -1609,7 +1708,7 @@ static void paint_items(ExWin *e, Canvas *c)
             else fill_tri(p, ax, ay, ax + SF(7), ay, ax + SF(3.5), ay + SF(4), ac);
         }
     }
-    int icon_px = e->view == VW_TILES ? S(48) : e->view == VW_THUMBS ? S(96) : e->view == VW_ICONS ? S(32) : S(16);
+    int icon_px = (e->view == VW_TILES || e->view == VW_STACKS) ? S(48) : e->view == VW_THUMBS ? S(96) : e->view == VW_ICONS ? S(32) : S(16);
     for (int k = 0; k < e->norder; k++) {
         int idx = e->order[k];
         ExItem *it = &e->list.items[idx];
@@ -1629,7 +1728,8 @@ static void paint_items(ExWin *e, Canvas *c)
         else ic = place_image(it->icon, icon_px);
         uint32_t ink = INK;
         switch (e->view) {
-        case VW_TILES: {
+        case VW_TILES:
+        case VW_STACKS: {
             if (ic) draw_img_at(p, ic, x + S(3), y + (it->h - S(4) - S(48)) / 2, S(48), S(48), ghost);
             int tx = x + S(3) + S(48) + S(4), tw = it->w - (tx - x) - S(4);
             /* 4074 tiles: the name, then "Type: File Folder"; drives: how full they are and the free space */
@@ -1726,6 +1826,70 @@ static void paint_items(ExWin *e, Canvas *c)
     }
 }
 
+static void paint_preview(ExWin *e, Canvas *c)
+{
+    RECT r = e->rc_preview;
+    if (r.right <= r.left || r.bottom <= r.top) return;
+    int w = r.right - r.left, h = r.bottom - r.top;
+    static const Stop bg[] = { { 0, 0xFFF2F7FC }, { 450, 0xFFE5F0FA }, { 1000, 0xFFD2E4F5 } };
+    fill_vgrad(c, r.left, r.top, w, h, bg, 3);
+    fill_rect(c, r.left, r.top, w, 1, 0xFF9EB9D4);
+    fill_rect(c, r.left, r.top + 1, w, 1, 0xFFFFFFFF);
+    int nsel = ex_nsel(e);
+    int ix = r.left + S(14), iy = r.top + (h - S(48)) / 2;
+    int tx = ix + S(58), tw = max(S(80), w - S(84));
+    if (nsel == 1) {
+        int idx = ex_first_sel(e);
+        ExItem *it = ex_item(e, idx);
+        if (it) {
+            Img *ic = it->thumb.px ? &it->thumb : place_image(it->icon, S(48));
+            if (ic) {
+                if (it->thumb.px) {
+                    fill_rect(c, ix - S(2), iy - S(2), S(52), S(52), 0xFFFFFFFF);
+                    frame_rect(c, ix - S(2), iy - S(2), S(52), S(52), 0xFFB2C4D6);
+                }
+                draw_img_at(c, ic, ix, iy, S(48), S(48), 255);
+            }
+            text_at(c, font(13, FW_BOLD), it->name, tx, r.top + S(10), tw, S(18), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, INK);
+            wchar_t meta1[180] = L"", meta2[180] = L"", sz[64] = L"", dt[64] = L"";
+            if (it->type[0]) _snwprintf(meta1, 180, L"Type: %s", it->type);
+            if (it->drive && it->cap) {
+                wchar_t fs[64] = L"";
+                fmt_size(it->free, fs, 64);
+                fmt_size(it->cap, sz, 64);
+                _snwprintf(meta2, 180, L"Free Space: %s   Total Size: %s", fs, sz);
+            } else {
+                if (!(it->attrs & SFGAO_FOLDER) && it->size) fmt_size(it->size, sz, 64);
+                fmt_date(&it->mtime, dt, 64);
+                if (sz[0] && dt[0]) _snwprintf(meta2, 180, L"Size: %s   Date Modified: %s", sz, dt);
+                else if (sz[0]) _snwprintf(meta2, 180, L"Size: %s", sz);
+                else if (dt[0]) _snwprintf(meta2, 180, L"Date Modified: %s", dt);
+            }
+            if (meta1[0]) text_at(c, font(11.5, FW_NORMAL), meta1, tx, r.top + S(30), tw, S(16), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF2F4868);
+            if (meta2[0]) text_at(c, font(11.5, FW_NORMAL), meta2, tx, r.top + S(46), tw, S(16), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF4A6280);
+        }
+    } else if (nsel > 1) {
+        ULONGLONG tot = 0;
+        for (int i = 0; i < e->list.n; i++)
+            if (e->list.items[i].sel && !e->list.items[i].hide && !(e->list.items[i].attrs & SFGAO_FOLDER)) tot += e->list.items[i].size;
+        wchar_t l1[64], l2[128] = L"", sz[64];
+        _snwprintf(l1, 64, L"%d items selected", nsel);
+        if (tot) { fmt_size(tot, sz, 64); _snwprintf(l2, 128, L"Total Size: %s", sz); }
+        text_at(c, font(13, FW_BOLD), l1, r.left + S(16), r.top + S(14), w - S(32), S(18), DT_SINGLELINE | DT_VCENTER, INK);
+        if (l2[0]) text_at(c, font(11.5, FW_NORMAL), l2, r.left + S(16), r.top + S(36), w - S(32), S(16), DT_SINGLELINE | DT_VCENTER, 0xFF3A5270);
+    } else {
+        int place = place_id(e->loc.pidl, SFGAO_FOLDER | SFGAO_FILESYSTEM);
+        Img *ic = place >= 0 ? place_image(place, S(48)) : NULL;
+        if (ic) draw_img_at(c, ic, ix, iy, S(48), S(48), 255);
+        int xtxt = ic ? tx : r.left + S(16);
+        text_at(c, font(13, FW_BOLD), e->title, xtxt, r.top + S(14), w - (xtxt - r.left) - S(16), S(18), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, INK);
+        wchar_t sub[128];
+        if (e->view == VW_STACKS && !e->stack_filter[0]) _snwprintf(sub, 128, L"%d %s  (%d %s)", e->nstacks, e->nstacks == 1 ? L"stack" : L"stacks", e->norder, e->norder == 1 ? L"item" : L"items");
+        else _snwprintf(sub, 128, L"%d %s", e->norder, e->norder == 1 ? L"item" : L"items");
+        text_at(c, font(11.5, FW_NORMAL), sub, xtxt, r.top + S(36), w - (xtxt - r.left) - S(16), S(16), DT_SINGLELINE | DT_VCENTER, 0xFF4A6280);
+    }
+}
+
 static void ex_render(ExWin *e)
 {
     if (!canvas_make(&e->cv, e->f.w, e->f.hgt)) return;
@@ -1745,6 +1909,7 @@ static void ex_render(ExWin *e)
     paint_filter(e, &e->cv);
     paint_colhead(e, &e->cv);
     paint_items(e, &e->cv);
+    paint_preview(e, &e->cv);
     paint_band(e, &e->cv);
 }
 
@@ -1891,6 +2056,7 @@ static void cp_link_do(ExWin *e, int kind, int arg)
 static int ex_item_at(ExWin *e, int x, int y)
 {
     if (!pt_in(&e->rc_items, x, y) || x >= e->vs.r.left) return -1;
+    if (e->view == VW_STACKS && !e->stack_filter[0]) return -1;
     int px = x - e->rc_items.left, py = y - e->rc_items.top + e->vs.pos;
     for (int k = 0; k < e->norder; k++) {
         ExItem *it = &e->list.items[e->order[k]];
@@ -1999,6 +2165,17 @@ static int ex_part_at(ExWin *e, int x, int y)
         int px = x - e->rc_items.left, py = y - e->rc_items.top + e->vs.pos;
         for (int i = 0; i < e->nlinks; i++) if (pt_in(&e->links[i].r, px, py)) return HP_LINK + i;
         return HP_NONE;
+    }
+    if (e->loc.kind == LK_FOLDER && e->view == VW_STACKS && pt_in(&e->rc_items, x, y) && x < e->vs.r.left) {
+        int px = x - e->rc_items.left, py = y - e->rc_items.top + e->vs.pos;
+        if (e->stack_filter[0]) {
+            if (px >= S(8) && px < S(124) && py >= S(4) && py < S(26)) return HP_STACK_BACK;
+        } else {
+            for (int s = 0; s < e->nstacks; s++) {
+                ExStack *st = &e->stacks[s];
+                if (px >= st->x && px < st->x + st->w && py >= st->y && py < st->y + st->h) return HP_STACK + s;
+            }
+        }
     }
     int g = ex_group_at(e, x, y);
     if (g >= 0) return HP_GROUP + g;
@@ -2164,7 +2341,9 @@ static void ex_set_view(ExWin *e, int v)
     if (v < 0) v = VW_COUNT - 1;
     if (v >= VW_COUNT) v = 0;
     e->view = v;
+    e->stack_filter[0] = 0;
     if (v == VW_THUMBS) for (int i = 0; i < e->list.n; i++) if (e->list.items[i].thumb_state == 3) e->list.items[i].thumb_state = 0;
+    ex_set_order(e);
     ex_save_view(e);
     ex_relayout(e);
     ex_invalidate(e);
@@ -3047,6 +3226,16 @@ static void ex_part_click(ExWin *e, int part, int x, int y)
         } else if (part >= HP_LINK && part < HP_LINK + e->nlinks) {
             ExLink *l = &e->links[part - HP_LINK];
             cp_link_do(e, l->kind, l->arg);
+        } else if (part == HP_STACK_BACK) {
+            e->stack_filter[0] = 0;
+            e->vs.pos = 0;
+            ex_set_order(e);
+            ex_relayout(e);
+        } else if (part >= HP_STACK && part < HP_STACK + e->nstacks) {
+            str_copy(e->stack_filter, e->stacks[part - HP_STACK].name, 80);
+            e->vs.pos = 0;
+            ex_set_order(e);
+            ex_relayout(e);
         }
     }
     ex_invalidate(e);

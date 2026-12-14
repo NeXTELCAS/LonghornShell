@@ -10,8 +10,8 @@
 
 | 素材包 | 壁纸 | 轮播图 | 日历月度配图 | 图标 | 音效 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [Theme-Longhorn-4074-v0.1.2.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.4/Theme-Longhorn-4074-v0.1.2.zip) | 24 | 20 | 12 | 12 | 5 |
-| 内置 Jade（[可选模板 ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.4/Theme-Jade-v0.1.1.zip)） | 1 | 2 | — | 1 | 1 |
+| [Theme-Longhorn-4074-v0.1.2.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.5/Theme-Longhorn-4074-v0.1.2.zip) | 24 | 20 | 12 | 12 | 5 |
+| 内置 Jade（[可选模板 ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.5/Theme-Jade-v0.1.1.zip)） | 1 | 2 | — | 1 | 1 |
 
 首次使用默认选中 Jade。已有的自定义选择会保留。Longhorn 合集含第三方素材及截图提取图标，权利归各自权利人所有，不适用项目的 Apache-2.0 许可，再分发授权尚未核实。请只导入你信任且有权使用的文件。
 
@@ -21,7 +21,7 @@
 
 **素材包 → 主题管理** 可管理最多 64 个导入或关联的主题。选中后点击 **切换**，也可点 **使用 Jade**。移除非当前主题的记录会保留文件。下载和导入的媒体保存在 `%LOCALAPPDATA%\LonghornShell\Themes`。程序会先校验并复用已有的 4074 素材或缓存 ZIP。旧版下载目录里的 ZIP 手动导入一次即可。
 
-**素材包只在内容更新时更改版本号。** 每次发布 Shell 都会附上各主题最新版本。Longhorn Shell v0.1.4 随附 Longhorn 4074 v0.1.2 素材包。Jade 模板仍为 v0.1.1。
+**素材包只在内容更新时更改版本号。** 每次发布 Shell 都会附上各主题最新版本。Longhorn Shell v0.1.5 随附 Longhorn 4074 v0.1.2 素材包。Jade 模板仍为 v0.1.1。
 
 程序会识别通过校验的 v0.1.2 原版素材，包括关联文件夹中的素材，并跳过推荐。**暂不使用** 仅跳过这一次。勾选 **不再提示** 会为当前用户永久关闭推荐。需要时在 **素材包** 页勾选“使用其他素材包时，启动控制中心会推荐 Longhorn 4074”。离线时可手动导入。
 

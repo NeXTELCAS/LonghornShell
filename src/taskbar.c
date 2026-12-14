@@ -616,6 +616,7 @@ static void tasks_changed(void)
     tasks_refresh();
     taskbar_layout();
     taskbar_paint();
+    multimon_repaint_all();
 }
 
 static void task_click(int i)
@@ -990,9 +991,10 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if (hit != g_tb_hot) {
             g_tb_hot = hit;
             tip_hide();
+            if (hit < HIT_TASK || hit >= HIT_CELL) thumb_close();
             taskbar_paint();
             KillTimer(h, T_TIP);
-            if (hit >= 0) SetTimer(h, T_TIP, 600, NULL);
+            if (hit >= 0) SetTimer(h, T_TIP, (hit >= HIT_TASK && hit < HIT_CELL) ? 350 : 600, NULL);
         }
         return 0;
     }
@@ -1003,6 +1005,7 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_LBUTTONDOWN: {
         tip_hide();
+        thumb_close();
         int hit = taskbar_hit((short)LOWORD(lp), (short)HIWORD(lp));
         g_tb_press = hit;
         if (hit == HIT_START) {
@@ -1029,6 +1032,7 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     }
     case WM_RBUTTONUP: {
         tip_hide();
+        thumb_close();
         int hit = taskbar_hit((short)LOWORD(lp), (short)HIWORD(lp));
         POINT pt = { (short)LOWORD(lp), (short)HIWORD(lp) };
         ClientToScreen(h, &pt);
@@ -1078,7 +1082,13 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             else if (hit == HIT_DESKBTN) tip_show(tr(L"Desktops"), pt.x, r.top, TRUE);
             else if (hit >= HIT_TRAY && hit < HIT_TRAY + bar_count) tip_show(tray_name(bar_ids[hit-HIT_TRAY]), pt.x, r.top, TRUE);
             else if (hit >= HIT_CELL) tip_show(tr(CELL_TIP[hit - HIT_CELL]), pt.x, r.top, TRUE);
-            else if (hit >= HIT_TASK) tip_show(g_tasks[hit - HIT_TASK].title, pt.x, r.top, TRUE);
+            else if (hit >= HIT_TASK) {
+                Task *t = &g_tasks[hit - HIT_TASK];
+                if (!g_demo && t->h && reg_dword(L"TaskbarThumbnails", 1))
+                    thumb_show(t->h, t->title, &t->icon, r.left + t->x + t->w / 2, r.top);
+                else
+                    tip_show(t->title, pt.x, r.top, TRUE);
+            }
             break;
         }
         }
@@ -1120,6 +1130,11 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 if (cfg.frames) EnumWindows(tint_enum, 0); else frames_untint_all();
             }
             tray_sync_windows(cfg.control_icon);
+            if (reg_dword(L"LiveAuroraWallpaper", 0)) aurora_start(FALSE);
+            else aurora_stop();
+            chrome_sync();
+            multimon_sync_taskbars();
+            rss_start_fetch();
         }
         g_tb_hot = g_tb_press = -1;
         HWND host = FindWindowExW(HWND_MESSAGE, NULL, L"LonghornPortableExplorerHost", NULL);
@@ -1149,6 +1164,15 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_APP_EXPLORER:
         if (g_sm_open) sm_close();
         launch_explorer(NULL);
+        return 0;
+    case WM_APP_RUN:
+        if (g_sm_open) sm_close();
+        run4074_open();
+        return 0;
+    case WM_APP_SWITCHER:
+        if (g_sm_open) sm_close();
+        thumb_close();
+        switcher_step(wp ? -1 : 1);
         return 0;
     case WM_APP_START:
         if (menus_open() && !g_sm_open) menu_close_all();

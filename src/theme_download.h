@@ -3,7 +3,7 @@
 #include <winhttp.h>
 
 #define ORIGINAL_ZIP L"Theme-Longhorn-4074-v0.1.2.zip"
-#define ORIGINAL_PATH L"/NeXTELCAS/LonghornShell/releases/download/v0.1.4/" ORIGINAL_ZIP
+#define ORIGINAL_PATH L"/NeXTELCAS/LonghornShell/releases/download/v0.1.5/" ORIGINAL_ZIP
 #define PACK_REMIND L"RecommendLonghorn"
 #define OFFER_MESSAGE (WM_APP+201)
 #define FETCH_MESSAGE (WM_APP+202)
@@ -67,7 +67,7 @@ enum { FETCH_OK, FETCH_NETWORK, FETCH_BAD, FETCH_CANCEL, FETCH_DISK };
 static DWORD github_get(const wchar_t *path,BYTE *bytes,DWORD capacity,DWORD *length,HWND owner)
 {
     DWORD result=FETCH_NETWORK, status=0, cb=sizeof(status);
-    HINTERNET session=WinHttpOpen(L"LonghornShell/0.1.4",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+    HINTERNET session=WinHttpOpen(L"LonghornShell/0.1.5",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
         WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0);
     HINTERNET connection=NULL, request=NULL;
     if (!session) goto done;
