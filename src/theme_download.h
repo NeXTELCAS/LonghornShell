@@ -2,15 +2,15 @@
 #pragma once
 #include <winhttp.h>
 
-#define ORIGINAL_ZIP L"Theme-Longhorn-4074-v0.1.1.zip"
-#define ORIGINAL_PATH L"/NeXTELCAS/LonghornShell/releases/download/v0.1.2/" ORIGINAL_ZIP
+#define ORIGINAL_ZIP L"Theme-Longhorn-4074-v0.1.2.zip"
+#define ORIGINAL_PATH L"/NeXTELCAS/LonghornShell/releases/download/v0.1.4/" ORIGINAL_ZIP
 #define PACK_REMIND L"RecommendLonghorn"
 #define OFFER_MESSAGE (WM_APP+201)
 #define FETCH_MESSAGE (WM_APP+202)
 #define FETCH_PROGRESS (WM_APP+203)
-enum { ORIGINAL_BYTES=9921997, MEDIA_BYTES=10371432, MEDIA_COUNT=61 };
-static const char original_sha[]="0ba3e575f50afdf6f255ecb752f1f537d7baca2d73ce68ba0d0924168e64ebe3";
-static const char media_sha[]="9f96fb8264606f5d3833167a4c1c8fcffe1a5fcc78575172bec7a69347ac14d4";
+enum { ORIGINAL_BYTES=11269913, MEDIA_BYTES=11719021, MEDIA_COUNT=73 };
+static const char original_sha[]="0f3901c91aeeae766adefbd2991028cb020ca8526e8cd26d9e1a6e375a24d769";
+static const char media_sha[]="9f33ec184f193f64628c26863ec822dbb98e54198d2dbaedca28f81849cdbc73";
 
 static BOOL digest_matches(const BYTE *data,size_t size,const char *expected)
 {
@@ -24,14 +24,15 @@ static BOOL digest_matches(const BYTE *data,size_t size,const char *expected)
 static int compare_digest(const void *a,const void *b) { return memcmp(a,b,32); }
 
 /* ZIP imports rename pictures. Compare a sorted set of hashes, never a directory name.
-   The optional packs from 0.1.0 and 0.1.1 have the same 61 media files. */
+   v0.1.2 includes 24 wallpapers, 20 authentic 4074 slides, 12 monthly calendar photos, 12 icons and 5 sounds. */
 static BOOL original_pack(const ResourcePack *p)
 {
-    if (p->jade || p->nw!=24 || p->ns!=20 || p->ni!=12 || p->na!=5) return FALSE;
+    if (p->jade || p->nw!=24 || p->ns!=20 || p->nc!=12 || p->ni!=12 || p->na!=5) return FALSE;
     const wchar_t *paths[MEDIA_COUNT];
     int n=0;
     for (int i=0;i<p->nw;i++) paths[n++]=p->walls[i];
     for (int i=0;i<p->ns;i++) paths[n++]=p->slides[i];
+    for (int i=0;i<p->nc;i++) paths[n++]=p->calendar[i];
     for (size_t i=0;i<ARRAYSIZE(p->icons);i++) if (*p->icons[i]) paths[n++]=p->icons[i];
     for (size_t i=0;i<ARRAYSIZE(p->sounds);i++) if (*p->sounds[i]) paths[n++]=p->sounds[i];
     if (n!=MEDIA_COUNT) return FALSE;
@@ -66,7 +67,7 @@ enum { FETCH_OK, FETCH_NETWORK, FETCH_BAD, FETCH_CANCEL, FETCH_DISK };
 static DWORD github_get(const wchar_t *path,BYTE *bytes,DWORD capacity,DWORD *length,HWND owner)
 {
     DWORD result=FETCH_NETWORK, status=0, cb=sizeof(status);
-    HINTERNET session=WinHttpOpen(L"LonghornShell/0.1.3",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+    HINTERNET session=WinHttpOpen(L"LonghornShell/0.1.4",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
         WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0);
     HINTERNET connection=NULL, request=NULL;
     if (!session) goto done;

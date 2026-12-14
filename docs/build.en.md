@@ -11,11 +11,11 @@ python3 tools/audit.py
 (cd dist && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-The build embeds Jade and LICENSE in both EXEs. Verification checks the PE architecture, GUI subsystem, version, manifest and embedded data. Keep the version header in SHA256SUMS.txt for the updater. Append the optional 4074 ZIP checksum when publishing.
+The build embeds Jade and LICENSE in both EXEs. Verification checks the PE architecture, GUI subsystem, version, manifest and embedded data. Staging adds the 4074 ZIP checksum to SHA256SUMS.txt and keeps the version header the updater reads.
 
 Both architectures use **src/LonghornShell.ico**. The renderer in `src/artwork.h` uses native stock icons and draws the decorative backgrounds. No Windows disc or external art pack is needed.
 
-For a release, run `python3 tools/stage-release.py /path/to/Theme-Longhorn-4074-v0.1.1.zip dist/release` with a new output directory. Upload all five files. Keep both EXE names stable for the Latest links.
+For a release, run `python3 tools/stage-release.py /path/to/Theme-Longhorn-4074-v0.1.2.zip dist/release` with a new output directory. Upload all nine files with their original names so the homepage links and experimental component downloads work.
 
 ## Preview and manual checks
 
@@ -24,7 +24,7 @@ To render a sample desktop on Windows, run this in the project folder. The rende
 ```powershell
 .\dist\LonghornShell-x64.exe "/preview=$PWD\jade.bmp"
 # Optional pack / 可选素材包
-.\dist\LonghornShell-x64.exe "/pack=$PWD\Theme-Longhorn-4074-v0.1.1.zip" "/preview=$PWD\longhorn.bmp"
+.\dist\LonghornShell-x64.exe "/pack=$PWD\Theme-Longhorn-4074-v0.1.2.zip" "/preview=$PWD\longhorn.bmp"
 ```
 
 ### Repeatable Windows checks

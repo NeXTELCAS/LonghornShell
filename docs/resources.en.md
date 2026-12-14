@@ -8,22 +8,22 @@ Open **Longhorn Shell**. Switch languages in **Overview**. Selecting a pack leav
 
 ## Choose a pack
 
-| Pack | Wallpapers | Slides | Icons | Sounds |
-| --- | ---: | ---: | ---: | ---: |
-| [Theme-Longhorn-4074-v0.1.1.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.2/Theme-Longhorn-4074-v0.1.1.zip) | 24 | 20 | 12 | 5 |
-| Built-in Jade ([optional template ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.2/Theme-Jade-v0.1.1.zip)) | 1 | 2 | 1 | 1 |
+| Pack | Wallpapers | Slides | Monthly calendar images | Icons | Sounds |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Theme-Longhorn-4074-v0.1.2.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.4/Theme-Longhorn-4074-v0.1.2.zip) | 24 | 20 | 12 | 12 | 5 |
+| Built-in Jade ([optional template ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.4/Theme-Jade-v0.1.1.zip)) | 1 | 2 | — | 1 | 1 |
 
 Jade is the default on a fresh profile. Existing selections are preserved. The Longhorn collection includes third-party media and icons extracted from screenshots. Their owners retain their rights. Apache-2.0 excludes this collection, and redistribution permission has not been verified. Only import trusted files you have permission to use.
 
 ## Download the original 4074 pack
 
-Choose **Download** in the prompt or on the Resources page. The app checks the 9.5 MiB archive against its embedded SHA-256. Declining import keeps the verified ZIP.
+Choose **Download** in the prompt or on the Resources page. The app checks the 10.7 MiB archive against its embedded SHA-256. Declining import keeps the verified ZIP.
 
 **Resources → Theme manager** keeps up to 64 imported or linked themes. Select one and choose **Switch**, or choose **Use Jade**. Forgetting an inactive theme keeps its files. Downloads and imported media are stored in `%LOCALAPPDATA%\LonghornShell\Themes`. The app checks saved 4074 media or the cached ZIP before downloading. If you have an older ZIP in Downloads, import it once.
 
-**Pack versions change only when their content changes.** Each Shell release includes the current packs. Both v0.1.1 packs are unchanged in Shell v0.1.2. You can keep using your copies.
+**Pack versions change only when their content changes.** Each Shell release includes the current packs. Longhorn Shell v0.1.4 includes the v0.1.2 Longhorn 4074 pack. The Jade template remains at v0.1.1.
 
-The prompt skips the original 4074 files distributed with v0.1.0 and v0.1.1, including linked folders. **Not now** skips one launch. **Do not show again** disables the prompt for this Windows user. Re-enable **Recommend Longhorn 4074 on startup when another pack is active** under **Resources**. Manual import works offline.
+The prompt skips verified v0.1.2 media, including linked folders. **Not now** skips one launch. **Do not show again** disables the prompt for this Windows user. Re-enable **Recommend Longhorn 4074 on startup when another pack is active** under **Resources**. Manual import works offline.
 
 ## Import a pack in Longhorn Control
 
@@ -43,6 +43,7 @@ Jade/
   wallpapers/Tide.png
   sidebar/Dawn.png
   sidebar/Dusk.png
+  calendar/month-01.png
   icons/start.ico
   sounds/menu.wav
 ```
@@ -53,6 +54,7 @@ All subfolders are optional. To import just wallpapers, choose a folder of pictu
 | --- | --- |
 | `wallpapers` | Up to 40 JPG, JPEG or PNG files, up to 24 MiB each |
 | `sidebar` | Up to 20 pictures with the same limits. Linked folders use natural filename order. Recommended aspect ratio 5∶3 |
+| `calendar` | Use `month-01.png` through `month-12.png`. JPG also works. The filename determines the month |
 | `icons` | Square PNG or ICO up to 4 MiB. Linked folders prioritize PNG. ICO prefers a 64×64 square frame, then the smallest larger square frame, then the largest smaller one |
 | `sounds` | Standard PCM WAV, mono or stereo, 8 or 16 bit, up to 4 MiB |
 

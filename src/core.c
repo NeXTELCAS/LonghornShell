@@ -409,9 +409,10 @@ static BOOL window_of(HWND h, const wchar_t *exe)
    these among them; FindWindowEx does not.) */
 static HWND windows_start_open(HWND fg)
 {
+    BOOL old_win10 = win_build_number() < 18362;
     BOOL match = window_of(fg, L"StartMenuExperienceHost.exe") || window_of(fg, L"SearchHost.exe") ||
-                 (!is_win11() && (window_of(fg, L"ShellExperienceHost.exe") ||
-                                  window_of(fg, L"SearchApp.exe") || window_of(fg, L"SearchUI.exe")));
+                 (old_win10 && window_of(fg, L"ShellExperienceHost.exe")) ||
+                 (!is_win11() && (window_of(fg, L"SearchApp.exe") || window_of(fg, L"SearchUI.exe")));
     if (!match) return NULL;
     for (HWND h = FindWindowExW(NULL, NULL, L"Windows.UI.Core.CoreWindow", NULL); h;
          h = FindWindowExW(NULL, h, L"Windows.UI.Core.CoreWindow", NULL)) {
@@ -419,7 +420,7 @@ static HWND windows_start_open(HWND fg)
         if (!IsWindowVisible(h)) continue;
         if (SUCCEEDED(DwmGetWindowAttribute(h, 14 /* DWMWA_CLOAKED */, &cloaked, sizeof(cloaked))) && cloaked) continue;
         if (window_of(h, L"StartMenuExperienceHost.exe") ||
-            (!is_win11() && window_of(h, L"ShellExperienceHost.exe"))) return h;
+            (old_win10 && window_of(h, L"ShellExperienceHost.exe"))) return h;
     }
     return NULL;
 }

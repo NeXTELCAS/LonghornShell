@@ -413,6 +413,8 @@ static void tiles_repaint_kind(int tile)
 /* ---------------------------------------------------------------------------------------------------- flyout */
 static Canvas g_fly_cv;
 static int g_fly_y, g_cal_month, g_cal_year, g_fly_hot;
+static Img g_month_img[12];
+static BOOL g_month_tried[12];
 
 static void fly_paint(void)
 {
@@ -448,17 +450,15 @@ static void fly_paint(void)
     fill_rect(c, cx, cy + S(1), cw, ch, 0x60000000);
     fill_rrect(c, cx, cy, cw, ch, SF(3), 0xFFFFFFFF);
     /* 4074: every month has its own picture (cal-01 ... cal-12); the slide show is the fallback */
-    static Img month_img[12];
-    static BOOL month_tried[12];
     BOOL monthly = reg_dword(L"CalendarMonthPictures", 1) != 0;
-    if (monthly && !month_tried[g_cal_month]) {
+    if (monthly && !g_month_tried[g_cal_month]) {
         wchar_t n[16];
         _snwprintf(n, 16, L"cal-%02d", g_cal_month + 1);
-        img_load(n, &month_img[g_cal_month]);
-        month_tried[g_cal_month] = TRUE;
+        img_load(n, &g_month_img[g_cal_month]);
+        g_month_tried[g_cal_month] = TRUE;
     }
-    if (monthly && month_img[g_cal_month].px) {
-        Img *im = &month_img[g_cal_month];
+    if (monthly && g_month_img[g_cal_month].px) {
+        Img *im = &g_month_img[g_cal_month];
         draw_img(c, im, cx, cy, cw, S(110), 0, 0, im->w, im->h, 255);
     } else if (g_nslides) {
         Img *im = &g_slides[g_slide_at % g_nslides];
@@ -1230,6 +1230,7 @@ static void reload_slides(void)
     if (g_sb) KillTimer(g_sb,T_ANIM);
     g_slide_next=-1;
     g_slide_mix=0;
+    for (int i=0;i<12;i++) { img_free(&g_month_img[i]); g_month_tried[i]=FALSE; }
     for (int i=0;i<g_nslides;i++) img_free(&g_slides[i]);
     g_nslides = 0;
     for (int i=0;i<pack.ns;i++)
@@ -1240,6 +1241,7 @@ static void reload_slides(void)
         if (img_load(n, &g_slides[g_nslides])) g_nslides++;
     }
     g_slide_at = g_nslides ? (int)(GetTickCount() / 1000 % g_nslides) : 0;
+    if (g_fly && IsWindowVisible(g_fly)) fly_paint();
 }
 
 static void tiles_init(void)

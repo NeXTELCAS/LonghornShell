@@ -30,7 +30,7 @@ static int get_update(void)
     if (github_get(RELEASE_ROOT L"latest/download/SHA256SUMS.txt",(BYTE*)manifest,8192,&len,NULL)!=FETCH_OK) return 3;
     unsigned a,b,c;
     if (sscanf(manifest,"# LonghornShell %4u.%4u.%4u",&a,&b,&c)!=3) return 3;
-    if (!a && (b<1 || (b==1 && c<=3))) return 1;
+    if (!a && (b<1 || (b==1 && c<=4))) return 1;
     char *line=strchr(manifest,'\n');
     while (line) {
         line++;

@@ -24,8 +24,14 @@ keys = set(labels + [item for page in pages for item in page])
 for path in source.glob('*.[ch]'):
     keys.update(re.findall(r'\btr\(L"(.*?)"\)', path.read_text()))
 assert not keys - translations.keys(), sorted(keys - translations.keys())
-options = re.findall(r'\{L"(.*?)",L"(.*?)",L"(.*?)",[01]\}', (source/'control.c').read_text())
-assert len(options) == 27 and all(a and re.search('[一-龥]',b) for _,a,b in options)
+options = re.findall(
+    r'\{L"([^"]*)",L"([^"]*)",L"([^"]*)",\s*L"([^"]*)",\s*L"([^"]*)",'
+    r'[01],[013],(?:TRUE|FALSE)\}',
+    (source/'control.c').read_text(),
+)
+assert len(options) == 29 and len({key for key, *_ in options}) == len(options)
+assert all(en and help_en and re.search('[一-龥]', zh) and re.search('[一-龥]', help_zh)
+           for _, en, zh, help_en, help_zh in options)
 assert (root/'README.md').read_bytes() == (root/'README.zh-CN.md').read_bytes()
 guides = list(docs.glob('*.md'))
 for path in guides + list(root.glob('README*.md')):

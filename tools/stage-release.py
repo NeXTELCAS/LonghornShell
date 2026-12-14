@@ -19,11 +19,15 @@ if args.original.name != expected:
 for tool, params in [('verify.py', []), ('audit.py', [args.original])]:
     subprocess.run([sys.executable, root/'tools'/tool, *params], check=True)
 dist = root/'dist'
-manifest = (dist/'SHA256SUMS.txt').read_text()
+version, *checksums = (dist/'SHA256SUMS.txt').read_text().splitlines()
 args.output.mkdir(parents=True, exist_ok=False)
-for line in manifest.splitlines()[1:]:
+manifest = [version]
+for line in checksums:
     _, name = line.split('  ', 1)
-    shutil.copyfile(dist/name, args.output/name)
+    if name != expected:
+        shutil.copyfile(dist/name, args.output/name)
+        manifest.append(line)
 shutil.copyfile(args.original, args.output/expected)
 digest = hashlib.sha256((args.output/expected).read_bytes()).hexdigest()
-(args.output/'SHA256SUMS.txt').write_text(manifest + f'{digest}  {expected}\n')
+manifest.append(f'{digest}  {expected}')
+(args.output/'SHA256SUMS.txt').write_text('\n'.join(manifest) + '\n')

@@ -6,10 +6,10 @@ extern void jade_hash(const BYTE *,size_t,BYTE *);
 #define PACK_LIMIT (128u*1024*1024)
 static unsigned z16(const BYTE *p) { return p[0] | ((unsigned)p[1]<<8); }
 static unsigned z32(const BYTE *p) { return z16(p) | (z16(p+2)<<16); }
-static const wchar_t *const pack_dirs[]={L"wallpapers",L"sidebar",L"icons",L"sounds"};
+static const wchar_t *const pack_dirs[]={L"wallpapers",L"sidebar",L"icons",L"sounds",L"calendar"};
 
 typedef struct {
-    wchar_t root[MAX_PATH], files[88][MAX_PATH];
+    wchar_t root[MAX_PATH], files[128][MAX_PATH];
     int n;
 } PackStage;
 
@@ -17,7 +17,7 @@ static void stage_drop(PackStage *tmp)
 {
     if (!tmp->root[0]) return;
     while (tmp->n) DeleteFileW(tmp->files[--tmp->n]);
-    for (int i=0;i<4;i++) {
+    for (int i=0;i<(int)ARRAYSIZE(pack_dirs);i++) {
         wchar_t d[MAX_PATH];
         if (PathCombineW(d,tmp->root,pack_dirs[i])) RemoveDirectoryW(d);
     }
@@ -64,7 +64,7 @@ static BOOL stage_new(PackStage *tmp)
     if (!pack_base(dir) || FAILED(CoCreateGuid(&id)) || !StringFromGUID2(&id,suffix,48) ||
         !PathAppendW(dir,suffix) || !CreateDirectoryW(dir,NULL)) return FALSE;
     wcscpy(tmp->root,dir);
-    for (int i=0;i<4;i++)
+    for (int i=0;i<(int)ARRAYSIZE(pack_dirs);i++)
         if (!PathCombineW(path,dir,pack_dirs[i]) || !CreateDirectoryW(path,NULL)) return FALSE;
     return TRUE;
 }
@@ -78,8 +78,8 @@ static int zip_media(wchar_t *name,int *count,wchar_t *dest)
         *parent=0;
         wchar_t *dir=wcsrchr(name,L'/');
         dir=dir?dir+1:name;
-        for (kind=0;kind<4;kind++) if (!_wcsicmp(dir,pack_dirs[kind])) break;
-        if (kind==4) return -1;
+        for (kind=0;kind<(int)ARRAYSIZE(pack_dirs);kind++) if (!_wcsicmp(dir,pack_dirs[kind])) break;
+        if (kind==(int)ARRAYSIZE(pack_dirs)) return -1;
     }
     const wchar_t *ext=PathFindExtensionW(leaf);
     if (kind<2) {
@@ -88,6 +88,22 @@ static int zip_media(wchar_t *name,int *count,wchar_t *dest)
             (!_wcsicmp(ext,L".jpg") || !_wcsicmp(ext,L".jpeg"))?L"jpg":NULL;
         if (!suffix) return -1;
         _snwprintf(dest,64,L"%03d.%s",++count[kind],suffix);
+        return kind;
+    }
+    if (kind==4) {
+        const wchar_t *suffix=!_wcsicmp(ext,L".png")?L"png":
+            (!_wcsicmp(ext,L".jpg") || !_wcsicmp(ext,L".jpeg"))?L"jpg":NULL;
+        if (!suffix) return -1;
+        int m=0;
+        for (const wchar_t *q=leaf; *q; ++q) {
+            if (*q>=L'0' && *q<=L'9') { m=_wtoi(q); break; }
+        }
+        if (m>=1 && m<=12) {
+            _snwprintf(dest,64,L"month-%02d.%s",m,suffix);
+            return kind;
+        }
+        if (count[2]>=12) return -1;
+        _snwprintf(dest,64,L"month-%02d.%s",++count[2],suffix);
         return kind;
     }
     if (kind==2 && (_wcsicmp(ext,L".png")==0 || !_wcsicmp(ext,L".ico"))) {
@@ -116,7 +132,7 @@ static BOOL stage_unpack(PackStage *tmp,const BYTE *data,size_t len)
     unsigned num=z16(e+10);
     size_t cd=z32(e+16),pos=cd,total=0;
     if (!num || num>512 || z32(e+4) || z16(e+8)!=num || cd+z32(e+12)!=end || !stage_new(tmp)) return FALSE;
-    int count[2]={0};
+    int count[3]={0};
     for (unsigned i=0;i<num;i++) {
         if (pos+46>end || z32(data+pos)!=0x02014b50) return FALSE;
         const BYTE *p=data+pos;
@@ -133,7 +149,7 @@ static BOOL stage_unpack(PackStage *tmp,const BYTE *data,size_t len)
         if (!wcsncmp(name,L"__MACOSX/",9) || wcsstr(name,L"/._")) continue;
         int kind=zip_media(name,count,dest);
         if (kind<0) continue;
-        if (!size || size>(kind<2?24u:4u)*1024*1024 || (total+=size)>PACK_LIMIT ||
+        if (!size || size>(kind<2 || kind==4?24u:4u)*1024*1024 || (total+=size)>PACK_LIMIT ||
             tmp->n>=(int)ARRAYSIZE(tmp->files) || off+30>cd) return FALSE;
         const BYTE *local=data+off;
         size_t start=off+30+namesz+z16(local+28);
@@ -175,7 +191,7 @@ static BOOL pack_archive(ResourcePack *dst,const wchar_t *path,PackStage *tmp)
     BOOL ok=data && ReadFile(f,data,len.LowPart,&got,NULL) && got==len.LowPart;
     CloseHandle(f);
     if (ok) ok=stage_unpack(tmp,data,got) && pack_scan(dst,tmp->root,TRUE) &&
-        dst->nw+dst->ns+dst->ni+dst->na==tmp->n;
+        dst->nw+dst->ns+dst->nc+dst->ni+dst->na==tmp->n;
     free(data);
     return ok;
 }

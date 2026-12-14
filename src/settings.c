@@ -8,7 +8,7 @@
  * Part of LonghornShell.exe; included by main.c after explorer.c.
  */
 
-#define LH_SHELL_VERSION L"0.1.3"
+#define LH_SHELL_VERSION L"0.1.4"
 
 enum { SP_HOME, SP_SYSTEM, SP_DEVICES, SP_NETWORK, SP_APPEARANCE, SP_PROGRAMS, SP_USERS, SP_TIME, SP_GAMING, SP_ACCESS, SP_PRIVACY, SP_UPDATE, SP_SOUNDS, SP_ABOUT, SP_COUNT };
 
@@ -298,6 +298,9 @@ static void set_fact(const wchar_t *what, wchar_t *out, int n)
     static const wchar_t *const NT = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
     if (!wcscmp(what,L"resources")) {
         if (!pack.root[0]) str_copy(out,L"Built-in graphics",n);
+        else if (pack.nc) _snwprintf(out,n,L"%s  ·  %d wall%s, %d slide%s, %d cal, %d icon%s, %d sound%s",
+            pack.jade?L"Jade":L"Custom",pack.nw,pack.nw==1?L"":L"s",pack.ns,pack.ns==1?L"":L"s",
+            pack.nc,pack.ni,pack.ni==1?L"":L"s",pack.na,pack.na==1?L"":L"s");
         else _snwprintf(out,n,L"%s  ·  %d background%s, %d slide%s, %d icon%s, %d sound%s",
             pack.jade?L"Jade":L"Custom",pack.nw,pack.nw==1?L"":L"s",pack.ns,pack.ns==1?L"":L"s",
             pack.ni,pack.ni==1?L"":L"s",pack.na,pack.na==1?L"":L"s");

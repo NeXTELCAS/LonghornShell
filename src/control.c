@@ -1,4 +1,4 @@
-/* Independent portable control center (v0.1.3, left-right Jade layout with hover help & Experimental tab).
+/* Independent portable control center (v0.1.4, left-right Jade layout with hover help & Experimental tab).
    Only the Start button launches /start. */
 #define IDC_NAV 90
 #define BI(en,zh) (ui_zh ? L##zh : L##en)
@@ -113,7 +113,7 @@ static void set_resources(HWND owner,const wchar_t *action,const wchar_t *downlo
             goto done;
         }
         wchar_t prompt[800];
-        _snwprintf(prompt,ARRAYSIZE(prompt),tr(L"%s\n\nWallpapers: %d     Sidebar pictures: %d\nIcons: %d     Sounds: %d\n\n%s\nYour wallpaper will stay as it is. Use only trusted media."),source,next->nw,next->ns,next->ni,next->na,
+        _snwprintf(prompt,ARRAYSIZE(prompt),BI("%s\n\nWallpapers: %d     Sidebar slides: %d     Calendar photos: %d\nIcons: %d     Sounds: %d\n\n%s\nYour wallpaper will stay as it is. Use only trusted media.","%s\n\n壁纸：%d     侧边栏轮播图：%d     日历配图：%d\n图标：%d     音效：%d\n\n%s\n当前桌面壁纸保持不变。请仅使用可信来源素材。"),source,next->nw,next->ns,next->nc,next->ni,next->na,
             zip?tr(L"Keep a local copy of these resources and apply now?"):tr(L"Link this folder and apply now? Keep the folder in place."));
         if (MessageBoxW(owner,prompt,title,MB_YESNO|MB_ICONQUESTION)!=IDYES) goto done;
     } else {
@@ -363,8 +363,8 @@ static void hover_info(int id, const wchar_t **title, const wchar_t **desc, BOOL
         return;
     case 941:
         *title=BI("Download / Use Longhorn 4074 pack","下载 / 使用 Longhorn 4074 素材包");
-        *desc=BI("Downloads the verified 9.5 MiB Longhorn 4074 resource pack (24 wallpapers, 20 sidebar slides, 12 icons, 5 sounds) from GitHub or reuses your saved copy.",
-                 "从 GitHub 下载并校验 9.5 MiB 的 Longhorn 4074 素材包（含 24 张壁纸、20 张侧边栏轮播图、12 个图标与 5 个音效），若本地已缓存则直接切换。");
+        *desc=BI("Downloads the verified 10.7 MiB Longhorn 4074 v0.1.2 resource pack (24 wallpapers, 20 authentic 4074 slides, 12 Jan–Dec calendar photos, 12 icons, 5 sounds) from GitHub or reuses your saved copy.",
+                 "从 GitHub 下载并校验 10.7 MiB 的 Longhorn 4074 v0.1.2 素材包（含 24 张壁纸、20 张原版 4074 轮播图、12 张 1–12 月日历配图、12 个图标与 5 个音效），若本地已缓存则直接切换。");
         return;
     case 932:
         *title=BI("Import ZIP...","手动导入 ZIP...");
@@ -426,8 +426,13 @@ static void hover_info(int id, const wchar_t **title, const wchar_t **desc, BOOL
     case 983:
         *danger=TRUE;
         *title=BI("Replace LogonUI & System Components (VM ONLY)","替换 LogonUI 等系统组件（仅建议虚拟机）");
-        *desc=BI("CRITICAL RISK: Replacing System32\\LogonUI.exe requires Admin + TrustedInstaller rights, can crash Windows, and is reverted by Windows Update. Protected by 3 confirmations.",
-                 "极高风险：替换 System32\\LogonUI.exe 等受保护组件极易导致黑屏或系统崩溃，且更新后会自动还原。需通过 3 次确认并授予管理员及 TrustedInstaller 权限。");
+        *desc=BI("CRITICAL RISK: Automatically downloads LonghornLogonUI into %LOCALAPPDATA%\\LonghornShell\\Resources if missing, elevates via UAC, backs up LogonUI.exe to LogonUI.exe.bak, and replaces System32\\LogonUI.exe.",
+                 "极高风险：若本地缺少 LonghornLogonUI 组件会自动下载到 %LOCALAPPDATA%\\LonghornShell\\Resources，通过 UAC 提权接管并备份原版为 LogonUI.exe.bak 后替换 System32\\LogonUI.exe。");
+        return;
+    case 989:
+        *title=BI("Restore Original LogonUI","恢复原版 LogonUI");
+        *desc=BI("Elevates via UAC to restore the original Windows System32\\LogonUI.exe from LogonUI.exe.bak and verifies the restored file size.",
+                 "通过 UAC 提权从 System32\\LogonUI.exe.bak 还原 Windows 原版 LogonUI.exe，并校验文件大小确认恢复成功。");
         return;
     case 984:
         *title=BI("Safe 1:1 Welcome Screen Preview","安全预览 1:1 欢迎画面");
@@ -468,45 +473,152 @@ static BOOL is_process_admin(void)
 }
 
 static void control_sync(void);
-static BOOL exp_find_sibling(const wchar_t *base, const wchar_t *ext, wchar_t *out, size_t n)
+static ULONGLONG exp_file_size(const wchar_t *path)
 {
-    wchar_t dir[MAX_PATH]={0};
-    if (!GetModuleFileNameW(NULL,dir,MAX_PATH)) return FALSE;
-    wchar_t *sl=wcsrchr(dir,L'\\');
-    if (!sl) return FALSE;
-    *sl=0;
-    const wchar_t *arch=
-#if defined(_M_ARM64) || defined(__aarch64__)
-        L"arm64";
-#else
-        L"x64";
-#endif
-    _snwprintf(out,n,L"%s\\%s-%s.%s",dir,base,arch,ext);
-    out[n-1]=0;
-    if (GetFileAttributesW(out)!=INVALID_FILE_ATTRIBUTES) return TRUE;
-    _snwprintf(out,n,L"%s\\%s.%s",dir,base,ext);
-    out[n-1]=0;
-    return GetFileAttributesW(out)!=INVALID_FILE_ATTRIBUTES;
+    WIN32_FILE_ATTRIBUTE_DATA d;
+    if (!GetFileAttributesExW(path,GetFileExInfoStandard,&d) || (d.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY))
+        return 0;
+    return ((ULONGLONG)d.nFileSizeHigh<<32)|d.nFileSizeLow;
 }
 
-static BOOL exp_run_elevated_cmd(HWND owner, const wchar_t *cmdargs)
+static BOOL exp_logonui_paths(wchar_t *cur, size_t n1, wchar_t *bak, size_t n2)
 {
-    HINSTANCE r=ShellExecuteW(owner,L"runas",L"cmd.exe",cmdargs,NULL,SW_HIDE);
-    return (INT_PTR)r>32;
+    wchar_t sys[MAX_PATH]={0};
+    if (!GetSystemDirectoryW(sys,MAX_PATH)) return FALSE;
+    _snwprintf(cur,n1,L"%s\\LogonUI.exe",sys); cur[n1-1]=0;
+    _snwprintf(bak,n2,L"%s\\LogonUI.exe.bak",sys); bak[n2-1]=0;
+    return TRUE;
+}
+
+static BOOL exp_find_component(const wchar_t *base, const wchar_t *ext, wchar_t *out, size_t n)
+{
+    const wchar_t *arch=WIDEN(CPU_NAME);
+    wchar_t res[MAX_PATH]={0};
+    if (app_dir(L"Resources",res)) {
+        _snwprintf(out,n,L"%s\\%s-%s.%s",res,base,arch,ext); out[n-1]=0;
+        if (exp_file_size(out)>4096) return TRUE;
+        _snwprintf(out,n,L"%s\\%s.%s",res,base,ext); out[n-1]=0;
+        if (exp_file_size(out)>4096) return TRUE;
+    }
+    wchar_t dir[MAX_PATH]={0};
+    if (GetModuleFileNameW(NULL,dir,MAX_PATH)) {
+        wchar_t *sl=wcsrchr(dir,L'\\');
+        if (sl) {
+            *sl=0;
+            _snwprintf(out,n,L"%s\\%s-%s.%s",dir,base,arch,ext); out[n-1]=0;
+            if (exp_file_size(out)>4096) return TRUE;
+            _snwprintf(out,n,L"%s\\%s.%s",dir,base,ext); out[n-1]=0;
+            if (exp_file_size(out)>4096) return TRUE;
+        }
+    }
+    out[0]=0;
+    return FALSE;
+}
+
+static BOOL exp_ensure_component(HWND owner, const wchar_t *base, const wchar_t *ext, wchar_t *out, size_t n)
+{
+    const wchar_t *arch=WIDEN(CPU_NAME);
+    wchar_t res[MAX_PATH]={0}, dest[MAX_PATH]={0};
+    BOOL has_res=app_dir(L"Resources",res);
+    if (has_res) {
+        _snwprintf(dest,ARRAYSIZE(dest),L"%s\\%s-%s.%s",res,base,arch,ext);
+        dest[ARRAYSIZE(dest)-1]=0;
+        if (exp_file_size(dest)>4096) { str_copy(out,dest,n); return TRUE; }
+    }
+    wchar_t found[MAX_PATH]={0};
+    if (exp_find_component(base,ext,found,ARRAYSIZE(found))) {
+        if (has_res && CopyFileW(found,dest,FALSE)) { str_copy(out,dest,n); return TRUE; }
+        str_copy(out,found,n);
+        return TRUE;
+    }
+    if (!has_res) return FALSE;
+    /* Auto-download missing component from GitHub Releases into %LOCALAPPDATA%\LonghornShell\Resources */
+    control_log(BI("Component missing locally; auto-downloading into LocalAppData\\LonghornShell\\Resources...",
+                   "本地未找到组件，正在自动下载到 LocalAppData\\LonghornShell\\Resources..."));
+    HCURSOR old_cur=SetCursor(LoadCursorW(NULL,IDC_WAIT));
+    DWORD cap=16*1024*1024, got=0;
+    BYTE *buf=malloc(cap);
+    BOOL ok=FALSE;
+    if (buf) {
+        wchar_t url1[256], url2[256];
+        _snwprintf(url1,ARRAYSIZE(url1),RELEASE_ROOT L"download/v0.1.4/%s-%s.%s",base,arch,ext);
+        _snwprintf(url2,ARRAYSIZE(url2),RELEASE_ROOT L"latest/download/%s-%s.%s",base,arch,ext);
+        url1[ARRAYSIZE(url1)-1]=0; url2[ARRAYSIZE(url2)-1]=0;
+        DWORD r=github_get(url1,buf,cap,&got,NULL);
+        if (r!=FETCH_OK || got<=4096 || buf[0]!='M' || buf[1]!='Z') {
+            got=0;
+            r=github_get(url2,buf,cap,&got,NULL);
+        }
+        if (r==FETCH_OK && got>4096 && buf[0]=='M' && buf[1]=='Z') {
+            HANDLE f=CreateFileW(dest,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);
+            if (f!=INVALID_HANDLE_VALUE) {
+                DWORD wr=0;
+                ok=WriteFile(f,buf,got,&wr,NULL) && wr==got;
+                CloseHandle(f);
+                if (!ok) DeleteFileW(dest);
+            }
+        }
+        free(buf);
+    }
+    SetCursor(old_cur);
+    if (ok) {
+        str_copy(out,dest,n);
+        control_log(BI("Auto-downloaded experimental component into LocalAppData\\LonghornShell\\Resources.",
+                       "已自动下载实验性组件至 LocalAppData\\LonghornShell\\Resources。"));
+        return TRUE;
+    }
+    (void)owner;
+    control_log(BI("Auto-download failed. Place component in %LOCALAPPDATA%\\LonghornShell\\Resources or beside LonghornShell.exe.",
+                   "自动下载失败。请检查网络，或手动将组件放入 %LOCALAPPDATA%\\LonghornShell\\Resources。"));
+    return FALSE;
+}
+
+static BOOL exp_run_elevated_script(HWND owner, const char *script_utf8, DWORD *exit_code)
+{
+    if (exit_code) *exit_code=1;
+    wchar_t tmpdir[MAX_PATH]={0}, spath[MAX_PATH]={0};
+    if (!GetTempPathW(MAX_PATH,tmpdir)) return FALSE;
+    _snwprintf(spath,ARRAYSIZE(spath),L"%sLonghornShell-exp-%lu.cmd",tmpdir,(unsigned long)GetTickCount());
+    spath[ARRAYSIZE(spath)-1]=0;
+    HANDLE f=CreateFileW(spath,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);
+    if (f==INVALID_HANDLE_VALUE) return FALSE;
+    DWORD len=(DWORD)strlen(script_utf8), wr=0;
+    BOOL wrok=WriteFile(f,script_utf8,len,&wr,NULL) && wr==len;
+    CloseHandle(f);
+    if (!wrok) { DeleteFileW(spath); return FALSE; }
+    wchar_t params[MAX_PATH+32];
+    _snwprintf(params,ARRAYSIZE(params),L"/c \"%s\"",spath);
+    params[ARRAYSIZE(params)-1]=0;
+    SHELLEXECUTEINFOW sei={.cbSize=sizeof(sei),.fMask=SEE_MASK_NOCLOSEPROCESS|SEE_MASK_NOASYNC,
+        .hwnd=owner,.lpVerb=L"runas",.lpFile=L"cmd.exe",.lpParameters=params,.nShow=SW_HIDE};
+    if (!ShellExecuteExW(&sei)) {
+        DeleteFileW(spath);
+        return FALSE;
+    }
+    if (sei.hProcess) {
+        WaitForSingleObject(sei.hProcess,60000);
+        DWORD ec=1;
+        GetExitCodeProcess(sei.hProcess,&ec);
+        CloseHandle(sei.hProcess);
+        if (exit_code) *exit_code=ec;
+    }
+    DeleteFileW(spath);
+    return TRUE;
 }
 
 static void exp_credential_provider_action(HWND owner)
 {
     wchar_t dll[MAX_PATH]={0};
-    BOOL has_dll=exp_find_sibling(L"LonghornCredProvider",L"dll",dll,ARRAYSIZE(dll));
+    BOOL has_dll=exp_find_component(L"LonghornCredProvider",L"dll",dll,ARRAYSIZE(dll));
     BOOL admin=is_process_admin();
-    wchar_t msg[1500];
+    wchar_t msg[1600];
     _snwprintf(msg,ARRAYSIZE(msg),
         BI("Official Windows Credential Provider (Logon User Tile)\n\n"
            "Component file: %s\n"
            "Current process privilege: %s\n\n"
            "Required permissions:\n"
            "• Administrator (UAC) elevation to copy LonghornCredProvider.dll into C:\\Windows\\System32 and register COM CLSID {4074C0DE-2004-4074-9001-4C4843524544} under HKLM\\...\\Credential Providers.\n"
+           "• Missing files will be auto-downloaded into %LOCALAPPDATA%\\LonghornShell\\Resources.\n"
            "• Does NOT touch LogonUI.exe; safe to uninstall at any time.\n\n"
            "Click YES to install & register (triggers UAC)\n"
            "Click NO to uninstall & unregister (triggers UAC)\n"
@@ -515,34 +627,100 @@ static void exp_credential_provider_action(HWND owner)
            "组件文件：%s\n"
            "当前进程权限：%s\n\n"
            "需要授予的权限：\n"
-           "• 管理员权限 (UAC 提权)：将 LonghornCredProvider.dll 复制到 C:\\Windows\\System32 并通过 regsvr32 注册 CLSID {4074C0DE-2004-4074-9001-4C4843524544} 到 HKLM\\...\\Credential Providers。\n"
+           "• 管理员权限 (UAC 提权)：将 LonghornCredProvider.dll 复制到 C:\\Windows\\System32 并通过 regsvr32 注册 CLSID {4074C0DE-2004-4074-9001-4C4843524544}。\n"
+           "• 若本地缺失组件，将自动下载到 %LOCALAPPDATA%\\LonghornShell\\Resources。\n"
            "• 不修改 LogonUI.exe，随时可卸载还原。\n\n"
-           "点击【是】立即提权安装并注册磁贴\n"
+           "点击【是】自动获取组件并提权安装注册磁贴\n"
            "点击【否】提权卸载并注销磁贴\n"
            "点击【取消】不执行操作。"),
-        has_dll?dll:BI("Not found beside LonghornShell.exe (place LonghornCredProvider-*.dll in the same folder)","未在同目录找到 LonghornCredProvider-*.dll，请将它与主程序放在同一目录"),
+        has_dll?dll:BI("Will auto-download into %LOCALAPPDATA%\\LonghornShell\\Resources","未缓存（点击【是】将自动下载到 %LOCALAPPDATA%\\LonghornShell\\Resources）"),
         admin?BI("Administrator (Elevated)","管理员（已提权）"):BI("Standard User (asInvoker)","标准用户 (asInvoker，执行时将弹出 UAC)"));
     int ans=MessageBoxW(owner,msg,BI("Official Credential Provider","官方 Credential Provider 登录磁贴"),MB_YESNOCANCEL|MB_ICONINFORMATION|MB_DEFBUTTON3);
     if (ans==IDYES) {
-        if (!has_dll) {
-            MessageBoxW(owner,BI("LonghornCredProvider DLL was not found beside LonghornShell.exe.","未找到同目录下的 LonghornCredProvider DLL 文件。"),L"Longhorn",MB_ICONWARNING);
+        if (!exp_ensure_component(owner,L"LonghornCredProvider",L"dll",dll,ARRAYSIZE(dll))) {
+            MessageBoxW(owner,BI("Could not locate or auto-download LonghornCredProvider DLL. Check your internet connection or place it in %LOCALAPPDATA%\\LonghornShell\\Resources.","未能找到或自动下载 LonghornCredProvider DLL，请检查网络或将其放入 %LOCALAPPDATA%\\LonghornShell\\Resources。"),L"Longhorn",MB_ICONWARNING);
             return;
         }
-        wchar_t cmd[1024];
-        _snwprintf(cmd,ARRAYSIZE(cmd),L"/c copy /Y \"%s\" \"%%SystemRoot%%\\System32\\LonghornCredProvider.dll\" && regsvr32 /s \"%%SystemRoot%%\\System32\\LonghornCredProvider.dll\"",dll);
-        if (exp_run_elevated_cmd(owner,cmd)) {
+        char dll_u8[MAX_PATH*3]={0}, script[1536];
+        WideCharToMultiByte(CP_UTF8,0,dll,-1,dll_u8,sizeof(dll_u8),NULL,NULL);
+        _snprintf(script,sizeof(script),
+            "@echo off\r\nchcp 65001 >nul\r\n"
+            "copy /Y \"%s\" \"%%SystemRoot%%\\System32\\LonghornCredProvider.dll\" >nul 2>&1\r\n"
+            "if errorlevel 1 exit /b 21\r\n"
+            "regsvr32 /s \"%%SystemRoot%%\\System32\\LonghornCredProvider.dll\"\r\n"
+            "exit /b %%errorlevel%%\r\n",dll_u8);
+        script[sizeof(script)-1]=0;
+        DWORD ec=1;
+        if (exp_run_elevated_script(owner,script,&ec) && ec==0) {
             reg_set_dword(L"ExperimentalCredProvider",1);
             control_sync();
-            control_log(BI("Triggered elevated install & registration of LonghornCredProvider.dll.","已发起提权安装并注册官方 LonghornCredProvider.dll（锁屏即可看到 Longhorn 4074 磁贴）。"));
+            control_log(BI("Installed & registered LonghornCredProvider.dll successfully.","已成功提权安装并注册官方 LonghornCredProvider.dll。"));
+            MessageBoxW(owner,BI("LonghornCredProvider.dll installed and registered. Lock Windows (Win+L) to see the tile.","LonghornCredProvider.dll 已安装并注册成功，按 Win+L 锁屏即可看到磁贴。"),L"Longhorn",MB_ICONINFORMATION);
         } else {
-            control_log(BI("UAC elevation was cancelled for Credential Provider install.","已取消 Credential Provider 的 UAC 提权安装。"));
+            control_log(BI("Credential Provider installation failed or UAC was cancelled.","Credential Provider 安装失败或已取消 UAC 提权。"));
         }
     } else if (ans==IDNO) {
-        if (exp_run_elevated_cmd(owner,L"/c regsvr32 /u /s \"%SystemRoot%\\System32\\LonghornCredProvider.dll\" & del /F /Q \"%SystemRoot%\\System32\\LonghornCredProvider.dll\"")) {
+        DWORD ec=1;
+        const char *script="@echo off\r\nchcp 65001 >nul\r\n"
+            "regsvr32 /u /s \"%SystemRoot%\\System32\\LonghornCredProvider.dll\"\r\n"
+            "del /F /Q \"%SystemRoot%\\System32\\LonghornCredProvider.dll\" >nul 2>&1\r\n"
+            "exit /b 0\r\n";
+        if (exp_run_elevated_script(owner,script,&ec) && ec==0) {
             reg_set_dword(L"ExperimentalCredProvider",0);
             control_sync();
-            control_log(BI("Triggered elevated uninstall of LonghornCredProvider.dll.","已发起提权卸载 LonghornCredProvider.dll。"));
+            control_log(BI("Uninstalled LonghornCredProvider.dll successfully.","已成功卸载 LonghornCredProvider.dll。"));
         }
+    }
+}
+
+static void exp_logonui_restore(HWND owner)
+{
+    wchar_t cur[MAX_PATH]={0}, bak[MAX_PATH]={0};
+    if (!exp_logonui_paths(cur,ARRAYSIZE(cur),bak,ARRAYSIZE(bak))) return;
+    ULONGLONG bak_sz=exp_file_size(bak);
+    if (bak_sz<4096) {
+        MessageBoxW(owner,
+            BI("No backup file (C:\\Windows\\System32\\LogonUI.exe.bak) was found.\n\nIf Windows still uses the original LogonUI.exe, no restore is needed. Otherwise run 'sfc /scannow' from an elevated prompt.",
+               "未找到原版备份文件（C:\\Windows\\System32\\LogonUI.exe.bak）。\n\n如果当前尚未替换则无需恢复；若曾手动替换且无备份，请在管理员命令行运行 sfc /scannow 修复。"),
+            BI("Restore Original LogonUI","恢复原版 LogonUI"),MB_ICONINFORMATION);
+        return;
+    }
+    if (MessageBoxW(owner,
+        BI("Restore original Windows C:\\Windows\\System32\\LogonUI.exe from LogonUI.exe.bak?\n\nThis requires Administrator (UAC) elevation.",
+           "确认从 C:\\Windows\\System32\\LogonUI.exe.bak 恢复 Windows 原版 LogonUI.exe 吗？\n\n该操作需要管理员 (UAC) 提权。"),
+        BI("Restore Original LogonUI","恢复原版 LogonUI"),MB_YESNO|MB_ICONQUESTION)!=IDYES) return;
+    const char *script=
+        "@echo off\r\nchcp 65001 >nul\r\n"
+        "set \"SYS=%SystemRoot%\\System32\"\r\n"
+        "if not exist \"%SYS%\\LogonUI.exe.bak\" exit /b 12\r\n"
+        "takeown /f \"%SYS%\\LogonUI.exe\" /a >nul 2>&1\r\n"
+        "if errorlevel 1 takeown /f \"%SYS%\\LogonUI.exe\" >nul 2>&1\r\n"
+        "icacls \"%SYS%\\LogonUI.exe\" /grant *S-1-5-32-544:F >nul 2>&1\r\n"
+        "del /F /Q \"%SYS%\\LogonUI.exe.old\" >nul 2>&1\r\n"
+        "ren \"%SYS%\\LogonUI.exe\" \"LogonUI.exe.old\" >nul 2>&1\r\n"
+        "copy /Y \"%SYS%\\LogonUI.exe.bak\" \"%SYS%\\LogonUI.exe\" >nul 2>&1\r\n"
+        "if errorlevel 1 exit /b 13\r\n"
+        "del /F /Q \"%SYS%\\LogonUI.exe.old\" >nul 2>&1\r\n"
+        "exit /b 0\r\n";
+    DWORD ec=1;
+    if (!exp_run_elevated_script(owner,script,&ec)) {
+        control_log(BI("UAC elevation was cancelled for LogonUI restore.","已取消恢复原版 LogonUI 的 UAC 提权。"));
+        return;
+    }
+    ULONGLONG new_sz=exp_file_size(cur);
+    if (ec==0 && new_sz==bak_sz) {
+        reg_set_dword(L"ExperimentalLogonUI",0);
+        control_sync();
+        control_log(BI("Restored original C:\\Windows\\System32\\LogonUI.exe successfully.","已成功还原原版 C:\\Windows\\System32\\LogonUI.exe（大小校验一致）。"));
+        MessageBoxW(owner,
+            BI("Original Windows LogonUI.exe has been restored and verified.","已成功恢复并校验 Windows 原版 LogonUI.exe。"),
+            BI("Restore Original LogonUI","恢复原版 LogonUI"),MB_ICONINFORMATION);
+    } else {
+        control_log(BI("Failed to restore LogonUI.exe. Check UAC / TrustedInstaller permissions.","恢复原版 LogonUI.exe 失败，请检查管理员权限或尝试以管理员运行 sfc /scannow。"));
+        MessageBoxW(owner,
+            BI("Could not restore LogonUI.exe (file size mismatch or permission denied). Try running from an elevated prompt.",
+               "未能恢复 LogonUI.exe（权限不足或文件大小校验未通过），请检查 UAC 授权或在管理员命令行手动还原 LogonUI.exe.bak。"),
+            BI("Restore Original LogonUI","恢复原版 LogonUI"),MB_ICONWARNING);
     }
 }
 
@@ -588,50 +766,60 @@ static void exp_logonui_action(HWND owner)
         return;
     }
 
-    /* All 3 confirmations passed -> explain exact permissions & offer real elevated replace/restore */
+    /* Ensure replacement binary exists (auto-download to %LOCALAPPDATA%\LonghornShell\Resources if missing) */
     wchar_t lui[MAX_PATH]={0};
-    BOOL has_lui=exp_find_sibling(L"LonghornLogonUI",L"exe",lui,ARRAYSIZE(lui));
-    wchar_t info[1500];
-    _snwprintf(info,ARRAYSIZE(info),
-        BI("3/3 Confirmations Completed — Required Permissions & Action\n\n"
-           "Replacement binary: %s\n"
-           "Permissions required:\n"
-           "1. Administrator (UAC) elevation.\n"
-           "2. Take ownership & full control from TrustedInstaller (takeown + icacls *S-1-5-32-544:F) on C:\\Windows\\System32\\LogonUI.exe.\n"
-           "3. Automatic backup: original LogonUI.exe will be saved to LogonUI.exe.bak (pressing Esc on the new screen hands off safely to LogonUI.exe.bak).\n\n"
-           "Click YES to replace System32\\LogonUI.exe now (triggers UAC)\n"
-           "Click NO to restore original LogonUI.exe.bak -> LogonUI.exe\n"
-           "Click CANCEL to abort.",
-           "已通过全部 3 次确认 — 所需权限与执行选择\n\n"
-           "替换组件文件：%s\n"
-           "需要授予的权限：\n"
-           "1. 管理员权限 (UAC 提权)。\n"
-           "2. 接管 TrustedInstaller 所有权与完全控制权限（对 System32\\LogonUI.exe 执行 takeown + icacls *S-1-5-32-544:F）。\n"
-           "3. 自动备份原版为 LogonUI.exe.bak（新锁屏按 Esc 或提交将安全转交原版完成登录，防止虚拟机锁死）。\n\n"
-           "点击【是】立即提权接管权限并替换 System32\\LogonUI.exe\n"
-           "点击【否】提权从 LogonUI.exe.bak 还原原版 LogonUI.exe\n"
-           "点击【取消】放弃操作。"),
-        has_lui?lui:BI("Not found beside LonghornShell.exe (place LonghornLogonUI-*.exe in the same folder)","未在同目录找到 LonghornLogonUI-*.exe，请将它与主程序放在同一目录"));
-    int act=MessageBoxW(owner,info,BI("LogonUI Replacement — Permissions & Execute","替换 LogonUI — 权限确认与执行"),MB_YESNOCANCEL|MB_ICONEXCLAMATION|MB_DEFBUTTON3);
-    if (act==IDYES) {
-        if (!has_lui) {
-            MessageBoxW(owner,BI("LonghornLogonUI EXE was not found beside LonghornShell.exe.","未找到同目录下的 LonghornLogonUI EXE 文件。"),L"Longhorn",MB_ICONWARNING);
-            return;
-        }
-        wchar_t cmd[1400];
-        _snwprintf(cmd,ARRAYSIZE(cmd),
-            L"/c takeown /f \"%%SystemRoot%%\\System32\\LogonUI.exe\" && icacls \"%%SystemRoot%%\\System32\\LogonUI.exe\" /grant *S-1-5-32-544:F && (if not exist \"%%SystemRoot%%\\System32\\LogonUI.exe.bak\" copy /Y \"%%SystemRoot%%\\System32\\LogonUI.exe\" \"%%SystemRoot%%\\System32\\LogonUI.exe.bak\") && copy /Y \"%s\" \"%%SystemRoot%%\\System32\\LogonUI.exe\"",lui);
-        if (exp_run_elevated_cmd(owner,cmd)) {
-            reg_set_dword(L"ExperimentalLogonUI",1);
-            control_log(BI("Triggered elevated LogonUI.exe backup & replacement (lock screen with Win+L to test).","已发起提权接管并替换 System32\\LogonUI.exe（原版已备份为 LogonUI.exe.bak，按 Win+L 可测试）。"));
-        } else {
-            control_log(BI("UAC elevation was cancelled for LogonUI replacement.","已取消 LogonUI 替换的 UAC 提权。"));
-        }
-    } else if (act==IDNO) {
-        if (exp_run_elevated_cmd(owner,L"/c if exist \"%SystemRoot%\\System32\\LogonUI.exe.bak\" copy /Y \"%SystemRoot%\\System32\\LogonUI.exe.bak\" \"%SystemRoot%\\System32\\LogonUI.exe\"")) {
-            reg_set_dword(L"ExperimentalLogonUI",0);
-            control_log(BI("Triggered elevated restore of original LogonUI.exe from LogonUI.exe.bak.","已发起提权从 LogonUI.exe.bak 还原原版 LogonUI.exe。"));
-        }
+    if (!exp_ensure_component(owner,L"LonghornLogonUI",L"exe",lui,ARRAYSIZE(lui))) {
+        MessageBoxW(owner,
+            BI("Could not find or auto-download LonghornLogonUI for this architecture.\n\nCheck your internet connection, or place LonghornLogonUI-" CPU_NAME ".exe into %LOCALAPPDATA%\\LonghornShell\\Resources.",
+               "未在本地找到且未能自动下载适用于当前架构的 LonghornLogonUI 组件。\n\n请检查网络连接，或手动将 LonghornLogonUI-" CPU_NAME ".exe 放入 %LOCALAPPDATA%\\LonghornShell\\Resources。"),
+            L"Longhorn",MB_ICONWARNING);
+        return;
+    }
+    ULONGLONG src_sz=exp_file_size(lui);
+    wchar_t cur[MAX_PATH]={0}, bak[MAX_PATH]={0};
+    if (!exp_logonui_paths(cur,ARRAYSIZE(cur),bak,ARRAYSIZE(bak))) return;
+
+    char lui_u8[MAX_PATH*3]={0}, script[2048];
+    WideCharToMultiByte(CP_UTF8,0,lui,-1,lui_u8,sizeof(lui_u8),NULL,NULL);
+    _snprintf(script,sizeof(script),
+        "@echo off\r\nchcp 65001 >nul\r\n"
+        "set \"SYS=%%SystemRoot%%\\System32\"\r\n"
+        "takeown /f \"%%SYS%%\\LogonUI.exe\" /a >nul 2>&1\r\n"
+        "if errorlevel 1 takeown /f \"%%SYS%%\\LogonUI.exe\" >nul 2>&1\r\n"
+        "icacls \"%%SYS%%\\LogonUI.exe\" /grant *S-1-5-32-544:F >nul 2>&1\r\n"
+        "if not exist \"%%SYS%%\\LogonUI.exe.bak\" (\r\n"
+        "  ren \"%%SYS%%\\LogonUI.exe\" \"LogonUI.exe.bak\" >nul 2>&1\r\n"
+        "  if errorlevel 1 copy /Y \"%%SYS%%\\LogonUI.exe\" \"%%SYS%%\\LogonUI.exe.bak\" >nul 2>&1\r\n"
+        ") else (\r\n"
+        "  del /F /Q \"%%SYS%%\\LogonUI.exe.old\" >nul 2>&1\r\n"
+        "  ren \"%%SYS%%\\LogonUI.exe\" \"LogonUI.exe.old\" >nul 2>&1\r\n"
+        ")\r\n"
+        "copy /Y \"%s\" \"%%SYS%%\\LogonUI.exe\" >nul 2>&1\r\n"
+        "if errorlevel 1 exit /b 11\r\n"
+        "del /F /Q \"%%SYS%%\\LogonUI.exe.old\" >nul 2>&1\r\n"
+        "exit /b 0\r\n",lui_u8);
+    script[sizeof(script)-1]=0;
+
+    DWORD ec=1;
+    if (!exp_run_elevated_script(owner,script,&ec)) {
+        control_log(BI("UAC elevation was cancelled for LogonUI replacement.","已取消 LogonUI 替换的 UAC 提权。"));
+        return;
+    }
+    ULONGLONG dst_sz=exp_file_size(cur), bak_sz=exp_file_size(bak);
+    if (ec==0 && dst_sz==src_sz && bak_sz>4096) {
+        reg_set_dword(L"ExperimentalLogonUI",1);
+        control_sync();
+        control_log(BI("Replaced C:\\Windows\\System32\\LogonUI.exe and verified backup LogonUI.exe.bak.","已提权接管并成功替换 System32\\LogonUI.exe（原版已备份为 LogonUI.exe.bak，按 Win+L 可测试）。"));
+        MessageBoxW(owner,
+            BI("System32\\LogonUI.exe has been replaced and verified!\n\nOriginal backup: C:\\Windows\\System32\\LogonUI.exe.bak\nPress Win+L to test (press Esc on the Longhorn screen to hand off to Windows sign-in). Use 'Restore Original LogonUI' anytime to revert.",
+               "System32\\LogonUI.exe 已提权替换并校验成功！\n\n原版备份：C:\\Windows\\System32\\LogonUI.exe.bak\n现在可以按 Win+L 测试锁屏（在 Longhorn 登录画面按 Esc 或点击按钮可无缝转交原版完成解锁）。随时可点击旁边的“恢复原版 LogonUI”还原。"),
+            BI("LogonUI Replaced","LogonUI 替换成功"),MB_ICONINFORMATION);
+    } else {
+        control_log(BI("LogonUI replacement failed (permission denied or antivirus/file protection blocked write).","替换 LogonUI.exe 失败（可能被权限、文件占用或安全软件拦截）。"));
+        MessageBoxW(owner,
+            BI("Could not replace C:\\Windows\\System32\\LogonUI.exe.\n\nMake sure you accepted the UAC prompt and that no security software is blocking TrustedInstaller ownership changes.",
+               "未能替换 C:\\Windows\\System32\\LogonUI.exe。\n\n请确认已在 UAC 弹窗点击“是”授权管理员权限，且未被安全软件拦截对 System32 文件的写入。"),
+            BI("LogonUI Replacement Failed","替换 LogonUI 失败"),MB_ICONERROR);
     }
 }
 
@@ -682,9 +870,9 @@ static void control_sync(void)
     wchar_t os[160], s[256], pinfo[300], uinfo[300];
     control_os_info(os,ARRAYSIZE(os));
     SetDlgItemTextW(g_hwnd,905,os);
-    if (ui_zh) _snwprintf(s,256,L"%s  ·  %d 张壁纸，%d 张轮播图，%d 个图标，%d 个音效",pack.jade?L"Jade":pack.root[0]?L"自定义":L"内置图形",pack.nw,pack.ns,pack.ni,pack.na);
+    if (ui_zh) _snwprintf(s,256,L"%s  ·  %d 壁纸，%d 轮播，%d 日历，%d 图标，%d 音效",pack.jade?L"Jade":pack.root[0]?L"自定义":L"内置图形",pack.nw,pack.ns,pack.nc,pack.ni,pack.na);
     else set_fact(L"resources",s,256);
-    if (using_original) wcscpy(s,BI("Longhorn 4074  ·  24 backgrounds, 20 slides, 12 icons, 5 sounds","Longhorn 4074  ·  24 张壁纸，20 张轮播图，12 个图标，5 个音效"));
+    if (using_original) wcscpy(s,BI("Longhorn 4074 v0.1.2  ·  24 walls, 20 slides, 12 calendar, 12 icons, 5 sounds","Longhorn 4074 v0.1.2  ·  24 壁纸，20 轮播，12 日历，12 图标，5 音效"));
     _snwprintf(pinfo,ARRAYSIZE(pinfo),BI("Resources: %s","当前素材：%s"),s);
     SetDlgItemTextW(g_hwnd,906,pinfo);
     SetDlgItemTextW(g_hwnd,931,s);
@@ -698,9 +886,13 @@ static void control_sync(void)
     CheckDlgButton(g_hwnd,971,reg_dword(L"AutoUpdate",0)?BST_CHECKED:BST_UNCHECKED);
     CheckDlgButton(g_hwnd,980,reg_dword(L"KeepPins",1)?BST_CHECKED:BST_UNCHECKED);
     CheckDlgButton(g_hwnd,981,reg_dword(L"ExperimentalCredProvider",0)?BST_CHECKED:BST_UNCHECKED);
-    SetDlgItemTextW(g_hwnd,996,is_process_admin()?
-        BI("Current privilege: Administrator (UAC elevated) · TrustedInstaller still required for System32\\LogonUI.exe.",
-           "当前权限：管理员 (已提权) · 替换 System32\\LogonUI.exe 仍需接管 TrustedInstaller 权限。"):
+    wchar_t cur_lui[MAX_PATH]={0}, bak_lui[MAX_PATH]={0};
+    BOOL has_bak=exp_logonui_paths(cur_lui,ARRAYSIZE(cur_lui),bak_lui,ARRAYSIZE(bak_lui)) && exp_file_size(bak_lui)>4096;
+    SetDlgItemTextW(g_hwnd,996,has_bak?
+        BI("Backup detected: System32\\LogonUI.exe.bak exists · Click 'Restore Original LogonUI' anytime to revert.",
+           "检测到原版备份：System32\\LogonUI.exe.bak 已存在 · 随时可点击“恢复原版 LogonUI”一键还原。"):is_process_admin()?
+        BI("Current privilege: Administrator (UAC elevated) · Components auto-cache in %LOCALAPPDATA%\\LonghornShell\\Resources.",
+           "当前权限：管理员 (已提权) · 实验组件自动缓存至 %LOCALAPPDATA%\\LonghornShell\\Resources。"):
         BI("Current privilege: Standard User (asInvoker) · No system files modified.",
            "当前权限：标准用户 (asInvoker) · 尚未修改任何系统文件。"));
     DWORD mode=reg_dword(L"TaskGrouping",3);
@@ -736,7 +928,7 @@ static void control_layout(void)
         BI("Experimental","实验性")
     };
     for (int i=0;i<TAB_COUNT;i++) add(-1,IDC_NAV+i,tabs[i],JADE_TAB,10,14+i*46,144,40);
-    add(-1,940,BI("v0.1.3 · Portable\nChanges auto-save","v0.1.3 · 免安装便携版\n更改自动保存"),0,14,454,136,34);
+    add(-1,940,BI("v0.1.4 · Portable\nChanges auto-save","v0.1.4 · 免安装便携版\n更改自动保存"),0,14,454,136,34);
     add(-1,IDCANCEL,BI("Close","关闭"),JADE_PUSH,14,496,136,32);
 
     /* ---- Tab 0: Overview (x: 178..746, w: 568) ---- */
@@ -811,7 +1003,7 @@ static void control_layout(void)
 
     /* ---- Tab 2: Resources & themes ---- */
     group(2,178,12,568,198,BI("Longhorn 4074  ·  Recommended pack","Longhorn 4074  ·  推荐原版素材包"));
-    add(2,936,BI("For study and research only. Rights belong to Microsoft and other owners. Redistribution permission is unverified. Download from GitHub (9.5 MiB) or import a local ZIP.","仅供学习与研究使用。素材归微软及其他权利人所有，未核实再分发授权。可从 GitHub 下载（9.5 MiB），也可导入已下载的 ZIP。"),0,192,34,540,44);
+    add(2,936,BI("For study and research only. Rights belong to Microsoft and other owners. Redistribution permission is unverified. Download from GitHub (10.7 MiB, v0.1.2) or import a local ZIP.","仅供学习与研究使用。素材归微软及其他权利人所有，未核实再分发授权。可从 GitHub 下载（10.7 MiB，v0.1.2），也可导入已下载的 ZIP。"),0,192,34,540,44);
     add(2,941,L"",JADE_PUSH,192,84,174,30);
     add(2,932,BI("Import ZIP...","手动导入 ZIP..."),JADE_PUSH,376,84,172,30);
     add(2,933,BI("Link folder...","关联文件夹..."),JADE_PUSH,558,84,174,30);
@@ -864,8 +1056,9 @@ static void control_layout(void)
                  "建议在虚拟机运行 · 极高风险：替换系统登录组件极易导致崩溃与黑屏"),0,192,266,540,20);
     add(4,995,BI("1:1 lockscreen & logon replication replaces C:\\Windows\\System32\\LogonUI.exe and related components. Requires Administrator + TrustedInstaller ownership, and Windows Updates automatically revert it.",
                  "实现 1:1 复刻原生锁屏/登录需要替换 C:\\Windows\\System32\\LogonUI.exe 等受保护系统组件。需授予管理员及 TrustedInstaller 权限，且 Windows 更新后会被自动还原。"),0,192,290,540,58);
-    add(4,983,BI("Replace LogonUI Components (VM Recommended)","替换 LogonUI 等组件（建议在虚拟机运行）"),JADE_DANGER,192,356,312,34);
-    add(4,984,BI("Safe 1:1 Welcome Preview","安全预览 1:1 欢迎画面"),JADE_PUSH,514,356,218,34);
+    add(4,983,BI("Replace LogonUI (VM)","替换 LogonUI（虚拟机）"),JADE_DANGER,192,356,196,34);
+    add(4,989,BI("Restore Original LogonUI","恢复原版 LogonUI"),JADE_PUSH,396,356,168,34);
+    add(4,984,BI("Safe 1:1 Preview","安全预览 1:1"),JADE_PUSH,572,356,160,34);
     add(4,996,L"",0,192,400,540,34);
 
     control_sync(); select_page(g_cur_tab);
@@ -982,7 +1175,7 @@ static void recommend_pack(void)
 {
     if (using_original || !reg_dword(PACK_REMIND,1) || g_demo || g_shotdir[0]) return;
     TASKDIALOG_BUTTON buttons[]={
-        {960,has_local_original()?BI("Use saved 4074","使用本地 4074"):BI("Download (9.5 MiB)","下载（9.5 MiB）")},
+        {960,has_local_original()?BI("Use saved 4074","使用本地 4074"):BI("Download (10.7 MiB)","下载（10.7 MiB）")},
         {961,BI("Import ZIP...","手动导入 ZIP...")},
         {IDCANCEL,BI("Not now","暂不使用")}
     };
@@ -1136,9 +1329,10 @@ static LRESULT CALLBACK control_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp)
         if (id==982) { exp_credential_provider_action(h); return 0; }
         if (id==986) { launch(L"ms-settings:lockscreen",NULL); return 0; }
         if (id==983) { exp_logonui_action(h); return 0; }
+        if (id==989) { exp_logonui_restore(h); return 0; }
         if (id==984) {
             wchar_t lui[MAX_PATH]={0};
-            if (exp_find_sibling(L"LonghornLogonUI",L"exe",lui,ARRAYSIZE(lui))) launch(lui,L"/preview");
+            if (exp_find_component(L"LonghornLogonUI",L"exe",lui,ARRAYSIZE(lui))) launch(lui,L"/preview");
             else control_preview(0);
             return 0;
         }
@@ -1214,7 +1408,7 @@ static int control_main(void)
     if (!g_hwnd) return 1;
     g_rim=CreateWindowExW(WS_EX_LAYERED|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,L"LonghornControlRim",L"",WS_POPUP,0,0,1,1,g_hwnd,NULL,g_inst,NULL);
     if (!g_rim) return 1;
-    control_log(BI("Longhorn Control v0.1.3 ready. Click Start Longhorn to switch desktops.","Longhorn 控制中心 v0.1.3 已就绪。点击“启动 Longhorn”才会切换桌面。"));
+    control_log(BI("Longhorn Control v0.1.4 ready. Click Start Longhorn to switch desktops.","Longhorn 控制中心 v0.1.4 已就绪。点击“启动 Longhorn”才会切换桌面。"));
     control_size(NULL,lh_dpi_window(g_hwnd));
     ShowWindow(g_hwnd,SW_SHOW); jade_rim(TRUE); SetTimer(g_hwnd,1,1200,NULL);
     if (reg_dword(L"AutoUpdate",0)) check_update();

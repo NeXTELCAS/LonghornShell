@@ -5,9 +5,9 @@ extern void jade_hash(const BYTE *,size_t,BYTE *);
 #define PACK_VALUE L"ResourceFolder"
 typedef struct {
     wchar_t root[MAX_PATH];
-    wchar_t walls[40][MAX_PATH], slides[20][MAX_PATH];
+    wchar_t walls[40][MAX_PATH], slides[20][MAX_PATH], calendar[12][MAX_PATH];
     wchar_t icons[16][MAX_PATH], sounds[12][MAX_PATH];
-    int nw, ns, ni, na;
+    int nw, ns, nc, ni, na;
     BOOL jade;
 } ResourcePack;
 static ResourcePack pack;
@@ -123,6 +123,8 @@ static BOOL pack_scan(ResourcePack *p,const wchar_t *root,BOOL verify)
     p->nw=pack_pictures(pack_directory(d)?d:root,p->walls,ARRAYSIZE(p->walls),verify);
     PathCombineW(d,root,L"sidebar");
     p->ns=pack_pictures(d,p->slides,ARRAYSIZE(p->slides),verify);
+    PathCombineW(d,root,L"calendar");
+    p->nc=pack_pictures(d,p->calendar,ARRAYSIZE(p->calendar),verify);
     PathCombineW(d,root,L"icons");
     if (pack_directory(d)) for (size_t i=0;i<ARRAYSIZE(pack_icon);i++) {
         for (int k=0;k<2;k++) {
@@ -142,7 +144,7 @@ static BOOL pack_scan(ResourcePack *p,const wchar_t *root,BOOL verify)
             wcscpy(p->sounds[i],path); p->na++;
         }
     }
-    return p->nw || p->ns || p->ni || p->na;
+    return p->nw || p->ns || p->nc || p->ni || p->na;
 }
 
 /* Both shipped packs use the four-colour Start flag from the earlier desktop.
@@ -195,6 +197,10 @@ static BOOL pack_art(const wchar_t *name,Img *out)
 {
     if (!wcscmp(name,L"startflag") && period_start(out)) return TRUE;
     if (!wcscmp(name,L"ex-band") && period_exband(out)) return TRUE;
+    if (pack.nc && !wcsncmp(name,L"cal-",4)) {
+        int m=_wtoi(name+4)-1;
+        if (m>=0 && m<pack.nc && pack.calendar[m][0]) return pack_image(pack.calendar[m],436,220,out);
+    }
     if (!pack.ni) return FALSE;
     for (size_t i=0;i<ARRAYSIZE(pack_icon);i++)
         if (!wcscmp(name,pack_icon[i].slot)) return pack_image(pack.icons[i],64,64,out);
