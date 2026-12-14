@@ -198,7 +198,11 @@ static const wchar_t *pack_aurora_wall(void)
     if (pack.nw <= 0) return NULL;
     for (int i = 0; i < pack.nw; i++) {
         const wchar_t *fn = PathFindFileNameW(pack.walls[i]);
-        if (StrStrIW(fn, L"aurora") || StrStrIW(fn, L"logon") || StrStrIW(fn, L"bliss")) return pack.walls[i];
+        if (StrStrIW(fn, L"aurora-4074") || StrStrIW(fn, L"aurora-lht")) return pack.walls[i];
+    }
+    for (int i = 0; i < pack.nw; i++) {
+        const wchar_t *fn = PathFindFileNameW(pack.walls[i]);
+        if (StrStrIW(fn, L"aurora") || StrStrIW(fn, L"logon")) return pack.walls[i];
     }
     return pack.walls[0];
 }

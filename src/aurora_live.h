@@ -30,16 +30,25 @@ static void aurora_render_frame(double ph)
     if (!g_aurora_px) return;
     for (int y = 0; y < AURORA_H; y++) {
         double ny = (double)y / (double)(AURORA_H - 1);
+        /* Authentic Build 4074 purple-violet sky + blazing lavender-white horizon at ny=0.84 */
+        double horiz = exp(-pow((ny - 0.84) * 14.0, 2.0));
+        double lower = ny > 0.84 ? exp(-pow((ny - 0.84) * 4.5, 2.0)) : 0.0;
+        double baseR = 26.0 + 78.0 * pow(ny, 1.8) + 195.0 * horiz + 75.0 * lower;
+        double baseG = 12.0 + 36.0 * pow(ny, 2.1) + 185.0 * horiz + 58.0 * lower;
+        double baseB = 96.0 + 96.0 * pow(ny, 1.3) + 170.0 * horiz + 80.0 * lower;
         for (int x = 0; x < AURORA_W; x++) {
             double nx = (double)x / (double)(AURORA_W - 1);
-            double w1 = sin(nx * 4.2 + ny * 1.9 + ph) * 0.5 + 0.5;
-            double w2 = sin(nx * 7.6 - ny * 2.8 - ph * 0.72 + 1.4) * 0.5 + 0.5;
-            double ribbon = exp(-pow((ny - 0.44 - 0.12 * sin(nx * 3.1 + ph * 0.6)) * 4.5, 2.0));
-            double ribbon2 = exp(-pow((ny - 0.58 - 0.09 * cos(nx * 4.4 - ph * 0.5)) * 5.2, 2.0));
-            double glow = ribbon * (0.55 + 0.45 * w1) + ribbon2 * (0.45 + 0.35 * w2);
-            int r = (int)(8 + 26 * glow + 18 * ribbon2 * w2);
-            int g = (int)(28 + 132 * glow + 42 * (1.0 - ny) * w1);
-            int b = (int)(58 + 158 * glow + 54 * (1.0 - ny));
+            /* Sweeping vertical cyan-white light curtains along left and right edges (Build 4074 Aurora) */
+            double l1 = exp(-pow((nx - (0.095 + 0.025 * ny + 0.015 * sin(ph + ny * 2.2))) * 34.0, 2.0));
+            double l2 = exp(-pow((nx - (0.135 - 0.018 * ny + 0.012 * cos(ph * 0.8 + ny * 1.8))) * 44.0, 2.0));
+            double r1 = exp(-pow((nx - (0.835 + 0.045 * ny + 0.014 * sin(ph * 0.9 - ny * 2.0))) * 36.0, 2.0));
+            double r2 = exp(-pow((nx - (0.945 - 0.035 * ny + 0.016 * cos(ph * 0.7 + ny * 2.4))) * 28.0, 2.0));
+            double beamL = (l1 * 0.85 + l2 * 0.65) * (0.45 + 0.55 * (1.0 - fabs(ny - 0.55)));
+            double beamR = (r1 * 0.80 + r2 * 0.95) * (0.45 + 0.55 * (1.0 - fabs(ny - 0.50)));
+            double beam = beamL + beamR;
+            int r = (int)(baseR + 125.0 * beam + 70.0 * beam * beam);
+            int g = (int)(baseG + 195.0 * beam + 60.0 * beam * beam);
+            int b = (int)(baseB + 235.0 * beam + 40.0 * beam * beam);
             if (r > 255) r = 255;
             if (g > 255) g = 255;
             if (b > 255) b = 255;

@@ -21,7 +21,7 @@ BEGIN
 
       VALUE "FileVersion", "0.1.5.4074"
       VALUE "ProductName", "Longhorn 4074 for Windows 10/11"
-      VALUE "ProductVersion", "0.1.5"
+      VALUE "ProductVersion", "0.1.5a"
       VALUE "LegalCopyright", "Copyright (c) 2026 NeXTELCAS"
     END
   END

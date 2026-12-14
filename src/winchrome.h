@@ -1,7 +1,7 @@
 /*
- * winchrome.h - Build 4074 Jade/Aero title bar glass reflection & 3D caption button overlay
- * for third-party windows (pure user-mode, zero DLL injection).
- * Controlled by registry DWORD "JadeChromeOverlay" (default 0 or user-enabled in Tab 1).
+ * winchrome.h - Build 4074 Jade/Aero title bar glass reflection & milky-jade recessed caption strip
+ * for third-party Win32 windows (pure user-mode, zero DLL injection), matching frame.c's 4074 palette.
+ * Controlled by registry DWORD "JadeChromeOverlay" (default 1).
  * Part of LonghornShell.exe; included by main.c.
  */
 #pragma once
@@ -19,6 +19,10 @@ static BOOL chrome_eligible(HWND h)
     DWORD pid = 0;
     GetWindowThreadProcessId(h, &pid);
     if (!pid || pid == GetCurrentProcessId()) return FALSE;
+    wchar_t cls[64] = {0};
+    GetClassNameW(h, cls, 64);
+    /* Skip UWP/WinUI custom-tab titlebars (Windows Terminal, UWP shell hosts) */
+    if (!_wcsicmp(cls, L"CASCADIA_HOSTING_WINDOW_CLASS") || !_wcsicmp(cls, L"ApplicationFrameWindow")) return FALSE;
     LONG style = GetWindowLongW(h, GWL_STYLE);
     LONG ex = GetWindowLongW(h, GWL_EXSTYLE);
     if ((style & WS_CAPTION) != WS_CAPTION || (style & WS_CHILD)) return FALSE;
@@ -30,7 +34,6 @@ static BOOL chrome_eligible(HWND h)
         GetWindowRect(h, &r);
     int w = r.right - r.left, hh = r.bottom - r.top;
     if (w < S(220) || hh < S(100)) return FALSE;
-    /* Skip fullscreen apps */
     MONITORINFO mi = { .cbSize = sizeof(mi) };
     if (GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mi)) {
         if (r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top &&
@@ -41,13 +44,13 @@ static BOOL chrome_eligible(HWND h)
 
 static RECT chrome_btn_rect(int w, int which)
 {
-    int right = w - S(4);
+    int right = w - S(6);
     int y = S(1);
-    int wclose = S(46), wmax = S(42), wmin = S(42), sep = max(1, S(1));
+    int wclose = S(44), wmax = S(36), wmin = S(36), sep = max(1, S(1));
     int xclose = right - wclose;
     int xmax = xclose - sep - wmax;
     int xmin = xmax - sep - wmin;
-    RECT r = { 0, y, 0, y + S(22) };
+    RECT r = { 0, y, 0, y + S(19) };
     if (which == 1) { r.left = xmin; r.right = xmin + wmin; }
     else if (which == 2) { r.left = xmax; r.right = xmax + wmax; }
     else if (which == 3) { r.left = xclose; r.right = xclose + wclose; }
@@ -80,7 +83,7 @@ static void chrome_paint(void)
     for (int y = 0; y < h; y++) {
         double fy = (double)y / (double)h;
         double fade = (1.0 - fy) * 0.85;
-        for (int x = 0; x < w - S(110); x++) {
+        for (int x = 0; x < w - S(130); x++) {
             double diag = (double)(x + y * 2) / (double)max(1, w);
             double s1 = exp(-pow((diag - 0.18) * 14.0, 2.0)) * 0.22;
             double s2 = exp(-pow((diag - 0.31) * 20.0, 2.0)) * 0.14;
@@ -91,38 +94,46 @@ static void chrome_paint(void)
             }
         }
     }
-    /* Crisp top aqua-white jewel highlight line */
-    fill_rect(c, S(4), 0, w - S(8), 1, 0x88FFFFFF);
-    fill_rect(c, S(4), 1, w - S(8), 1, 0x40A8F4E8);
+    /* Crisp top aqua-white jewel highlight line (matches frame.c) */
+    fill_rect(c, S(4), 0, w - S(8), 1, 0xCCFFFFFF);
+    fill_rect(c, S(4), 1, w - S(8), 1, 0x48C4FAE4);
 
-    /* Build 4074 3D recessed Jade caption button strip at top-right */
+    /* Authentic Build 4074 milky-jade recessed caption strip (matches frame_paint_caption in frame.c) */
     RECT all = chrome_btn_rect(w, 0);
     int bx = all.left, by = all.top, bw = all.right - all.left, bh = all.bottom - all.top;
-    fill_rrect_fn(c, bx, by, bw, bh, 0, 0, S(3), S(3), rowc_solid, &(uint32_t){ 0xCC1E2C34 });
+    fill_rrect_fn(c, bx, by, bw, bh, 0, 0, S(3), S(3), rowc_solid, &(uint32_t){ 0xA89AB6B8 });
     static const Stop gl[] = {
-        { 0, 0xDDFFFFFF }, { 120, 0xA8FFFFFF }, { 480, 0x50FFFFFF },
-        { 481, 0x08FFFFFF }, { 860, 0x22FFFFFF }, { 1000, 0x70FFFFFF }
+        { 0, 0xDCFFFFFF }, { 120, 0xB0FFFFFF }, { 460, 0x58FFFFFF },
+        { 461, 0x08FFFFFF }, { 845, 0x20FFFFFF }, { 1000, 0x72FFFFFF }
     };
     fill_rrect_fn(c, bx, by, bw, bh, 0, 0, S(3), S(3), rowc_vgrad, &(VGradCtx){ gl, 6, bh });
-    stroke_rrect(c, bx, by, bw, bh, S(3), 0x80000000);
+    fill_rect(c, bx, by, 1, bh - S(2), 0x52000000);
+    fill_rect(c, bx + bw - 1, by, 1, bh - S(2), 0x52000000);
+    fill_rect(c, bx + S(2), by + bh - 1, bw - S(4), 1, 0x52000000);
+    fill_rect(c, bx - 1, by, 1, bh - S(2), 0xCCFFFFFF);
+    fill_rect(c, bx + bw, by, 1, bh - S(2), 0xCCFFFFFF);
+    fill_rect(c, bx + S(2), by + bh, bw - S(4), 1, 0xCCFFFFFF);
 
     for (int k = 1; k <= 3; k++) {
         RECT r = chrome_btn_rect(w, k);
         int kw = r.right - r.left, kh = r.bottom - r.top;
         BOOL hot = (g_chrome_hot == k), dn = (g_chrome_down == k && hot);
         if (dn) {
-            fill_rect(c, r.left, r.top, kw, kh, 0x50000000);
+            fill_rect(c, r.left, r.top, kw, kh, 0x38000000);
         } else if (hot && k == 3) {
-            static const Stop cs[] = { { 0, 0xFFF29A82 }, { 520, 0xFFD6452E }, { 1000, 0xFFA82414 } };
-            fill_vgrad(c, r.left, r.top, kw, kh, cs, 3);
+            static const Stop cs[] = { { 0, 0xFFEF9A84 }, { 550, 0xFFD0472F }, { 1000, 0xFFB8321D } };
+            fill_rrect_fn(c, r.left, r.top, kw, kh, 0, 0, S(2), 0, rowc_vgrad, &(VGradCtx){ cs, 3, kh });
         } else if (hot) {
-            static const Stop hs[] = { { 0, 0xB8FFFFFF }, { 1000, 0x489CE8F8 } };
+            static const Stop hs[] = { { 0, 0x88FFFFFF }, { 1000, 0x38FFFFFF } };
             fill_vgrad(c, r.left, r.top, kw, kh, hs, 2);
         }
-        if (k > 1) fill_rect(c, r.left - 1, r.top, 1, kh, 0x60000000);
+        static const Stop hi[] = { { 0, 0x8CFFFFFF }, { 1000, 0x2EFFFFFF } };
+        fill_vgrad(c, r.left, r.top + S(1), 1, kh - S(2), hi, 2);
+        fill_vgrad(c, r.right - 1, r.top + S(1), 1, kh - S(2), hi, 2);
+        if (k > 1) fill_rect(c, r.left - 1, r.top, 1, kh, 0x4D000000);
         int gx = r.left + (kw - S(9)) / 2;
-        int gy = r.top + (kh - S(9)) / 2;
-        cap_glyph(c, k, gx, gy, 0xFFFFFFFF, 0x55000000);
+        int gy = r.top + (kh - (k == 3 ? S(8) : S(5))) / 2;
+        cap_glyph(c, k, gx, gy, 0xFFFFFFFF, 0x40000000);
     }
     layered_update(g_chrome_wnd, c, g_chrome_rc.left, g_chrome_rc.top, 255);
 }
@@ -169,7 +180,6 @@ static LRESULT CALLBACK chrome_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_NCHITTEST: {
         POINT pt = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
         ScreenToClient(h, &pt);
-        /* Only the 3 caption buttons intercept mouse; the reflection strip is 100% click-through! */
         return chrome_hit(pt.x, pt.y) ? HTCLIENT : HTTRANSPARENT;
     }
     case WM_MOUSEMOVE: {

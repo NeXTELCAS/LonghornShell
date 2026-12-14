@@ -1,4 +1,4 @@
-/* Independent portable control center (v0.1.5, left-right Jade layout with hover help & Experimental tab).
+/* Independent portable control center (v0.1.5a, left-right Jade layout with hover help & Experimental tab).
    Only the Start button launches /start. */
 #define IDC_NAV 90
 #define BI(en,zh) (ui_zh ? L##zh : L##en)
@@ -991,7 +991,7 @@ static void control_layout(void)
         BI("Experimental","实验性")
     };
     for (int i=0;i<TAB_COUNT;i++) add(-1,IDC_NAV+i,tabs[i],JADE_TAB,10,14+i*46,144,40);
-    add(-1,940,BI("v0.1.5 · Portable\nChanges auto-save","v0.1.5 · 免安装便携版\n更改自动保存"),0,14,454,136,34);
+    add(-1,940,BI("v0.1.5a · Portable\nChanges auto-save","v0.1.5a · 免安装便携版\n更改自动保存"),0,14,454,136,34);
     add(-1,IDCANCEL,BI("Close","关闭"),JADE_PUSH,14,496,136,32);
 
     /* ---- Tab 0: Overview (x: 178..746, w: 568) ---- */
@@ -1559,7 +1559,7 @@ static int control_main(void)
     g_rim=CreateWindowExW(WS_EX_LAYERED|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,L"LonghornControlRim",L"",WS_POPUP,0,0,1,1,g_hwnd,NULL,g_inst,NULL);
     if (!g_rim) return 1;
     g_pw_wnd=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST|WS_EX_LAYERED,L"LonghornPowerDlg",L"",WS_POPUP,0,0,1,1,NULL,NULL,g_inst,NULL);
-    control_log(BI("Longhorn Control v0.1.5 ready. Click Start Longhorn to switch desktops.","Longhorn 控制中心 v0.1.5 已就绪。点击“启动 Longhorn”才会切换桌面。"));
+    control_log(BI("Longhorn Control v0.1.5a ready. Click Start Longhorn to switch desktops.","Longhorn 控制中心 v0.1.5a 已就绪。点击“启动 Longhorn”才会切换桌面。"));
     control_size(NULL,lh_dpi_window(g_hwnd));
     ShowWindow(g_hwnd,SW_SHOW); jade_rim(TRUE); SetTimer(g_hwnd,1,1200,NULL);
     if (reg_dword(L"AutoUpdate",0)) check_update();
