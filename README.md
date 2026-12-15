@@ -4,7 +4,7 @@
 
 [![Download Windows x64](https://img.shields.io/badge/Download-Windows%20x64-518AF7?style=for-the-badge&logo=github&logoColor=white&labelColor=202432)](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.6/LonghornShell-v0.1.6-x64.exe)  [![Download Windows arm64](https://img.shields.io/badge/Download-Windows%20arm64-518AF7?style=for-the-badge&logo=github&logoColor=white&labelColor=202432)](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.6/LonghornShell-v0.1.6-arm64.exe)
 
-[English](README.en.md) · [使用指南](docs/README.md) · [版本说明](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.6) · [恢复桌面](docs/recovery.md)
+[English](README.en.md) · [使用指南](docs/README.md) · [主题仓库](https://github.com/NeXTELCAS/LonghornShell-Themes) · [版本说明](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.6) · [恢复桌面](docs/recovery.md)
 
 在 Windows 10 和 Windows 11 上体验 Longhorn Build 4074 的双栏开始菜单、任务栏、侧边栏和玻璃窗口。**双击 EXE都只打开控制中心，点击“启动 Longhorn”才会切换桌面。** 无需安装或管理员权限。
 
@@ -45,17 +45,17 @@
 
 ## 管理素材包
 
-**可选的 Longhorn 素材包** · [下载 Theme-Longhorn-4074-v0.1.3.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.6/Theme-Longhorn-4074-v0.1.3.zip)。导入后，控制中心会显示 **Longhorn 4074**，请核对 24 张壁纸、20 张轮播图、12 张日历月度配图、12 个图标、5 个音效和 13 个 Aero 光标。
+**可选的 Longhorn 素材包** · [下载 Theme-Longhorn-4074-v0.1.3.zip](https://github.com/NeXTELCAS/LonghornShell-Themes/releases/download/longhorn-4074-v0.1.3/Theme-Longhorn-4074-v0.1.3.zip)（托管于独立的 [LonghornShell-Themes](https://github.com/NeXTELCAS/LonghornShell-Themes) 仓库，该仓库同时收录并欢迎提交第三方制作主题）。导入后，控制中心会显示 **Longhorn 4074**，请核对 24 张壁纸、20 张轮播图、12 张日历月度配图、12 个图标、5 个音效和 13 个 Aero 光标。
 
 使用其他素材包时，控制中心启动后会推荐 4074 原版素材包。点击 **下载** 保存到主题目录，或点 **手动导入 ZIP** 选择已有文件。选择 **暂不使用** 可跳过。勾选 **不再提示** 后，可在 **素材包** 页重新开启推荐。
 
 两种主题均使用 XP 风格四色开始按钮。软件图标保留透明 Aero 旗帜。首次运行默认使用内置 **Jade**。导入素材包需确认，点 **选择壁纸** 并另行确认才会更改壁纸。也可用 **关联文件夹** 读取本地文件，或点 **使用 Jade** 切回内置包。
 
-[导入教程与格式限制](docs/resources.md) · [下载 Jade 模板 ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.6/Theme-Jade-v0.1.1.zip)
+[导入教程与格式限制](docs/resources.md) · [下载 Jade 模板 ZIP](https://github.com/NeXTELCAS/LonghornShell-Themes/releases/download/jade-v0.1.1/Theme-Jade-v0.1.1.zip) · [浏览与提交第三方主题](https://github.com/NeXTELCAS/LonghornShell-Themes)
 
 **素材包 → 主题管理** 可管理最多 64 个导入或关联的主题。选中后点击 **切换**，也可点 **使用 Jade**。移除非当前主题的记录会保留文件。下载和导入的媒体保存在 `%LOCALAPPDATA%\LonghornShell\Themes`。程序会先校验并复用已有的 4074 素材或缓存 ZIP。旧版下载目录里的 ZIP 手动导入一次即可。
 
-**素材包只在内容更新时更改版本号。** 每次发布 Shell 都会附上各主题最新版本。Longhorn 4074 素材包已更新至 v0.1.3（新增 13 个原版 Aero 光标），Jade 模板仍为 v0.1.1。
+**素材包只在内容更新时更改版本号，并与主程序分仓托管。** 所有官方及社区第三方主题包统一发布在 [LonghornShell-Themes](https://github.com/NeXTELCAS/LonghornShell-Themes) 仓库。Longhorn 4074 素材包已更新至 v0.1.3（新增 13 个原版 Aero 光标），Jade 模板仍为 v0.1.1。
 
 ## 启动 Longhorn 后的快捷操作
 

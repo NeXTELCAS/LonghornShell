@@ -48,7 +48,7 @@ if __name__ == '__main__':
     parser.add_argument('--write', action='store_true', help='generate checksums after a build')
     args = parser.parse_args()
     sums = '# LonghornShell 0.1.6\n' + executable_hash('x64', 0x8664) + executable_hash('arm64', 0xaa64)
-    for extra in ('Theme-Jade-v0.1.1.zip', 'Theme-Longhorn-4074-v0.1.3.zip', 'LonghornLogonUI-x64.exe', 'LonghornLogonUI-arm64.exe', 'LonghornCredProvider-x64.dll', 'LonghornCredProvider-arm64.dll'):
+    for extra in ('Theme-Jade-v0.1.1.zip', 'LonghornLogonUI-x64.exe', 'LonghornLogonUI-arm64.exe', 'LonghornCredProvider-x64.dll', 'LonghornCredProvider-arm64.dll'):
         p = DIST / extra
         if p.exists():
             sums += f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n'

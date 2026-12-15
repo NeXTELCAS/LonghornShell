@@ -11,20 +11,16 @@ python3 tools/audit.py
 (cd dist && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-构建会将 Jade 和 LICENSE 嵌入两个架构的 EXE。校验脚本检查 PE 架构、图形子系统、版本、清单及嵌入数据。发布脚本会将 4074 ZIP 的校验值写入 SHA256SUMS.txt，并保留更新程序读取的首行版本信息。
-
-两个架构使用仓库中的 **src/LonghornShell.ico**。程序从当前系统获取常用图标，并通过 `src/artwork.h` 绘制背景。构建无需 Windows 镜像或外部素材。
-
-正式发布时，用 `python3 tools/stage-release.py /path/to/Theme-Longhorn-4074-v0.1.2.zip dist/release` 将程序、主题和校验清单收集到新目录。请上传全部九个文件并保留文件名，以便首页下载链接和实验性组件自动下载正常工作。
+构建会将 Jade 和 LICENSE 嵌入两个架构的 EXE。校验脚本检查 PE 架构、图形子系统、版本、清单及嵌入数据。自 v0.1.6 起官方与第三方主题包托管于 [LonghornShell-Themes](https://github.com/NeXTELCAS/LonghornShell-Themes)；如需将主题包一并收集到发布目录，可用 `python3 tools/stage-release.py /path/to/Theme-Longhorn-4074-v0.1.3.zip dist/release`。主程序发布仅需上传主程序、实验性登录组件与 `SHA256SUMS.txt`。
 
 ## 生成预览图
 
 在 Windows 的项目目录中运行以下命令，用示例数据生成 BMP 预览图。
 
 ```powershell
-.\dist\LonghornShell-x64.exe "/preview=$PWD\jade.bmp"
+.\dist\LonghornShell-v0.1.6-x64.exe "/preview=$PWD\jade.bmp"
 # Optional pack / 可选素材包
-.\dist\LonghornShell-x64.exe "/pack=$PWD\Theme-Longhorn-4074-v0.1.2.zip" "/preview=$PWD\longhorn.bmp"
+.\dist\LonghornShell-v0.1.6-x64.exe "/pack=$PWD\Theme-Longhorn-4074-v0.1.3.zip" "/preview=$PWD\longhorn.bmp"
 ```
 
 ## Windows 自动化测试
@@ -32,7 +28,7 @@ python3 tools/audit.py
 使用可随时还原的英文 Windows 11 虚拟机和干净的默认用户配置。关闭其他应用，测试期间保持虚拟机前台空闲。按架构替换文件名，并把示例 ZIP 与 EXE 放在同一目录。
 
 ```powershell
-$exe = (Resolve-Path .\dist\LonghornShell-arm64.exe).Path
+$exe = (Resolve-Path .\dist\LonghornShell-v0.1.6-arm64.exe).Path
 .\tools\test-control.ps1 -Shell $exe -DisposableVM
 .\tools\test-resources.ps1 -Shell $exe
 .\tools\test-glass.ps1 -Shell $exe

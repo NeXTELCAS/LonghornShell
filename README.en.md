@@ -4,7 +4,7 @@
 
 [![Download Windows x64](https://img.shields.io/badge/Download-Windows%20x64-518AF7?style=for-the-badge&logo=github&logoColor=white&labelColor=202432)](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.6/LonghornShell-v0.1.6-x64.exe)  [![Download Windows arm64](https://img.shields.io/badge/Download-Windows%20arm64-518AF7?style=for-the-badge&logo=github&logoColor=white&labelColor=202432)](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.6/LonghornShell-v0.1.6-arm64.exe)
 
-[简体中文](README.md) · [Guides](docs/README.en.md) · [Release notes](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.6) · [Recovery](docs/recovery.en.md)
+[简体中文](README.md) · [Guides](docs/README.en.md) · [Themes repo](https://github.com/NeXTELCAS/LonghornShell-Themes) · [Release notes](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.6) · [Recovery](docs/recovery.en.md)
 
 Try the two-column Start menu, taskbar, Sidebar and glass windows of Longhorn build 4074 on Windows 10 and Windows 11. **Opening the EXE brings up Longhorn Control. Your desktop stays in place until you choose Start Longhorn.** No installer or administrator rights required.
 
@@ -45,17 +45,17 @@ Save your work and exit any running copy before testing. A spare Windows account
 
 ## Manage resource packs
 
-**Optional Longhorn pack** · [Download Theme-Longhorn-4074-v0.1.3.zip](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.6/Theme-Longhorn-4074-v0.1.3.zip). After importing, check for 24 wallpapers, 20 slides, 12 monthly calendar images, 12 icons, 5 sounds and 13 Aero cursors. The panel labels this selection **Longhorn 4074**.
+**Optional Longhorn pack** · [Download Theme-Longhorn-4074-v0.1.3.zip](https://github.com/NeXTELCAS/LonghornShell-Themes/releases/download/longhorn-4074-v0.1.3/Theme-Longhorn-4074-v0.1.3.zip) (hosted in the dedicated [LonghornShell-Themes](https://github.com/NeXTELCAS/LonghornShell-Themes) repository, which also welcomes third-party community themes). After importing, check for 24 wallpapers, 20 slides, 12 monthly calendar images, 12 icons, 5 sounds and 13 Aero cursors. The panel labels this selection **Longhorn 4074**.
 
 When another pack is active, Longhorn Control recommends the original 4074 pack. Choose **Download** to save the verified ZIP to Themes, **Import ZIP...** to select a local archive, or **Not now** to continue. To undo **Do not show again**, enable recommendations in **Resources**.
 
 Both themes use a four-color XP-style Start flag. The application icon stays translucent Aero. **Jade** is built in and used by default. Importing a pack requires confirmation. Select **Choose wallpaper...** separately to change your background. Use **Link folder...** to keep local files in place or **Use Jade** to switch back.
 
-[Import guide and limits](docs/resources.en.md) · [Optional Jade template ZIP](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.6/Theme-Jade-v0.1.1.zip)
+[Import guide and limits](docs/resources.en.md) · [Optional Jade template ZIP](https://github.com/NeXTELCAS/LonghornShell-Themes/releases/download/jade-v0.1.1/Theme-Jade-v0.1.1.zip) · [Browse & submit community themes](https://github.com/NeXTELCAS/LonghornShell-Themes)
 
 **Resources → Theme manager** keeps up to 64 imported or linked themes. Select one and choose **Switch**, or choose **Use Jade**. Forgetting an inactive theme keeps its files. Downloads and imported media are stored in `%LOCALAPPDATA%\LonghornShell\Themes`. The app checks saved 4074 media or the cached ZIP before downloading. If you have an older ZIP in Downloads, import it once.
 
-**Pack versions change only when their content changes.** Each Shell release includes the current packs. The Longhorn 4074 pack is now v0.1.3 (adding 13 authentic Aero cursors). The Jade template remains at v0.1.1.
+**Pack versions change only when their content changes, and packs are hosted separately from the app.** Official and third-party community packs live in [LonghornShell-Themes](https://github.com/NeXTELCAS/LonghornShell-Themes). The Longhorn 4074 pack is now v0.1.3 (adding 13 authentic Aero cursors). The Jade template remains at v0.1.1.
 
 ## Shortcuts after starting Longhorn
 

@@ -11,20 +11,18 @@ python3 tools/audit.py
 (cd dist && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-The build embeds Jade and LICENSE in both EXEs. Verification checks the PE architecture, GUI subsystem, version, manifest and embedded data. Staging adds the 4074 ZIP checksum to SHA256SUMS.txt and keeps the version header the updater reads.
+The build embeds Jade and LICENSE in both EXEs. Verification checks the PE architecture, GUI subsystem, version, manifest and embedded data. Starting after v0.1.6, theme packs are hosted separately in [LonghornShell-Themes](https://github.com/NeXTELCAS/LonghornShell-Themes), so Shell releases only need the Shell binaries, experimental logon components, and `SHA256SUMS.txt`. If staging locally with a theme archive, run `python3 tools/stage-release.py /path/to/Theme-Longhorn-4074-v0.1.3.zip dist/release`.
 
 Both architectures use **src/LonghornShell.ico**. The renderer in `src/artwork.h` uses native stock icons and draws the decorative backgrounds. No Windows disc or external art pack is needed.
-
-For a release, run `python3 tools/stage-release.py /path/to/Theme-Longhorn-4074-v0.1.2.zip dist/release` with a new output directory. Upload all nine files with their original names so the homepage links and experimental component downloads work.
 
 ## Preview and manual checks
 
 To render a sample desktop on Windows, run this in the project folder. The renderer uses demo data and writes a bitmap to the specified path.
 
 ```powershell
-.\dist\LonghornShell-x64.exe "/preview=$PWD\jade.bmp"
+.\dist\LonghornShell-v0.1.6-x64.exe "/preview=$PWD\jade.bmp"
 # Optional pack / 可选素材包
-.\dist\LonghornShell-x64.exe "/pack=$PWD\Theme-Longhorn-4074-v0.1.2.zip" "/preview=$PWD\longhorn.bmp"
+.\dist\LonghornShell-v0.1.6-x64.exe "/pack=$PWD\Theme-Longhorn-4074-v0.1.3.zip" "/preview=$PWD\longhorn.bmp"
 ```
 
 ### Repeatable Windows checks
@@ -32,7 +30,7 @@ To render a sample desktop on Windows, run this in the project folder. The rende
 Use a disposable English Windows 11 VM with a clean user profile and default settings. Close other programs and leave the test session in the foreground. Choose the EXE for the test architecture. Keep `Theme-Jade-v0.1.1.zip` beside the EXE for the resource test.
 
 ```powershell
-$exe = (Resolve-Path .\dist\LonghornShell-arm64.exe).Path
+$exe = (Resolve-Path .\dist\LonghornShell-v0.1.6-arm64.exe).Path
 .\tools\test-control.ps1 -Shell $exe -DisposableVM
 .\tools\test-resources.ps1 -Shell $exe
 .\tools\test-glass.ps1 -Shell $exe

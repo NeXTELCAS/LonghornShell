@@ -3,7 +3,7 @@
 #include <winhttp.h>
 
 #define ORIGINAL_ZIP L"Theme-Longhorn-4074-v0.1.3.zip"
-#define ORIGINAL_PATH L"/NeXTELCAS/LonghornShell/releases/download/v0.1.6/" ORIGINAL_ZIP
+#define ORIGINAL_PATH L"/NeXTELCAS/LonghornShell-Themes/releases/download/longhorn-4074-v0.1.3/" ORIGINAL_ZIP
 #define PACK_REMIND L"RecommendLonghorn"
 #define OFFER_MESSAGE (WM_APP+201)
 #define FETCH_MESSAGE (WM_APP+202)
