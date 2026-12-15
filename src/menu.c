@@ -209,7 +209,7 @@ static void recent_scan(MenuDef *m)
         if (it) it->path = _wcsdup(full);
         shown++;
     }
-    if (!shown) menu_add(m, L"(Empty)", 0, MI_DISABLED);
+    if (!shown) menu_add(m, tr(L"(Empty)"), 0, MI_DISABLED);
     free(list);
 }
 
@@ -244,7 +244,7 @@ static void menu_build(MenuDef *m)
             src->items[i].sub = NULL;
         }
     }
-    if (!m->n) menu_add(m, L"(Empty)", 0, MI_DISABLED);
+    if (!m->n) menu_add(m, tr(L"(Empty)"), 0, MI_DISABLED);
     free(files->items);
     free(files);
     free(folders->items);
@@ -356,9 +356,11 @@ static void menu_layout(MenuWin *mw, int ax, int ay, BOOL up, BOOL left_of)
     int colw = S(2) + gutter + tw + right;
     if (colw < S(m->minw ? m->minw : 140)) colw = S(m->minw ? m->minw : 140);
     if (colw > S(420)) colw = S(420);
-    RECT work;
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
     RECT mon = { 0, 0, g_scr_w, g_scr_h };
+    POINT apt = { ax, ay };
+    HMONITOR hm = MonitorFromPoint(apt, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi = { sizeof(mi) };
+    if (hm && GetMonitorInfoW(hm, &mi)) mon = mi.rcMonitor;
     int maxh = (mon.bottom - mon.top) - S(4) - 2 * S(MENU_PAD) - 2;
     free(mw->rc);
     mw->rc = (RECT *)calloc((size_t)(m->n ? m->n : 1), sizeof(RECT));
@@ -385,7 +387,6 @@ static void menu_layout(MenuWin *mw, int ax, int ay, BOOL up, BOOL left_of)
     if (y0 < mon.top) y0 = mon.top;
     mw->x = x0;
     mw->y = y0;
-    (void)work;
 }
 
 static LRESULT CALLBACK menu_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp);
@@ -540,8 +541,12 @@ static void menu_open_sub(int level, int idx)
     /* a submenu that does not fit on the right opens to the left */
     MenuWin *sw = &g_mw[level + 1];
     if (sw->h && sw->x < ax - S(2)) {
+        POINT mpt = { ax, ay };
+        HMONITOR hm = MonitorFromPoint(mpt, MONITOR_DEFAULTTONEAREST);
+        MONITORINFO mi = { sizeof(mi) };
+        int mleft = (hm && GetMonitorInfoW(hm, &mi)) ? mi.rcMonitor.left : 0;
         int nx = mw->x + r.left - (sw->w - S(MENU_SHADOW_R)) + S(4);
-        if (nx < 0) nx = 0;
+        if (nx < mleft) nx = mleft;
         sw->x = nx;
         SetWindowPos(sw->h, NULL, sw->x, sw->y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         menu_paint(level + 1);

@@ -1,4 +1,4 @@
-/* Longhorn 4074 Experimental LogonUI Replacement (VM Only, v0.1.6)
+/* Longhorn 4074 Experimental LogonUI Replacement (VM Only, v0.1.7)
  * 1:1 Build 4074 Aurora + Centered Frosted Lavender-Silver Glass Card LogonUI
  * faithfully modeled on assets/reference/longhorn-4074-03.jpg & longhorn-4074-10.jpg:
  *   - Full-screen edge-to-edge Build 4074 purple-violet Aurora (lh-aurora-lht.jpg / procedural)
@@ -30,6 +30,7 @@ static HBITMAP g_bg_bmp, g_bg_old;
 static int g_w, g_h, g_dpi = 96;
 static BOOL g_preview = FALSE;
 static BOOL g_handoff = FALSE;
+static BOOL g_zh = FALSE;
 static int g_hot_link = 0; /* 0=none, 1=shutdown, 2=exit */
 static BOOL g_track_leave = FALSE;
 static RECT g_rc_exit, g_rc_shutdown;
@@ -410,11 +411,22 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             BitBlt(dc, ps.rcPaint.left, ps.rcPaint.top, rw, rh,
                    g_bg_dc, ps.rcPaint.left, ps.rcPaint.top, SRCCOPY);
         }
-        draw_shadow_text(dc, g_hot_link == 1 ? g_f_small_u : g_f_small, L"Shut down \x25B8",
+        if (GetKeyState(VK_CAPITAL) & 1) {
+            int cardW = DS(420), cardH = DS(196);
+            int cardX = (g_w - cardW) / 2, cardY = (g_h - cardH) / 2 + DS(12);
+            RECT cr = { cardX + DS(24), cardY + cardH - DS(48), cardX + cardW - DS(24), cardY + cardH - DS(30) };
+            SetBkMode(dc, TRANSPARENT);
+            SetTextColor(dc, RGB(178, 36, 24));
+            HGDIOBJ of = SelectObject(dc, g_f_small);
+            DrawTextW(dc, g_zh ? L"\u5927\u5199\u9501\u5b9a (Caps Lock) \u5df2\u5f00\u542f" : L"Caps Lock is on", -1, &cr, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            SelectObject(dc, of);
+        }
+        draw_shadow_text(dc, g_hot_link == 1 ? g_f_small_u : g_f_small,
+                         g_zh ? L"\u5173\u95ed\u8ba1\u7b97\u673a \x25B8" : L"Shut down \x25B8",
                          g_rc_shutdown, DT_CENTER | DT_VCENTER | DT_SINGLELINE,
                          g_hot_link == 1 ? RGB(255, 255, 255) : RGB(242, 246, 255));
         draw_shadow_text(dc, g_hot_link == 2 ? g_f_small_u : g_f_small,
-                         g_preview ? L"Cancel (Esc)" : L"Windows Sign-in",
+                         g_preview ? (g_zh ? L"\u53d6\u6d88 (Esc)" : L"Cancel (Esc)") : (g_zh ? L"Windows \u767b\u5f55" : L"Windows Sign-in"),
                          g_rc_exit, DT_CENTER | DT_VCENTER | DT_SINGLELINE,
                          g_hot_link == 2 ? RGB(255, 255, 255) : RGB(242, 246, 255));
         EndPaint(h, &ps);
@@ -490,12 +502,16 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         break;
     }
     case WM_KEYDOWN:
+        if (wp == VK_CAPITAL) { InvalidateRect(h, NULL, FALSE); return 0; }
         if (wp == VK_ESCAPE || wp == VK_RETURN) {
             g_handoff = !g_preview;
             ShowWindow(h, SW_HIDE);
             DestroyWindow(h);
             return 0;
         }
+        break;
+    case WM_KEYUP:
+        if (wp == VK_CAPITAL) { InvalidateRect(h, NULL, FALSE); return 0; }
         break;
     case WM_COMMAND: {
         int id = LOWORD(wp);
@@ -525,6 +541,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE prev, LPWSTR cmdLine, int show) {
     (void)prev; (void)show;
     SetProcessDPIAware();
     g_inst = hInst;
+    g_zh = (PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE);
     capture_orig_args();
     if (cmdLine && (wcsstr(cmdLine, L"/preview") || wcsstr(cmdLine, L"-preview")))
         g_preview = TRUE;

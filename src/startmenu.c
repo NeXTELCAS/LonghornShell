@@ -424,7 +424,7 @@ static void sm_open_turnoff(int idx)
     menu_add(g_turnoff, tr(L"Shut down"), PW_SHUTDOWN, 0);
     menu_add(g_turnoff, tr(L"Restart"), PW_RESTART, 0);
     menu_sep(g_turnoff);
-    menu_add(g_turnoff, ui_zh ? L"\u5173\u95ed\u8ba1\u7b97\u673a\u5bf9\u8bdd\u6846..." : L"Turn Off Computer...", 99, 0);
+    menu_add(g_turnoff, tr(L"Turn Off Computer..."), 99, 0);
     g_turnoff->minw = 170;
     SmItem *sb = NULL;
     for (int i = 0; i < g_nsmi; i++) if (g_smi[i].kind == SK_STANDBY) sb = &g_smi[i];
@@ -584,7 +584,9 @@ static void sm_key_move(int dir)
     int n = g_nsmi, i = g_sm_key;
     for (int k = 0; k < n; k++) {
         i = (i + dir + n) % n;
-        if (g_smi[i].kind != SK_TURNOFF) break;
+        if (g_smi[i].kind == SK_TURNOFF) continue;
+        if (g_sm_mode != SMM_NORMAL && g_smi[i].kind == SK_PROG) continue;
+        break;
     }
     g_sm_key = i;
     g_sm_kbd = TRUE;
@@ -667,6 +669,9 @@ static LRESULT CALLBACK sm_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         }
         return 0;
     }
+    case WM_CAPTURECHANGED:
+        if (g_list_drag) { g_list_drag = FALSE; sm_paint(); }
+        return 0;
     case WM_RBUTTONUP: {
         int hit = sm_hit((short)LOWORD(lp), (short)HIWORD(lp));
         if (hit >= 0 && (g_smi[hit].kind == SK_PROG || g_smi[hit].kind == SK_PLACE) && g_smi[hit].action != A_RECENT) {
@@ -688,7 +693,8 @@ static LRESULT CALLBACK sm_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             /* jump between the columns */
             int i = g_sm_key;
             BOOL left = i < 0 || g_smi[i].kind == SK_PROG || g_smi[i].kind == SK_ALLPROG;
-            for (int k = 0; k < g_nsmi; k++) if ((left ? g_smi[k].kind == SK_PLACE : g_smi[k].kind == SK_PROG)) { g_sm_key = g_sm_hot = k; break; }
+            int want = left ? SK_PLACE : (g_sm_mode != SMM_NORMAL ? SK_ALLPROG : SK_PROG);
+            for (int k = 0; k < g_nsmi; k++) if (g_smi[k].kind == want) { g_sm_key = g_sm_hot = k; break; }
             if (wp == VK_RIGHT && i >= 0 && (g_smi[i].action == A_ALLPROG || g_smi[i].action == A_RECENT)) { sm_do(i); return 0; }
             g_sm_kbd = TRUE;
             sm_paint();

@@ -48,6 +48,36 @@ static void boot_paint(BOOL first)
     layered_update(g_st,c,0,0,255);
 }
 
+static void status_paint_aurora_fallback(Canvas *c)
+{
+    int w = c->w, h = c->h;
+    if (w <= 0 || h <= 0) return;
+    /* Authentic Build 4074 purple-indigo Aurora backdrop with soft vertical cyan-violet curtains */
+    static const Stop bg[] = {
+        { 0, 0xFF0A0D32 }, { 320, 0xFF1A1458 }, { 640, 0xFF2B126E }, { 1000, 0xFF14083C }
+    };
+    fill_vgrad(c, 0, 0, w, h, bg, 4);
+    for (int y = 0; y < h; y++) {
+        double fy = (double)y / h;
+        double v_env = sin(fy * 3.14159265);
+        v_env *= v_env;
+        uint32_t *row = c->px + (size_t)y * w;
+        for (int x = 0; x < w; x++) {
+            double fx = (double)x / w;
+            double wave1 = sin(fx * 9.0 + fy * 1.4) * 0.5 + 0.5;
+            double wave2 = sin(fx * 15.5 - fy * 0.9 + 1.2) * 0.5 + 0.5;
+            double band = exp(-((fx - 0.5) * (fx - 0.5)) / 0.14);
+            double glow = (wave1 * 0.6 + wave2 * 0.4) * v_env * (0.28 + 0.72 * band);
+            if (glow > 0.04) {
+                uint32_t a = (uint32_t)(glow * 110.0);
+                if (a > 120) a = 120;
+                uint32_t col = (a << 24) | ((uint32_t)(60 + 80 * wave2) << 16) | ((uint32_t)(165 + 75 * wave1) << 8) | 255u;
+                row[x] = blend_px(row[x], premul(col));
+            }
+        }
+    }
+}
+
 static void status_paint(void)
 {
     if (!g_st) return;
@@ -55,17 +85,19 @@ static void status_paint(void)
     Canvas *c = &g_st_cv;
     if (g_st_phase == 1) { set_rect(c, 0, 0, c->w, c->h, 0xFF000000); layered_update(g_st, c, 0, 0, 255); return; }
     if (g_st_boot) { boot_paint(TRUE); return; }
-    set_rect(c, 0, 0, c->w, c->h, 0xFF2E0C74);
     if (!g_st_bg_tried) {
         g_st_bg_tried = TRUE;
         status_load_background(&g_st_bg,&g_st_flag);
     }
     if (g_st_bg.px) draw_img(c, &g_st_bg, 0, 0, c->w, c->h, 0, 0, g_st_bg.w, g_st_bg.h, 255);
+    else status_paint_aurora_fallback(c);
     int cx = c->w / 2, cy = c->h / 2;
     if (g_st_flag.px) draw_img_at(c, &g_st_flag, cx - S(35), cy - S(46), S(71), S(61), 255);
     if (g_st_text[0]) {
         HFONT f = font_px(L"Segoe UI", S(19), FW_NORMAL, FALSE);
-        text_at(c, f, g_st_text, 0, cy + S(30), c->w, S(25), DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFFFFFFFF);
+        TextFx fx = { 0, 0, 0, 0xC0000000, S(1), S(1), S(2) };
+        RECT trc = { 0, cy + S(30), c->w, cy + S(58) };
+        text_fx(c, f, g_st_text, trc, DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFFFFFFFF, &fx);
     }
     layered_update(g_st, c, 0, 0, (BYTE)(g_st_alpha < 0 ? 0 : g_st_alpha > 255 ? 255 : g_st_alpha));
 }
@@ -121,6 +153,7 @@ static void status_hide(void)
     if (IsWindowVisible(g_st)) SetCursor(LoadCursorW(NULL,IDC_ARROW));
     ShowWindow(g_st, SW_HIDE);
     img_free(&g_st_bg);
+    img_free(&g_boot_image);
     g_st_bg_tried = FALSE;
     canvas_free(&g_st_cv);
 }

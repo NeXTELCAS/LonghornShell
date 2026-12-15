@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-VERSION=0.1.6
+VERSION=0.1.7
 cd "$(dirname "$0")"
 mkdir -p dist
 python3 tools/sample-pack.py

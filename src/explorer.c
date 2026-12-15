@@ -749,11 +749,11 @@ static void ex_cols(ExWin *e)
 static const wchar_t *col_name(ExWin *e, int col)
 {
     switch (col) {
-    case COL_NAME: return L"Name";
-    case COL_SIZE: return e->is_computer ? L"Total Size" : L"Size";
-    case COL_TYPE: return L"Type";
-    case COL_DATE: return L"Date Modified";
-    case COL_FREE: return L"Free Space";
+    case COL_NAME: return tr(L"Name");
+    case COL_SIZE: return e->is_computer ? tr(L"Total Size") : tr(L"Size");
+    case COL_TYPE: return tr(L"Type");
+    case COL_DATE: return tr(L"Date Modified");
+    case COL_FREE: return tr(L"Free Space");
     }
     return L"";
 }
@@ -1660,12 +1660,12 @@ static void paint_items(ExWin *e, Canvas *c)
                 if (ic) draw_img_at(p, ic, cx + (cw - S(48)) / 2 - S(4), cy + (ch - S(48)) / 2 + S(3), S(48), S(48), 255);
             }
             wchar_t cnt[32];
-            _snwprintf(cnt, 32, L"%d %s", st->count, st->count == 1 ? L"item" : L"items");
+            _snwprintf(cnt, 32, L"%d %s", st->count, st->count == 1 ? tr(L"item") : tr(L"items"));
             text_at(p, font(11.5, FW_BOLD), st->name, sx + S(4), cy + ch + S(8), sw - S(8), S(16), DT_SINGLELINE | DT_CENTER | DT_END_ELLIPSIS, INK);
             text_at(p, font(10.5, FW_NORMAL), cnt, sx + S(4), cy + ch + S(24), sw - S(8), S(15), DT_SINGLELINE | DT_CENTER | DT_END_ELLIPSIS, 0xFF5A6D84);
         }
         if (!e->loading && !e->nstacks) {
-            text_at(p, f, L"This folder is empty.", S(16), S(14), w - S(40), S(20), DT_SINGLELINE | DT_VCENTER, 0xFF6B7480);
+            text_at(p, f, tr(L"This folder is empty."), S(16), S(14), w - S(40), S(20), DT_SINGLELINE | DT_VCENTER, 0xFF6B7480);
         }
         canvas_blit(c, p, r.left, r.top);
         sb_paint(&e->vs, c);
@@ -1679,9 +1679,9 @@ static void paint_items(ExWin *e, Canvas *c)
             static const Stop pbh[] = { { 0, 0xFFF4FAFF }, { 1000, 0xFFD8ECFC } };
             fill_rrect_vgrad(p, S(8), py, S(116), S(22), SF(11), hot ? pbh : pb, 2);
             stroke_rrect(p, S(8), py, S(116), S(22), SF(11), hot ? 0xFF4C8AC9 : 0xFF8CB4D6);
-            text_at(p, font(11, FW_BOLD), L"\x2190 All Stacks", S(14), py, S(104), S(22), DT_SINGLELINE | DT_CENTER | DT_VCENTER, INK);
+            text_at(p, font(11, FW_BOLD), tr(L"\u2190 All Stacks"), S(14), py, S(104), S(22), DT_SINGLELINE | DT_CENTER | DT_VCENTER, INK);
             wchar_t hdr[128];
-            _snwprintf(hdr, 128, L"Stack: %s (%d)", e->stack_filter, e->norder);
+            _snwprintf(hdr, 128, tr(L"Stack: %s (%d)"), e->stack_filter, e->norder);
             text_at(p, font(12, FW_BOLD), hdr, S(132), py, w - S(150), S(22), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF2A4A73);
         }
     }
@@ -1806,7 +1806,7 @@ static void paint_items(ExWin *e, Canvas *c)
         }
     }
     if (!e->loading && !e->norder) {
-        const wchar_t *msg = e->failed ? L"Windows cannot open this location." : e->filter.n ? L"No items match the filter." : L"This folder is empty.";
+        const wchar_t *msg = e->failed ? tr(L"Windows cannot open this location.") : e->filter.n ? tr(L"No items match the filter.") : tr(L"This folder is empty.");
         text_at(p, f, msg, S(16), S(14), w - S(40), S(20), DT_SINGLELINE | DT_VCENTER, 0xFF6B7480);
     }
     if (e->rubber) {
@@ -1852,18 +1852,18 @@ static void paint_preview(ExWin *e, Canvas *c)
             }
             text_at(c, font(13, FW_BOLD), it->name, tx, r.top + S(10), tw, S(18), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, INK);
             wchar_t meta1[180] = L"", meta2[180] = L"", sz[64] = L"", dt[64] = L"";
-            if (it->type[0]) _snwprintf(meta1, 180, L"Type: %s", it->type);
+            if (it->type[0]) _snwprintf(meta1, 180, tr(L"Type: %s"), it->type);
             if (it->drive && it->cap) {
                 wchar_t fs[64] = L"";
                 fmt_size(it->free, fs, 64);
                 fmt_size(it->cap, sz, 64);
-                _snwprintf(meta2, 180, L"Free Space: %s   Total Size: %s", fs, sz);
+                _snwprintf(meta2, 180, tr(L"Free Space: %s   Total Size: %s"), fs, sz);
             } else {
                 if (!(it->attrs & SFGAO_FOLDER) && it->size) fmt_size(it->size, sz, 64);
                 fmt_date(&it->mtime, dt, 64);
-                if (sz[0] && dt[0]) _snwprintf(meta2, 180, L"Size: %s   Date Modified: %s", sz, dt);
-                else if (sz[0]) _snwprintf(meta2, 180, L"Size: %s", sz);
-                else if (dt[0]) _snwprintf(meta2, 180, L"Date Modified: %s", dt);
+                if (sz[0] && dt[0]) _snwprintf(meta2, 180, tr(L"Size: %s   Date Modified: %s"), sz, dt);
+                else if (sz[0]) _snwprintf(meta2, 180, tr(L"Size: %s"), sz);
+                else if (dt[0]) _snwprintf(meta2, 180, tr(L"Date Modified: %s"), dt);
             }
             if (meta1[0]) text_at(c, font(11.5, FW_NORMAL), meta1, tx, r.top + S(30), tw, S(16), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF2F4868);
             if (meta2[0]) text_at(c, font(11.5, FW_NORMAL), meta2, tx, r.top + S(46), tw, S(16), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF4A6280);
@@ -1873,8 +1873,8 @@ static void paint_preview(ExWin *e, Canvas *c)
         for (int i = 0; i < e->list.n; i++)
             if (e->list.items[i].sel && !e->list.items[i].hide && !(e->list.items[i].attrs & SFGAO_FOLDER)) tot += e->list.items[i].size;
         wchar_t l1[64], l2[128] = L"", sz[64];
-        _snwprintf(l1, 64, L"%d items selected", nsel);
-        if (tot) { fmt_size(tot, sz, 64); _snwprintf(l2, 128, L"Total Size: %s", sz); }
+        _snwprintf(l1, 64, tr(L"%d items selected"), nsel);
+        if (tot) { fmt_size(tot, sz, 64); _snwprintf(l2, 128, tr(L"Total Size: %s"), sz); }
         text_at(c, font(13, FW_BOLD), l1, r.left + S(16), r.top + S(14), w - S(32), S(18), DT_SINGLELINE | DT_VCENTER, INK);
         if (l2[0]) text_at(c, font(11.5, FW_NORMAL), l2, r.left + S(16), r.top + S(36), w - S(32), S(16), DT_SINGLELINE | DT_VCENTER, 0xFF3A5270);
     } else {
@@ -1884,8 +1884,8 @@ static void paint_preview(ExWin *e, Canvas *c)
         int xtxt = ic ? tx : r.left + S(16);
         text_at(c, font(13, FW_BOLD), e->title, xtxt, r.top + S(14), w - (xtxt - r.left) - S(16), S(18), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, INK);
         wchar_t sub[128];
-        if (e->view == VW_STACKS && !e->stack_filter[0]) _snwprintf(sub, 128, L"%d %s  (%d %s)", e->nstacks, e->nstacks == 1 ? L"stack" : L"stacks", e->norder, e->norder == 1 ? L"item" : L"items");
-        else _snwprintf(sub, 128, L"%d %s", e->norder, e->norder == 1 ? L"item" : L"items");
+        if (e->view == VW_STACKS && !e->stack_filter[0]) _snwprintf(sub, 128, L"%d %s  (%d %s)", e->nstacks, e->nstacks == 1 ? tr(L"stack") : tr(L"stacks"), e->norder, e->norder == 1 ? tr(L"item") : tr(L"items"));
+        else _snwprintf(sub, 128, L"%d %s", e->norder, e->norder == 1 ? tr(L"item") : tr(L"items"));
         text_at(c, font(11.5, FW_NORMAL), sub, xtxt, r.top + S(36), w - (xtxt - r.left) - S(16), S(16), DT_SINGLELINE | DT_VCENTER, 0xFF4A6280);
     }
 }
@@ -2473,14 +2473,14 @@ static MenuDef *g_exmenu;
 
 static void ex_menu_view_items(ExWin *e, MenuDef *m)
 {
-    for (int v = 0; v < VW_COUNT; v++) menu_add(m, VIEW_NAMES[v], MC_VIEW0 + v, e->view == v ? MI_CHECK : 0);
+    for (int v = 0; v < VW_COUNT; v++) menu_add(m, tr(VIEW_NAMES[v]), MC_VIEW0 + v, e->view == v ? MI_CHECK : 0);
     menu_sep(m);
-    MenuItem *ar = menu_add(m, L"Arrange Icons By", 0, 0);
+    MenuItem *ar = menu_add(m, tr(L"Arrange Icons By"), 0, 0);
     if (ar) {
         ar->sub = menu_new(MK_STATIC, FALSE);
         for (int i = 0; i < 4; i++) menu_add(ar->sub, col_name(e, e->cols[i]), MC_SORT0 + e->cols[i], e->sort_col == e->cols[i] ? MI_CHECK : 0);
         menu_sep(ar->sub);
-        menu_add(ar->sub, L"Show in &Groups", MC_GROUPS, e->groups ? MI_CHECK : 0);
+        menu_add(ar->sub, tr(L"Show in &Groups"), MC_GROUPS, e->groups ? MI_CHECK : 0);
         ar->sub->prefix = TRUE;
     }
 }
@@ -2573,21 +2573,21 @@ static void ex_context_menu(ExWin *e, int sx, int sy, BOOL background)
     m->prefix = TRUE;
     if (e->loc.kind != LK_FOLDER) {
         m->icons = FALSE;
-        if (e->loc.kind != LK_SETTINGS) menu_add(m, L"Switch to &Classic View", MC_CPLCLASSIC, 0);
+        if (e->loc.kind != LK_SETTINGS) menu_add(m, tr(L"Switch to &Classic View"), MC_CPLCLASSIC, 0);
         menu_add(m, tr(L"Open in &Windows Explorer"), MC_WINEXPLORER, 0);
     } else if (background) {
         if (e->is_cpl_classic) menu_add(m, tr(L"Switch to C&ategory View"), MC_CPLCATEGORY, 0);
-        MenuItem *v = menu_add(m, L"&View", 0, 0);
-        if (v) { v->sub = menu_new(MK_STATIC, FALSE); for (int i = 0; i < VW_COUNT; i++) menu_add(v->sub, VIEW_NAMES[i], MC_VIEW0 + i, e->view == i ? MI_CHECK : 0); v->sub->prefix = TRUE; }
-        MenuItem *ar = menu_add(m, L"Arrange &Icons By", 0, 0);
+        MenuItem *v = menu_add(m, tr(L"&View"), 0, 0);
+        if (v) { v->sub = menu_new(MK_STATIC, FALSE); for (int i = 0; i < VW_COUNT; i++) menu_add(v->sub, tr(VIEW_NAMES[i]), MC_VIEW0 + i, e->view == i ? MI_CHECK : 0); v->sub->prefix = TRUE; }
+        MenuItem *ar = menu_add(m, tr(L"Arrange &Icons By"), 0, 0);
         if (ar) {
             ar->sub = menu_new(MK_STATIC, FALSE);
             for (int i = 0; i < 4; i++) menu_add(ar->sub, col_name(e, e->cols[i]), MC_SORT0 + e->cols[i], e->sort_col == e->cols[i] ? MI_CHECK : 0);
             menu_sep(ar->sub);
-            menu_add(ar->sub, L"Show in &Groups", MC_GROUPS, e->groups ? MI_CHECK : 0);
+            menu_add(ar->sub, tr(L"Show in &Groups"), MC_GROUPS, e->groups ? MI_CHECK : 0);
             ar->sub->prefix = TRUE;
         }
-        menu_add(m, L"R&efresh", MC_REFRESH, 0);
+        menu_add(m, tr(L"R&efresh"), MC_REFRESH, 0);
         menu_sep(m);
         IContextMenu *cm = cm_get(e->h, e->sf, NULL, 0);
         if (cm) cm_fill(cm, m, CMF_NORMAL);
@@ -2732,7 +2732,7 @@ static void ex_addr_go(ExWin *e)
         else launch(ex, NULL);
         CoTaskMemFree(p);
     } else if (!launch(ex, NULL)) {
-        MessageBoxW(e->h, L"Windows cannot find this location. Check the spelling and try again.", e->addr.s, MB_ICONERROR);
+        MessageBoxW(e->h, tr(L"Windows cannot find this location. Check the spelling and try again."), e->addr.s, MB_ICONERROR);
     }
     ex_invalidate(e);
 }
@@ -2982,7 +2982,10 @@ static BOOL ex_key(ExWin *e, WPARAM vk)
         case 'C': ex_verb(e, "copy", FALSE); return TRUE;
         case 'X': ex_verb(e, "cut", FALSE); return TRUE;
         case 'V': ex_verb(e, "paste", TRUE); return TRUE;
-        case 'N': ex_open(e->loc.pidl, e->loc.kind, e->loc.cat); return TRUE;
+        case 'N':
+            if (shift && e->loc.kind == LK_FOLDER && e->fs_folder) ex_new_folder(e);
+            else ex_open(e->loc.pidl, e->loc.kind, e->loc.cat);
+            return TRUE;
         case 'L': ex_addr_open(e); return TRUE;
         case 'E': case 'F': e->link_focus = 0; e->search_open = TRUE; ex_relayout(e); ex_focus_field(e, &e->search); return TRUE;
         }
@@ -3172,12 +3175,12 @@ static void ex_part_click(ExWin *e, int part, int x, int y)
         if (!m) break;
         m->prefix = TRUE;
         if (e->loc.kind != LK_FOLDER) {
-            menu_add(m, L"C&ategory View", 0, MI_CHECK);
-            menu_add(m, L"&Classic View", MC_CPLCLASSIC, 0);
+            menu_add(m, tr(L"C&ategory View"), 0, MI_CHECK);
+            menu_add(m, tr(L"&Classic View"), MC_CPLCLASSIC, 0);
         } else {
-            for (int v = 0; v < VW_COUNT; v++) menu_add(m, VIEW_NAMES[v], MC_VIEW0 + v, e->view == v ? MI_CHECK : 0);
+            for (int v = 0; v < VW_COUNT; v++) menu_add(m, tr(VIEW_NAMES[v]), MC_VIEW0 + v, e->view == v ? MI_CHECK : 0);
             menu_sep(m);
-            menu_add(m, L"Show in &Groups", MC_GROUPS, e->groups ? MI_CHECK : 0);
+            menu_add(m, tr(L"Show in &Groups"), MC_GROUPS, e->groups ? MI_CHECK : 0);
         }
         g_exmenu = m;
         g_menu_ex = e;
@@ -3514,6 +3517,16 @@ static LRESULT CALLBACK ex_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         int part = e->down_part;
         e->down_part = HP_NONE;
         if (part > HP_NONE && part == ex_part_at(e, x, y)) ex_part_click(e, part, x, y);
+        ex_invalidate(e);
+        return 0;
+    }
+    case WM_CAPTURECHANGED: {
+        frame_mouse(&e->f, WM_CAPTURECHANGED, 0, 0);
+        if (e->sb_cap) { BOOL ch; sb_mouse(e->sb_cap, WM_LBUTTONUP, 0, 0, &ch); e->sb_cap = NULL; }
+        e->rubber = FALSE;
+        e->maybe_drag = FALSE;
+        e->down_item = -1;
+        e->down_part = HP_NONE;
         ex_invalidate(e);
         return 0;
     }

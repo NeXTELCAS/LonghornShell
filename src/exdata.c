@@ -735,7 +735,7 @@ static void hmenu_to_def(HMENU hm, MenuDef *def, int depth)
             it->sub = menu_new(MK_STATIC, TRUE);
             if (it->sub) {
                 hmenu_to_def(mi.hSubMenu, it->sub, depth + 1);
-                if (!it->sub->n) menu_add(it->sub, L"(Empty)", 0, MI_DISABLED);
+                if (!it->sub->n) menu_add(it->sub, tr(L"(Empty)"), 0, MI_DISABLED);
             }
         }
         last_sep = FALSE;

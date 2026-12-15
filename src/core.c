@@ -371,6 +371,15 @@ static void win_taskbar_hide(BOOL hide)
 {
     if (!cfg.hide_win_taskbar) hide = FALSE;
     HWND tray = win_taskbar();
+    BOOL hide_sec = hide && reg_dword(L"MultiMonTaskbar", 1);
+    for (HWND sec = FindWindowExW(NULL, NULL, L"Shell_SecondaryTrayWnd", NULL); sec;
+         sec = FindWindowExW(NULL, sec, L"Shell_SecondaryTrayWnd", NULL)) {
+        if (hide_sec) {
+            if (IsWindowVisible(sec)) ShowWindow(sec, SW_HIDE);
+        } else {
+            ShowWindow(sec, SW_SHOW);
+        }
+    }
     if (!tray) return;
     if (hide) {
         win_taskbar_set_autohide(TRUE);

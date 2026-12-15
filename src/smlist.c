@@ -370,7 +370,7 @@ static void sm_launch_result(int r)
     }
     case RS_CPL: _snwprintf(a, 1200, L"/cpl %s", CP_CATS[x->arg].id); lh_run(a); break;
     case RS_CMD:
-        if (!wcscmp(x->target, L"*run")) { if (!run_dialog()) launch(L"explorer.exe", L"shell:::{2559a1f3-21d7-11d4-bdaf-00c04f60b9f0}"); }
+        if (!wcscmp(x->target, L"*run")) { if (reg_dword(L"LonghornRunDialog", 1)) run4074_open(); else if (!run_dialog()) launch(L"explorer.exe", L"shell:::{2559a1f3-21d7-11d4-bdaf-00c04f60b9f0}"); }
         else if (!wcscmp(x->target, L"*explorer")) launch_explorer(NULL);
         else if (!wcscmp(x->target, L"*computer")) launch_explorer(L"shell:MyComputerFolder");
         else if (!wcscmp(x->target, L"*documents")) launch_explorer(L"shell:Personal");
@@ -556,7 +556,7 @@ static void sm_paint_list(Canvas *c)
     DWORD t0 = GetTickCount();
     BOOL more = FALSE;
     if (g_sm_mode == SMM_ALL && !g_napps)
-        text_at(lc, f, g_apps_busy ? L"Reading the programs\x2026" : L"No programs", S(10), S(6), W - S(20), S(20), DT_SINGLELINE | DT_VCENTER, 0xFFC9CDD2);
+        text_at(lc, f, g_apps_busy ? tr(L"Reading the programs\u2026") : tr(L"No programs"), S(10), S(6), W - S(20), S(20), DT_SINGLELINE | DT_VCENTER, 0xFFC9CDD2);
     for (int i = 0; i < g_nrows; i++) {
         SmRow *r = &g_rows[i];
         int y = S(r->y) - g_list_scroll, h = S(r->h);

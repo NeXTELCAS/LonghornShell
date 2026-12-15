@@ -18,9 +18,9 @@ python3 tools/audit.py
 在 Windows 的项目目录中运行以下命令，用示例数据生成 BMP 预览图。
 
 ```powershell
-.\dist\LonghornShell-v0.1.6-x64.exe "/preview=$PWD\jade.bmp"
+.\dist\LonghornShell-v0.1.7-x64.exe "/preview=$PWD\jade.bmp"
 # Optional pack / 可选素材包
-.\dist\LonghornShell-v0.1.6-x64.exe "/pack=$PWD\Theme-Longhorn-4074-v0.1.3.zip" "/preview=$PWD\longhorn.bmp"
+.\dist\LonghornShell-v0.1.7-x64.exe "/pack=$PWD\Theme-Longhorn-4074-v0.1.3.zip" "/preview=$PWD\longhorn.bmp"
 ```
 
 ## Windows 自动化测试
@@ -28,7 +28,7 @@ python3 tools/audit.py
 使用可随时还原的英文 Windows 11 虚拟机和干净的默认用户配置。关闭其他应用，测试期间保持虚拟机前台空闲。按架构替换文件名，并把示例 ZIP 与 EXE 放在同一目录。
 
 ```powershell
-$exe = (Resolve-Path .\dist\LonghornShell-v0.1.6-arm64.exe).Path
+$exe = (Resolve-Path .\dist\LonghornShell-v0.1.7-arm64.exe).Path
 .\tools\test-control.ps1 -Shell $exe -DisposableVM
 .\tools\test-resources.ps1 -Shell $exe
 .\tools\test-glass.ps1 -Shell $exe

@@ -114,7 +114,7 @@ static void tray_pick(void)
     tray_mask |= 1u << (TR_APP + slot);
 }
 
-enum { TR_RUN = 100, TR_PIN = 200, TR_ADD = 300, TR_NATIVE, TR_CENTER, TR_SETTINGS, TR_SHOW, TR_EXIT };
+enum { TR_RUN = 100, TR_PIN = 200, TR_ADD = 300, TR_NATIVE, TR_CENTER, TR_DATETIME, TR_SETTINGS, TR_SHOW, TR_EXIT };
 static void tray_menu_cb(int id, MenuItem *it)
 {
     (void)it;
@@ -122,6 +122,7 @@ static void tray_menu_cb(int id, MenuItem *it)
     GetCursorPos(&pt);
     if (id == TR_NATIVE) { win_taskbar_peek(); return; }
     if (id == TR_SETTINGS) { open_control(); return; }
+    if (id == TR_DATETIME) { datetime_open(); return; }
     if (id == TR_CENTER) { tray_activate(TR_NOTIFY, pt.x, pt.y); return; }
     if (id == TR_EXIT) { PostMessageW(g_tb, WM_APP_EXIT, 0, 0); return; }
     if (id == TR_SHOW) { PostMessageW(g_tb, WM_APP_START, 0, 0); return; }
@@ -172,6 +173,7 @@ static void tray_menu(int x, int y, int selected)
     }
     menu_add(m, tray_count < TR_SLOTS ? tr(L"Pin a program...") : tr(L"Unpin an icon to add another"), TR_ADD, tray_count < TR_SLOTS ? 0 : MI_DISABLED);
     menu_add(m, tr(L"Show Windows notification area"), TR_NATIVE, MI_BOLD);
+    menu_add(m, tr(L"Adjust Date/Time..."), TR_DATETIME, 0);
     menu_add(m, tr(L"Notification Center"), TR_CENTER, 0);
     menu_sep(m);
     menu_add(m, tr(L"Longhorn Control..."), TR_SETTINGS, 0);

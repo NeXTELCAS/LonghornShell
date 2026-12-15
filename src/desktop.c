@@ -85,7 +85,7 @@ static LRESULT CALLBACK wm_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 
 static void watermark_render(void)
 {
-    static const wchar_t *const L1 = L"Longhorn Shell v0.1.6", *const L2 = L"Jade  ·  Build 4074.idx02.040425-1535";
+    static const wchar_t *const L1 = L"Longhorn Shell v0.1.7", *const L2 = L"Evaluation copy. Build 4074.idx02.040425-1535";
     HFONT f = font(12, FW_NORMAL);
     SIZE a = text_measure(f, L1, 0, DT_SINGLELINE), b = text_measure(f, L2, 0, DT_SINGLELINE);
     int w = (a.cx > b.cx ? a.cx : b.cx) + S(4), lh = S(15), h = 2 * lh + S(3);
@@ -95,9 +95,10 @@ static void watermark_render(void)
     RECT r1 = { 0, 0, w - S(2), lh }, r2 = { 0, lh, w - S(2), 2 * lh };
     text_fx(&g_wm_cv, f, L1, r1, DT_SINGLELINE | DT_RIGHT | DT_VCENTER, 0xFFFFFFFF, &fx);
     text_fx(&g_wm_cv, f, L2, r2, DT_SINGLELINE | DT_RIGHT | DT_VCENTER, 0xFFFFFFFF, &fx);
-    /* right edge 6 px left of the Sidebar, bottom 4 px above the taskbar */
+    /* right edge 6 px left of the Sidebar (only when docked on the right), bottom 4 px above the taskbar */
     /* Keep both lines clear of the tray and clock, including during a Windows taskbar preview. */
-    int right = (g_sidebar_on ? g_scr_w - SB_W : g_scr_w) - S(6) + S(2);
+    BOOL sb_right = g_sidebar_on && g_sb_on_primary && reg_dword(L"SidebarSide", 0) == 0;
+    int right = (sb_right ? g_scr_w - SB_W : g_scr_w) - S(6) + S(2);
     int bottom = (g_tb_y > 0 ? g_tb_y : g_scr_h - TB_H) - S(4);
     g_wm_x = right - w;
     g_wm_y = bottom - 2 * lh;

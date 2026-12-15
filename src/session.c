@@ -36,19 +36,25 @@ static void lo_paint(void)
     if (!g_lo) return;
     if (!canvas_make(&g_lo_cv, g_scr_w, g_scr_h)) return;
     Canvas *c = &g_lo_cv;
-    set_rect(c, 0, 0, c->w, c->h, 0xFF000000);
+    set_rect(c, 0, 0, c->w, c->h, 0xCC000000);
     RECT d = lo_dlg_rect();
     draw_img_at(c, &g_lo_dlg, d.left, d.top, S(315), S(201), 255);
-    text_at(c, font_px(L"Segoe UI", S(19.5), FW_NORMAL, FALSE), L"Log Off Windows", d.left + S(13), d.top + S(9), S(280), S(26),
+    text_at(c, font_px(ui_zh ? g_ui_font : L"Segoe UI", S(19.5), FW_NORMAL, FALSE),
+            ui_zh ? L"\u6ce8\u9500 Windows" : L"Log Off Windows", d.left + S(13), d.top + S(9), S(280), S(26),
             DT_SINGLELINE | DT_VCENTER, 0xFFFFFFFF);
-    HFONT tb = font_px(L"Tahoma", S(11), FW_BOLD, FALSE);
+    HFONT tb = font_px(ui_zh ? g_ui_font : L"Tahoma", S(11), FW_BOLD, FALSE);
     for (int p = 0; p < 2; p++) {
         RECT r = lo_part(p);
+        if (g_lo_hot == p) {
+            fill_rrect(c, r.left - S(4), r.top - S(4), r.right - r.left + S(8), r.bottom - r.top + S(2), SF(5), 0x18346090);
+            stroke_rrect(c, r.left - S(4), r.top - S(4), r.right - r.left + S(8), r.bottom - r.top + S(2), SF(5), 0x555A82B0);
+        }
         Img *im = p == LO_SWITCH ? &g_lo_switch : &g_lo_key;
         int ix = r.left + (r.right - r.left - S(34)) / 2;
         draw_img_at(c, im, ix, r.top, S(34), S(34), 255);
         if (g_lo_hot == p) draw_img_tint(c, im, ix, r.top, S(34), S(34), g_lo_press == p ? 0x4D000000 : 0x2E000000);
-        text_at(c, tb, p == LO_SWITCH ? L"Switch User" : L"Log Off", r.left - S(10), r.top + S(39), r.right - r.left + S(20), S(13),
+        text_at(c, tb, p == LO_SWITCH ? (ui_zh ? L"\u5207\u6362\u7528\u6237" : L"Switch User") : (ui_zh ? L"\u6ce8\u9500" : L"Log Off"),
+                r.left - S(10), r.top + S(39), r.right - r.left + S(20), S(15),
                 DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFF000000);
     }
     RECT r = lo_part(LO_CANCEL);
@@ -60,7 +66,8 @@ static void lo_paint(void)
     fill_rrect(c, r.left, r.top, w, h, SF(3), hot ? 0xFF7D8AA8 : 0xFF9FA2A8);
     fill_rrect_vgrad(c, r.left + 1, r.top + 1, w - 2, h - 2, SF(2), down ? dn : (hot ? hv : n), down ? 2 : 4);
     stroke_rrect(c, r.left + 1, r.top + 1, w - 2, h - 2, SF(2), 0xB3FFFFFF);
-    text_at(c, font_px(L"Tahoma", S(11), FW_NORMAL, FALSE), L"Cancel", r.left, r.top, w - S(3), h - S(1), DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFF25205F);
+    text_at(c, font_px(ui_zh ? g_ui_font : L"Tahoma", S(11), FW_NORMAL, FALSE),
+            ui_zh ? L"\u53d6\u6d88" : L"Cancel", r.left, r.top, w - S(3), h - S(1), DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFF25205F);
     layered_update(g_lo, c, 0, 0, (BYTE)(g_lo_alpha > 255 ? 255 : g_lo_alpha));
 }
 
@@ -76,7 +83,8 @@ static void session_logoff_prompt(void)
 {
     if (!g_lo) return;
     if (!g_lo_dlg.px) { img_load(L"logoff-dlg", &g_lo_dlg); img_load(L"logoff-key", &g_lo_key); img_load(L"logoff-switch", &g_lo_switch); }
-    g_lo_hot = g_lo_press = -1;
+    g_lo_hot = LO_LOGOFF;
+    g_lo_press = -1;
     g_lo_alpha = 0;
     lo_paint();
     SetWindowPos(g_lo, HWND_TOPMOST, 0, 0, g_scr_w, g_scr_h, SWP_SHOWWINDOW);
@@ -89,6 +97,13 @@ static int lo_hit(int x, int y)
 {
     for (int p = 0; p < 3; p++) { RECT r = lo_part(p); if (pt_in(&r, x, y)) return p; }
     return -1;
+}
+
+static void lo_exec_btn(int hit)
+{
+    lo_close();
+    if (hit == LO_SWITCH) session_power(PW_LOCK);
+    else if (hit == LO_LOGOFF) session_power(PW_LOGOFF);
 }
 
 static LRESULT CALLBACK lo_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
@@ -117,14 +132,23 @@ static LRESULT CALLBACK lo_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         g_lo_press = -1;
         lo_paint();
         if (hit != was || hit < 0) return 0;
-        lo_close();
-        if (hit == LO_SWITCH) session_power(PW_LOCK);
-        else if (hit == LO_LOGOFF) session_power(PW_LOGOFF);
+        lo_exec_btn(hit);
         return 0;
     }
+    case WM_CAPTURECHANGED:
+        if (g_lo_press >= 0) { g_lo_press = -1; lo_paint(); }
+        return 0;
     case WM_KEYDOWN:
-        if (wp == VK_ESCAPE) lo_close();
-        else if (wp == VK_RETURN) { lo_close(); session_power(PW_LOGOFF); }
+        if (wp == VK_ESCAPE) { lo_close(); return 0; }
+        if (wp == VK_LEFT) { g_lo_hot = (g_lo_hot <= 0) ? 2 : g_lo_hot - 1; lo_paint(); return 0; }
+        if (wp == VK_RIGHT || wp == VK_TAB) {
+            BOOL rev = (wp == VK_TAB && (GetKeyState(VK_SHIFT) & 0x8000));
+            g_lo_hot = rev ? ((g_lo_hot <= 0) ? 2 : g_lo_hot - 1) : ((g_lo_hot < 0 || g_lo_hot >= 2) ? 0 : g_lo_hot + 1);
+            lo_paint(); return 0;
+        }
+        if (wp == VK_RETURN || wp == VK_SPACE) { lo_exec_btn(g_lo_hot >= 0 ? g_lo_hot : LO_LOGOFF); return 0; }
+        if (wp == 'S') { lo_exec_btn(LO_SWITCH); return 0; }
+        if (wp == 'L') { lo_exec_btn(LO_LOGOFF); return 0; }
         return 0;
     case WM_ACTIVATE:
         if (LOWORD(wp) == WA_INACTIVE && IsWindowVisible(h)) lo_close();

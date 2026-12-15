@@ -386,8 +386,9 @@ static void frame_paint_caption(Frame *f, Canvas *c)
             static const Stop cs[] = { { 0, 0xFFEF9A84 }, { 550, 0xFFD0472F }, { 1000, 0xFFB8321D } };
             fill_rrect_fn(c, r.left, r.top, bw, bh, 0, 0, k == CAP_CLOSE ? S(2) : 0, 0, rowc_vgrad, &(VGradCtx){ cs, 3, bh });
         } else if (hot) {
-            static const Stop hs[] = { { 0, 0x80FFFFFF }, { 1000, 0x33FFFFFF } };
-            fill_vgrad(c, r.left, r.top, bw, bh, hs, 2);
+            static const Stop hs[] = { { 0, 0x9AD8F6FF }, { 1000, 0x4888D4F5 } };
+            static const Stop hsm[] = { { 0, 0x80FFFFFF }, { 1000, 0x33FFFFFF } };
+            fill_vgrad(c, r.left, r.top, bw, bh, f->max ? hsm : hs, 2);
         }
         /* fading inner highlights on both sides of every button */
         static const Stop hi[] = { { 0, 0x8CFFFFFF }, { 1000, 0x2EFFFFFF } };
@@ -505,6 +506,10 @@ static BOOL frame_mouse(Frame *f, UINT msg, int x, int y)
     int k = frame_cap_hit(f, x, y);
     switch (msg) {
     case WM_MOUSEMOVE:
+        if (f->cap_down && GetCapture() != f->h) {
+            f->cap_down = 0;
+            InvalidateRect(f->h, NULL, FALSE);
+        }
         if (k != f->cap_hot) { f->cap_hot = k; InvalidateRect(f->h, NULL, FALSE); }
         return f->cap_down != 0;
     case WM_LBUTTONDOWN:
@@ -528,6 +533,9 @@ static BOOL frame_mouse(Frame *f, UINT msg, int x, int y)
             }
         }
         return TRUE;
+    case WM_CAPTURECHANGED:
+        if (f->cap_down) { f->cap_down = 0; InvalidateRect(f->h, NULL, FALSE); }
+        return FALSE;
     case WM_MOUSELEAVE:
         if (f->cap_hot) { f->cap_hot = 0; InvalidateRect(f->h, NULL, FALSE); }
         return FALSE;
@@ -548,13 +556,13 @@ static void frame_sysmenu(HWND h, int x, int y)
     if (def) menu_free(def);
     def = menu_new(MK_STATIC, FALSE);
     if (!def) return;
-    menu_add(def, L"Restore", SC_RESTORE, (!max && !min) ? MI_DISABLED : 0);
-    menu_add(def, L"Move", SC_MOVE, max ? MI_DISABLED : 0);
-    menu_add(def, L"Size", SC_SIZE, max || !(style & WS_THICKFRAME) ? MI_DISABLED : 0);
-    menu_add(def, L"Minimize", SC_MINIMIZE, min || !(style & WS_MINIMIZEBOX) ? MI_DISABLED : 0);
-    menu_add(def, L"Maximize", SC_MAXIMIZE, max || !(style & WS_MAXIMIZEBOX) ? MI_DISABLED : 0);
+    menu_add(def, tr(L"Restore"), SC_RESTORE, (!max && !min) ? MI_DISABLED : 0);
+    menu_add(def, tr(L"Move"), SC_MOVE, max ? MI_DISABLED : 0);
+    menu_add(def, tr(L"Size"), SC_SIZE, max || !(style & WS_THICKFRAME) ? MI_DISABLED : 0);
+    menu_add(def, tr(L"Minimize"), SC_MINIMIZE, min || !(style & WS_MINIMIZEBOX) ? MI_DISABLED : 0);
+    menu_add(def, tr(L"Maximize"), SC_MAXIMIZE, max || !(style & WS_MAXIMIZEBOX) ? MI_DISABLED : 0);
     menu_sep(def);
-    menu_add(def, L"Close\tAlt+F4", SC_CLOSE, MI_BOLD);
+    menu_add(def, tr(L"Close\tAlt+F4"), SC_CLOSE, MI_BOLD);
     def->minw = 160;
     g_sysmenu_target = h;
     menu_show(def, x, y, FALSE, frame_sysmenu_cb, h);

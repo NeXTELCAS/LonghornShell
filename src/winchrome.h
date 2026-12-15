@@ -8,6 +8,7 @@
 
 static HWND g_chrome_wnd;
 static HWND g_chrome_target;
+static BOOL g_chrome_zoomed;
 static Canvas g_chrome_cv;
 static RECT g_chrome_rc;
 static int g_chrome_hot, g_chrome_down; /* 1=min, 2=max, 3=close */
@@ -84,11 +85,17 @@ static void chrome_paint(void)
     Canvas *c = &g_chrome_cv;
     canvas_clear(c);
 
+    BOOL zoomed = IsZoomed(g_chrome_target);
+    LONG tstyle = GetWindowLongW(g_chrome_target, GWL_STYLE);
+    BOOL has_min = (tstyle & WS_MINIMIZEBOX) != 0;
+    BOOL has_max = (tstyle & WS_MAXIMIZEBOX) != 0;
+
     /* Subtle Build 4074 diagonal glass reflection streaks along the top strip */
     double inv_w = 1.0 / (double)max(1, w);
+    double streak_mul = zoomed ? 0.45 : 1.0;
     for (int y = 0; y < h; y++) {
         double fy = (double)y / (double)h;
-        double fade = (1.0 - fy) * 0.85;
+        double fade = (1.0 - fy) * 0.85 * streak_mul;
         for (int x = 0; x < w - S(130); x++) {
             double diag = (double)(x + y * 2) * inv_w;
             double d1 = (diag - 0.18) * 14.0;
@@ -101,45 +108,58 @@ static void chrome_paint(void)
         }
     }
     /* Crisp top aqua-white jewel highlight line (matches frame.c) */
-    fill_rect(c, S(4), 0, w - S(8), 1, 0xCCFFFFFF);
-    fill_rect(c, S(4), 1, w - S(8), 1, 0x48C4FAE4);
+    fill_rect(c, S(4), 0, w - S(8), 1, zoomed ? 0x66FFFFFF : 0xCCFFFFFF);
+    if (!zoomed) fill_rect(c, S(4), 1, w - S(8), 1, 0x48C4FAE4);
 
-    /* Authentic Build 4074 milky-jade recessed caption strip (matches frame_paint_caption in frame.c) */
+    /* Authentic Build 4074 milky-jade (or maximized dark glass) recessed caption strip */
     RECT all = chrome_btn_rect(w, 0);
     int bx = all.left, by = all.top, bw = all.right - all.left, bh = all.bottom - all.top;
-    fill_rrect_fn(c, bx, by, bw, bh, 0, 0, S(3), S(3), rowc_solid, &(uint32_t){ 0xA89AB6B8 });
-    static const Stop gl[] = {
-        { 0, 0xDCFFFFFF }, { 120, 0xB0FFFFFF }, { 460, 0x58FFFFFF },
-        { 461, 0x08FFFFFF }, { 845, 0x20FFFFFF }, { 1000, 0x72FFFFFF }
-    };
-    fill_rrect_fn(c, bx, by, bw, bh, 0, 0, S(3), S(3), rowc_vgrad, &(VGradCtx){ gl, 6, bh });
-    fill_rect(c, bx, by, 1, bh - S(2), 0x52000000);
-    fill_rect(c, bx + bw - 1, by, 1, bh - S(2), 0x52000000);
-    fill_rect(c, bx + S(2), by + bh - 1, bw - S(4), 1, 0x52000000);
-    fill_rect(c, bx - 1, by, 1, bh - S(2), 0xCCFFFFFF);
-    fill_rect(c, bx + bw, by, 1, bh - S(2), 0xCCFFFFFF);
-    fill_rect(c, bx + S(2), by + bh, bw - S(4), 1, 0xCCFFFFFF);
+    if (zoomed) {
+        static const Stop dm[] = {
+            { 0, 0xFFD0D2D4 }, { 100, 0xFFA4A6A9 }, { 460, 0xFF727478 },
+            { 461, 0xFF36383D }, { 845, 0xFF3E4046 }, { 1000, 0xFF74767C }
+        };
+        fill_rrect_fn(c, bx, by, bw, bh, 0, 0, S(3), S(3), rowc_vgrad, &(VGradCtx){ dm, 6, bh });
+        fill_rect(c, bx, by, 1, bh - S(2), 0xFF282A2E);
+        fill_rect(c, bx + bw - 1, by, 1, bh - S(2), 0xFF282A2E);
+        fill_rect(c, bx + S(2), by + bh - 1, bw - S(4), 1, 0xFF282A2E);
+    } else {
+        fill_rrect_fn(c, bx, by, bw, bh, 0, 0, S(3), S(3), rowc_solid, &(uint32_t){ 0xA89AB6B8 });
+        static const Stop gl[] = {
+            { 0, 0xDCFFFFFF }, { 120, 0xB0FFFFFF }, { 460, 0x58FFFFFF },
+            { 461, 0x08FFFFFF }, { 845, 0x20FFFFFF }, { 1000, 0x72FFFFFF }
+        };
+        fill_rrect_fn(c, bx, by, bw, bh, 0, 0, S(3), S(3), rowc_vgrad, &(VGradCtx){ gl, 6, bh });
+        fill_rect(c, bx, by, 1, bh - S(2), 0x52000000);
+        fill_rect(c, bx + bw - 1, by, 1, bh - S(2), 0x52000000);
+        fill_rect(c, bx + S(2), by + bh - 1, bw - S(4), 1, 0x52000000);
+        fill_rect(c, bx - 1, by, 1, bh - S(2), 0xCCFFFFFF);
+        fill_rect(c, bx + bw, by, 1, bh - S(2), 0xCCFFFFFF);
+        fill_rect(c, bx + S(2), by + bh, bw - S(4), 1, 0xCCFFFFFF);
+    }
 
     for (int k = 1; k <= 3; k++) {
         RECT r = chrome_btn_rect(w, k);
         int kw = r.right - r.left, kh = r.bottom - r.top;
-        BOOL hot = (g_chrome_hot == k), dn = (g_chrome_down == k && hot);
+        BOOL en = (k == 3) || (k == 1 ? has_min : has_max);
+        BOOL hot = en && (g_chrome_hot == k), dn = en && (g_chrome_down == k && hot);
         if (dn) {
             fill_rect(c, r.left, r.top, kw, kh, 0x38000000);
         } else if (hot && k == 3) {
             static const Stop cs[] = { { 0, 0xFFEF9A84 }, { 550, 0xFFD0472F }, { 1000, 0xFFB8321D } };
             fill_rrect_fn(c, r.left, r.top, kw, kh, 0, 0, S(2), 0, rowc_vgrad, &(VGradCtx){ cs, 3, kh });
         } else if (hot) {
-            static const Stop hs[] = { { 0, 0x88FFFFFF }, { 1000, 0x38FFFFFF } };
-            fill_vgrad(c, r.left, r.top, kw, kh, hs, 2);
+            static const Stop hs[] = { { 0, 0x9AD8F6FF }, { 1000, 0x4888D4F5 } };
+            static const Stop hsm[] = { { 0, 0x80FFFFFF }, { 1000, 0x33FFFFFF } };
+            fill_vgrad(c, r.left, r.top, kw, kh, zoomed ? hsm : hs, 2);
         }
         static const Stop hi[] = { { 0, 0x8CFFFFFF }, { 1000, 0x2EFFFFFF } };
         fill_vgrad(c, r.left, r.top + S(1), 1, kh - S(2), hi, 2);
         fill_vgrad(c, r.right - 1, r.top + S(1), 1, kh - S(2), hi, 2);
-        if (k > 1) fill_rect(c, r.left - 1, r.top, 1, kh, 0x4D000000);
+        if (k > 1) fill_rect(c, r.left - 1, r.top, 1, kh, zoomed ? 0xFF282A2E : 0x4D000000);
         int gx = r.left + (kw - S(9)) / 2;
         int gy = r.top + (kh - (k == 3 ? S(8) : S(5))) / 2;
-        cap_glyph(c, k, gx, gy, 0xFFFFFFFF, 0x40000000);
+        cap_glyph(c, k, gx, gy, en ? 0xFFFFFFFF : 0x70FFFFFF, en ? (zoomed ? 0x60000000 : 0x40000000) : 0);
     }
     layered_update(g_chrome_wnd, c, g_chrome_rc.left, g_chrome_rc.top, 255);
 }
@@ -176,8 +196,10 @@ static void chrome_sync(void)
     int bar_h = S(26);
     RECT bar = { r.left, r.top, r.right, r.top + bar_h };
     if (bar.right - bar.left < S(200)) { chrome_hide(); return; }
-    BOOL changed = (fg != g_chrome_target) || memcmp(&bar, &g_chrome_rc, sizeof(RECT)) != 0;
+    BOOL zoomed = IsZoomed(fg);
+    BOOL changed = (fg != g_chrome_target) || (zoomed != g_chrome_zoomed) || memcmp(&bar, &g_chrome_rc, sizeof(RECT)) != 0;
     g_chrome_target = fg;
+    g_chrome_zoomed = zoomed;
     g_chrome_rc = bar;
     if (changed || !IsWindowVisible(g_chrome_wnd)) {
         SetWindowPos(g_chrome_wnd, HWND_TOPMOST, bar.left, bar.top,
@@ -211,6 +233,9 @@ static LRESULT CALLBACK chrome_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if (hit) { g_chrome_down = hit; SetCapture(h); chrome_paint(); }
         return 0;
     }
+    case WM_CAPTURECHANGED:
+        if (g_chrome_down) { g_chrome_down = 0; chrome_paint(); }
+        return 0;
     case WM_LBUTTONUP: {
         if (!g_chrome_down) return 0;
         int was = g_chrome_down;
@@ -219,8 +244,9 @@ static LRESULT CALLBACK chrome_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         int hit = chrome_hit((short)LOWORD(lp), (short)HIWORD(lp));
         chrome_paint();
         if (hit == was && g_chrome_target && IsWindow(g_chrome_target)) {
-            if (hit == 1) PostMessageW(g_chrome_target, WM_SYSCOMMAND, SC_MINIMIZE, 0);
-            else if (hit == 2) PostMessageW(g_chrome_target, WM_SYSCOMMAND, IsZoomed(g_chrome_target) ? SC_RESTORE : SC_MAXIMIZE, 0);
+            LONG ts = GetWindowLongW(g_chrome_target, GWL_STYLE);
+            if (hit == 1 && (ts & WS_MINIMIZEBOX)) PostMessageW(g_chrome_target, WM_SYSCOMMAND, SC_MINIMIZE, 0);
+            else if (hit == 2 && (ts & WS_MAXIMIZEBOX)) PostMessageW(g_chrome_target, WM_SYSCOMMAND, IsZoomed(g_chrome_target) ? SC_RESTORE : SC_MAXIMIZE, 0);
             else if (hit == 3) PostMessageW(g_chrome_target, WM_SYSCOMMAND, SC_CLOSE, 0);
         }
         return 0;

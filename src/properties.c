@@ -357,7 +357,8 @@ static void prop_display_page(PropSheet *p)
     case 4: {
         DEVMODEW mode={0};
         mode.dmSize=sizeof(mode);
-        wchar_t line[140]=L"Primary display";
+        wchar_t line[140];
+        str_copy(line,tr(L"Primary display"),140);
         if(EnumDisplaySettingsW(NULL,ENUM_CURRENT_SETTINGS,&mode))
             _snwprintf(line,140,tr(L"%lu by %lu pixels, %lu bit, %lu Hz"),mode.dmPelsWidth,mode.dmPelsHeight,mode.dmBitsPerPel,mode.dmDisplayFrequency);
         prop_group(p,251,97,tr(L"Display"));
@@ -412,10 +413,10 @@ static void prop_system_page(PropSheet *p)
     set_fact(L"name",s,256);
     for(int i=0;i<3 && groups[p->tab][i].group;i++) {
         int y=100+105*i;
-        prop_group(p,y,87,groups[p->tab][i].group);
+        prop_group(p,y,87,tr(groups[p->tab][i].group));
         const wchar_t *str=groups[p->tab][i].description;
-        prop_note(p,46,y+15,322,38,str?str:s);
-        prop_link(p,247,y+54,123,groups[p->tab][i].button,groups[p->tab][i].target);
+        prop_note(p,46,y+15,322,38,str?tr(str):s);
+        prop_link(p,247,y+54,123,tr(groups[p->tab][i].button),groups[p->tab][i].target);
     }
 }
 static void prop_bar_page(PropSheet *p)

@@ -32,11 +32,16 @@ static void tip_show(const wchar_t *text, int x, int y, BOOL above)
     set_rect(c, 0, 0, w, h, 0xFFFFFFE1);
     frame_rect(c, 0, 0, w, h, 0xFF767676);
     text_at(c, f, text, S(6), S(4), sz.cx + S(2), sz.cy, DT_WORDBREAK, 0xFF000000);
+    RECT mon = { 0, 0, g_scr_w, g_scr_h };
+    POINT mpt = { x, y };
+    HMONITOR hm = MonitorFromPoint(mpt, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi = { sizeof(mi) };
+    if (hm && GetMonitorInfoW(hm, &mi)) mon = mi.rcMonitor;
     int tx = x - w / 2, ty = above ? y - h - S(6) : y + S(20);
-    if (tx + w > g_scr_w) tx = g_scr_w - w - 2;
-    if (tx < 0) tx = 0;
-    if (ty < 0) ty = 0;
-    if (ty + h > g_scr_h) ty = g_scr_h - h;
+    if (tx + w > mon.right) tx = mon.right - w - 2;
+    if (tx < mon.left) tx = mon.left;
+    if (ty < mon.top) ty = mon.top;
+    if (ty + h > mon.bottom) ty = mon.bottom - h;
     g_tip_x = tx;
     g_tip_y = ty;
     SetWindowPos(g_tip, HWND_TOPMOST, tx, ty, c->w, c->h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -688,6 +693,7 @@ static void task_menu(int i, int x, int y)
 #define TBM_TILEV     3
 #define TBM_DESKTOP   4
 #define TBM_TASKMGR   5
+#define TBM_LHTASKMGR 21
 #define TBM_SIDEBAR   6
 #define TBM_WINTRAY   7
 #define TBM_UPDATE    8
@@ -728,6 +734,7 @@ static void tb_menu_cb(int id, MenuItem *it)
     case TBM_TILEV: TileWindows(NULL, MDITILE_VERTICAL, NULL, 0, NULL); break;
     case TBM_DESKTOP: show_desktop(); break;
     case TBM_TASKMGR: launch(L"taskmgr.exe", NULL); break;
+    case TBM_LHTASKMGR: taskmgr4074_open(); break;
     case TBM_SIDEBAR: sidebar_set_open(!g_sidebar_on); break;
     case TBM_SBTOP: cfg.sidebar_top = !cfg.sidebar_top; reg_set_dword(L"SidebarOnTop", cfg.sidebar_top); apply_layout(); break;
     case TBM_WINTRAY: win_taskbar_peek(); break;
@@ -771,6 +778,7 @@ static void taskbar_menu(int x, int y)
     menu_add(m, tr(L"Tile Windows Vertically"), TBM_TILEV, 0);
     menu_add(m, tr(L"Show the Desktop"), TBM_DESKTOP, 0);
     menu_sep(m);
+    menu_add(m, tr(L"Longhorn Task Manager"), TBM_LHTASKMGR, 0);
     menu_add(m, tr(L"Task Manager"), TBM_TASKMGR, 0);
     menu_sep(m);
     menu_add(m, tr(L"Sidebar"), TBM_SIDEBAR, g_sidebar_on ? MI_CHECK : 0);
@@ -919,7 +927,7 @@ static void desk_menu(void)
             DWORD cb = sizeof(name);
             if (RegGetValueW(HKEY_CURRENT_USER, key, L"Name", RRF_RT_REG_SZ, NULL, name, &cb) != ERROR_SUCCESS) name[0] = 0;
         }
-        if (!name[0]) _snwprintf(name, 128, L"Desktop %d", i + 1);
+        if (!name[0]) _snwprintf(name, 128, tr(L"Desktop %d"), i + 1);
         menu_add(m, name, i + 1, i == g_vd_cur ? MI_CHECK : 0);
     }
     menu_sep(m);
@@ -1000,6 +1008,7 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     }
     case WM_MOUSELEAVE:
+        g_tb_press = -1;
         if (g_tb_hot >= 0) { g_tb_hot = -1; taskbar_paint(); }
         KillTimer(h, T_TIP);
         tip_hide();
@@ -1071,10 +1080,12 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         case T_TASKS: tasks_changed(); break;
         case T_MAXMODE: KillTimer(h, T_MAXMODE); maxmode_check(); break;
         case T_HIDEWIN: {
-            if (!g_sidebar_on && cfg.time_bar) {
-                static int minute = -1;
-                SYSTEMTIME now; GetLocalTime(&now);
-                if (minute != now.wMinute) { minute = now.wMinute; taskbar_paint(); }
+            static int minute = -1;
+            SYSTEMTIME now; GetLocalTime(&now);
+            if (minute != now.wMinute) {
+                minute = now.wMinute;
+                if (!g_sidebar_on && cfg.time_bar) taskbar_paint();
+                multimon_repaint_all();
             }
             HWND tray = win_taskbar();
             if (!g_peek && cfg.hide_win_taskbar && tray && IsWindowVisible(tray)) ShowWindow(tray, SW_HIDE);

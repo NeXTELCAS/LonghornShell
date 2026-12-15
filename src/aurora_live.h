@@ -94,6 +94,11 @@ static void aurora_resize(void)
 {
     if (!g_aurora_wnd || g_aurora_preview) return;
     int sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN);
+    HWND par = GetParent(g_aurora_wnd);
+    RECT wrc;
+    if (par && GetClientRect(par, &wrc) && wrc.right > 0 && wrc.bottom > 0) {
+        sw = wrc.right; sh = wrc.bottom;
+    }
     SetWindowPos(g_aurora_wnd, NULL, 0, 0, sw, sh, SWP_NOZORDER | SWP_NOACTIVATE);
     InvalidateRect(g_aurora_wnd, NULL, FALSE);
 }
@@ -178,8 +183,11 @@ static void aurora_start(BOOL preview)
     g_aurora_slow = FALSE;
     int sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN);
     if (preview) {
+        int vx = GetSystemMetrics(SM_XVIRTUALSCREEN), vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
+        int vw = GetSystemMetrics(SM_CXVIRTUALSCREEN), vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+        if (vw < 320 || vh < 200) { vx = 0; vy = 0; vw = sw; vh = sh; }
         g_aurora_wnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"LonghornAuroraLive", L"Longhorn Aurora",
-            WS_POPUP | WS_VISIBLE, 0, 0, sw, sh, NULL, NULL, g_inst, NULL);
+            WS_POPUP | WS_VISIBLE, vx, vy, vw, vh, NULL, NULL, g_inst, NULL);
         if (g_aurora_wnd) { force_foreground(g_aurora_wnd); SetFocus(g_aurora_wnd); }
     } else {
         /* Attach behind desktop icons via Progman -> WorkerW (with Win11 24H2 fallback) */
@@ -190,6 +198,10 @@ static void aurora_start(BOOL preview)
         EnumWindows(aurora_find_workerw, (LPARAM)&workerw);
         if (!workerw && progman) workerw = FindWindowExW(progman, NULL, L"WorkerW", NULL);
         if (!workerw) return;
+        RECT wrc;
+        if (GetClientRect(workerw, &wrc) && wrc.right > 0 && wrc.bottom > 0) {
+            sw = wrc.right; sh = wrc.bottom;
+        }
         g_aurora_wnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"LonghornAuroraLive", L"",
             WS_CHILD | WS_VISIBLE, 0, 0, sw, sh, workerw, NULL, g_inst, NULL);
     }

@@ -113,9 +113,11 @@ static void thumb_show(HWND target, const wchar_t *title, const Img *icon, int a
     g_thumb_w = S(224);
     g_thumb_h = S(162);
     POINT anchor_pt = { anchor_x, anchor_y };
+    HMONITOR hm = MonitorFromPoint(anchor_pt, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi = { .cbSize = sizeof(mi) };
     RECT wa = { 0, 0, g_scr_w, g_scr_h };
-    if (GetMonitorInfoW(MonitorFromPoint(anchor_pt, MONITOR_DEFAULTTONEAREST), &mi)) wa = mi.rcMonitor;
+    if (GetMonitorInfoW(hm, &mi)) wa = mi.rcMonitor;
+    multimon_clamp_sidebar(hm, &wa);
     g_thumb_x = anchor_x - g_thumb_w / 2;
     if (g_thumb_x < wa.left + S(4)) g_thumb_x = wa.left + S(4);
     if (g_thumb_x + g_thumb_w > wa.right - S(4)) g_thumb_x = wa.right - S(4) - g_thumb_w;
@@ -201,12 +203,11 @@ static LRESULT CALLBACK thumb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             if (g_thumb_target && !IsWindow(g_thumb_target)) { thumb_close(); return 0; }
             POINT pt;
             GetCursorPos(&pt);
-            RECT r, tb;
+            RECT r;
             GetWindowRect(h, &r);
-            GetWindowRect(g_tb, &tb);
             /* Expand vertical bridge slightly so moving cursor from taskbar to preview keeps it open */
             r.bottom += S(10);
-            if (!pt_in(&r, pt.x, pt.y) && !pt_in(&tb, pt.x, pt.y)) thumb_close();
+            if (!pt_in(&r, pt.x, pt.y) && !multimon_pt_on_any_taskbar(pt.x, pt.y)) thumb_close();
         }
         return 0;
     }

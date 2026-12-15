@@ -8,7 +8,7 @@
  * Part of LonghornShell.exe; included by main.c after explorer.c.
  */
 
-#define LH_SHELL_VERSION L"0.1.6"
+#define LH_SHELL_VERSION L"0.1.7"
 
 enum { SP_HOME, SP_SYSTEM, SP_DEVICES, SP_NETWORK, SP_APPEARANCE, SP_PROGRAMS, SP_USERS, SP_TIME, SP_GAMING, SP_ACCESS, SP_PRIVACY, SP_UPDATE, SP_SOUNDS, SP_ABOUT, SP_COUNT };
 
@@ -818,6 +818,10 @@ static LRESULT CALLBACK about_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         }
         return 0;
     }
+    case WM_CAPTURECHANGED:
+        frame_mouse(&g_about_f, WM_CAPTURECHANGED, 0, 0);
+        if (g_about_ok_down) { g_about_ok_down = FALSE; InvalidateRect(h, NULL, FALSE); }
+        return 0;
     case WM_KEYDOWN:
         if (menus_open() && menu_key(wp)) return 0;
         if (wp == VK_RETURN || wp == VK_ESCAPE || wp == VK_SPACE) DestroyWindow(h);
@@ -860,7 +864,11 @@ static void about_open(void)
     g_about_f.dialog = TRUE;
     g_about_f.no_min = g_about_f.no_max = TRUE;
     int w = S(520), hgt = S(27) + S(330);
-    int x = (GetSystemMetrics(SM_CXSCREEN) - w) / 2, y = (GetSystemMetrics(SM_CYSCREEN) - hgt) / 3;
+    RECT wa = { 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN) };
+    POINT cur;
+    MONITORINFO mi = { sizeof(mi) };
+    if (GetCursorPos(&cur) && GetMonitorInfoW(MonitorFromPoint(cur, MONITOR_DEFAULTTONEAREST), &mi)) wa = mi.rcWork;
+    int x = wa.left + ((wa.right - wa.left) - w) / 2, y = wa.top + ((wa.bottom - wa.top) - hgt) / 3;
     g_about = CreateWindowExW(WS_EX_APPWINDOW, L"LonghornAbout", tr(L"About Longhorn Shell"), JADE_DIALOG_STYLE,
                               x, y, w, hgt, NULL, NULL, g_inst, NULL);
     if (!g_about) return;

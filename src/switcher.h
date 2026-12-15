@@ -102,7 +102,13 @@ static void switcher_layout_and_paint(void)
     int cw_main = S(220), ch_main = S(162);
     int cw_side = S(148), ch_side = S(114);
     int gap = S(14);
-    int max_w = max(S(320), g_scr_w - S(32));
+    POINT cp;
+    GetCursorPos(&cp);
+    MONITORINFO mi = { .cbSize = sizeof(mi) };
+    RECT mr = { 0, 0, g_scr_w, g_scr_h };
+    if (GetMonitorInfoW(MonitorFromPoint(cp, MONITOR_DEFAULTTONEAREST), &mi)) mr = mi.rcMonitor;
+    int mon_w = mr.right - mr.left, mon_h = mr.bottom - mr.top;
+    int max_w = max(S(320), mon_w - S(32));
     int need_w = cw_main + (vis - 1) * (cw_side + gap) + S(56);
     if (need_w > max_w) {
         double k = (double)(max_w - S(56)) / (double)max(1, need_w - S(56));
@@ -115,8 +121,8 @@ static void switcher_layout_and_paint(void)
     }
     g_sw_w = max(S(320), need_w);
     g_sw_h = ch_main + S(92);
-    g_sw_x = (g_scr_w - g_sw_w) / 2;
-    g_sw_y = (g_scr_h - g_sw_h) / 2;
+    g_sw_x = mr.left + (mon_w - g_sw_w) / 2;
+    g_sw_y = mr.top + (mon_h - g_sw_h) / 2;
 
     if (!canvas_make(&g_sw_cv, g_sw_w, g_sw_h)) return;
     Canvas *c = &g_sw_cv;
@@ -320,6 +326,7 @@ static LRESULT CALLBACK switcher_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 if (IsWindow(target)) PostMessageW(target, WM_CLOSE, 0, 0);
                 for (int j = i; j < g_sw_n - 1; j++) g_sw_items[j] = g_sw_items[j + 1];
                 g_sw_n--;
+                memset(&g_sw_items[g_sw_n], 0, sizeof(SwItem));
                 g_sw_hot_close = -1;
                 if (g_sw_n <= 0) { switcher_close(FALSE); return 0; }
                 if (g_sw_sel >= g_sw_n) g_sw_sel = g_sw_n - 1;

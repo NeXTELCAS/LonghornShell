@@ -54,7 +54,7 @@ for path in root.glob('README*.md'):
     for image in ('jade.png', 'longhorn.png'):
         assert readme.count('(docs/'+image+')') == 1, path
     for arch in ('x64','arm64'):
-        assert f'LonghornShell-v0.1.6-{arch}.exe' in readme
+        assert f'LonghornShell-v0.1.7-{arch}.exe' in readme
     assert readme.index('docs/longhorn.png') < readme.index('docs/jade.png')
 
 # Optionally pass the original distribution ZIP. The app checks the exact archive

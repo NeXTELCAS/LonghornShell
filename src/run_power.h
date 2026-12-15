@@ -88,6 +88,17 @@ static BOOL run4074_exec(const wchar_t *raw)
         }
     }
     if (g_demo) { LOG(L"run4074: %s %s", file, params); return TRUE; }
+    if (!params[0]) {
+        if (!_wcsicmp(file, L"winver") || !_wcsicmp(file, L"winver.exe")) {
+            if (lh_run(L"/about")) { run4074_save_mru(raw); return TRUE; }
+        } else if ((!_wcsicmp(file, L"control") || !_wcsicmp(file, L"control.exe")) && reg_dword(L"LonghornControlPanel", 1)) {
+            if (lh_run(L"/cpl")) { run4074_save_mru(raw); return TRUE; }
+        } else if ((!_wcsicmp(file, L"explorer") || !_wcsicmp(file, L"explorer.exe")) && reg_dword(L"LonghornExplorer", 1)) {
+            launch_explorer(NULL); run4074_save_mru(raw); return TRUE;
+        } else if (!_wcsicmp(file, L"ms-settings:") && reg_dword(L"LonghornSettings", 1)) {
+            if (lh_run(L"/settings")) { run4074_save_mru(raw); return TRUE; }
+        }
+    }
     AllowSetForegroundWindow(ASFW_ANY);
     SHELLEXECUTEINFOW sei;
     memset(&sei, 0, sizeof(sei));
@@ -129,13 +140,39 @@ static LRESULT CALLBACK run4074_edit_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp
     return CallWindowProcW(g_run_edit_old, h, msg, wp, lp);
 }
 
+static void run4074_layout(void)
+{
+    HFONT nf = CreateFontW(-S(12), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, g_ui_font);
+    if (nf) {
+        HWND ctrls[] = { g_run_combo, g_run_ok, g_run_cancel, g_run_browse };
+        for (int i = 0; i < 4; i++) if (ctrls[i]) SendMessageW(ctrls[i], WM_SETFONT, (WPARAM)nf, TRUE);
+        if (g_run_font) DeleteObject(g_run_font);
+        g_run_font = nf;
+    }
+    if (g_run_combo) MoveWindow(g_run_combo, S(64), S(68), S(278), S(160), TRUE);
+    if (g_run_ok) MoveWindow(g_run_ok, S(106), S(108), S(74), S(24), TRUE);
+    if (g_run_cancel) MoveWindow(g_run_cancel, S(186), S(108), S(74), S(24), TRUE);
+    if (g_run_browse) MoveWindow(g_run_browse, S(266), S(108), S(76), S(24), TRUE);
+}
+
 static void run4074_open(void)
 {
     if (!g_run_wnd) return;
     int W = S(366), H = S(178);
-    int x = S(12);
+    int x = g_tb_x + S(12);
     int y = g_tb_y - H - S(8);
-    if (y < S(12)) y = (g_scr_h - H) / 2;
+    POINT cur;
+    MONITORINFO mi = { sizeof(mi) };
+    if (GetCursorPos(&cur) && GetMonitorInfoW(MonitorFromPoint(cur, MONITOR_DEFAULTTONEAREST), &mi)) {
+        if (!(mi.dwFlags & MONITORINFOF_PRIMARY)) {
+            x = mi.rcWork.left + S(12);
+            y = mi.rcWork.bottom - H - S(38);
+        }
+        if (y < mi.rcWork.top + S(12)) y = mi.rcWork.top + ((mi.rcWork.bottom - mi.rcWork.top) - H) / 2;
+    } else if (y < S(12)) {
+        y = (g_scr_h - H) / 2;
+    }
+    run4074_layout();
     SetWindowTextW(g_run_wnd, ui_zh ? L"\u8fd0\u884c" : L"Run");
     if (g_run_ok) SetWindowTextW(g_run_ok, ui_zh ? L"\u786e\u5b9a" : L"OK");
     if (g_run_cancel) SetWindowTextW(g_run_cancel, ui_zh ? L"\u53d6\u6d88" : L"Cancel");
@@ -221,10 +258,12 @@ static LRESULT CALLBACK run4074_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             wchar_t path[MAX_PATH] = {0};
             OPENFILENAMEW ofn = { sizeof(ofn) };
             ofn.hwndOwner = h;
-            ofn.lpstrFilter = L"Programs (*.exe;*.bat;*.cmd;*.msc)\0*.exe;*.bat;*.cmd;*.msc\0All Files (*.*)\0*.*\0";
+            ofn.lpstrFilter = ui_zh
+                ? L"\u7a0b\u5e8f (*.exe;*.bat;*.cmd;*.msc)\0*.exe;*.bat;*.cmd;*.msc\0\u6240\u6709\u6587\u4ef6 (*.*)\0*.*\0"
+                : L"Programs (*.exe;*.bat;*.cmd;*.msc)\0*.exe;*.bat;*.cmd;*.msc\0All Files (*.*)\0*.*\0";
             ofn.lpstrFile = path;
             ofn.nMaxFile = MAX_PATH;
-            ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
+            ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
             if (GetOpenFileNameW(&ofn)) {
                 wchar_t quoted[MAX_PATH + 4];
                 if (wcschr(path, L' ')) _snwprintf(quoted, MAX_PATH + 4, L"\"%s\"", path);
@@ -264,12 +303,15 @@ static BOOL g_pw_preview, g_pw_shift;
 #define PW_BTN_TURNOFF  1
 #define PW_BTN_RESTART  2
 #define PW_BTN_CANCEL   3
+static RECT g_pw_mon;
 
 static RECT pw_dlg_rect(void)
 {
+    int mw = (g_pw_mon.right > g_pw_mon.left) ? (g_pw_mon.right - g_pw_mon.left) : g_scr_w;
+    int mh = (g_pw_mon.bottom > g_pw_mon.top) ? (g_pw_mon.bottom - g_pw_mon.top) : g_scr_h;
     RECT r;
-    r.left = g_scr_w / 2 - S(157);
-    r.top = g_scr_h / 2 - S(120);
+    r.left = mw / 2 - S(157);
+    r.top = mh / 2 - S(120);
     if (r.top < S(16)) r.top = S(16);
     r.right = r.left + S(315);
     r.bottom = r.top + S(201);
@@ -331,7 +373,9 @@ static void pw_draw_tile_icon(Canvas *c, int x, int y, int sz, int kind, BOOL ho
 static void pw_paint(void)
 {
     if (!g_pw_wnd) return;
-    if (!canvas_make(&g_pw_cv, g_scr_w, g_scr_h)) return;
+    int mw = (g_pw_mon.right > g_pw_mon.left) ? (g_pw_mon.right - g_pw_mon.left) : g_scr_w;
+    int mh = (g_pw_mon.bottom > g_pw_mon.top) ? (g_pw_mon.bottom - g_pw_mon.top) : g_scr_h;
+    if (!canvas_make(&g_pw_cv, mw, mh)) return;
     Canvas *c = &g_pw_cv;
     /* Dimmed backdrop matching session.c's Log Off Windows */
     set_rect(c, 0, 0, c->w, c->h, 0xCC000000);
@@ -418,13 +462,17 @@ static void session_shutdown_prompt(BOOL preview_only)
 {
     if (!g_pw_wnd) return;
     if (!g_lo_dlg.px) img_load(L"logoff-dlg", &g_lo_dlg);
+    g_pw_mon.left = 0; g_pw_mon.top = 0; g_pw_mon.right = g_scr_w; g_pw_mon.bottom = g_scr_h;
+    POINT cur;
+    MONITORINFO mi = { sizeof(mi) };
+    if (GetCursorPos(&cur) && GetMonitorInfoW(MonitorFromPoint(cur, MONITOR_DEFAULTTONEAREST), &mi)) g_pw_mon = mi.rcMonitor;
     g_pw_preview = preview_only;
     g_pw_hot = PW_BTN_TURNOFF;
     g_pw_press = -1;
     g_pw_shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
     g_pw_alpha = 0;
     pw_paint();
-    SetWindowPos(g_pw_wnd, HWND_TOPMOST, 0, 0, g_scr_w, g_scr_h, SWP_SHOWWINDOW);
+    SetWindowPos(g_pw_wnd, HWND_TOPMOST, g_pw_mon.left, g_pw_mon.top, g_pw_mon.right - g_pw_mon.left, g_pw_mon.bottom - g_pw_mon.top, SWP_SHOWWINDOW);
     force_foreground(g_pw_wnd);
     SetFocus(g_pw_wnd);
     SetTimer(g_pw_wnd, T_ANIM, 15, NULL);
@@ -455,6 +503,9 @@ static LRESULT CALLBACK pw_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         g_pw_press = pw_hit((short)LOWORD(lp), (short)HIWORD(lp));
         SetCapture(h);
         pw_paint();
+        return 0;
+    case WM_CAPTURECHANGED:
+        if (g_pw_press != -1) { g_pw_press = -1; pw_paint(); }
         return 0;
     case WM_LBUTTONUP: {
         ReleaseCapture();

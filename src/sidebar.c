@@ -85,6 +85,7 @@ static Img g_slides[24];
 static int g_nslides, g_slide_at, g_slide_next = -1, g_slide_mix; /* mix 0..256 */
 static BOOL g_slide_paused;
 static DWORD g_slide_t0;
+static int g_clock_style;
 static Img g_bubble1, g_bubble2, g_tray_img[6], g_img_contact;
 static wchar_t g_search_text[256];
 
@@ -413,33 +414,46 @@ static void clock_hand(Canvas *c, double cx, double cy, double a, double len, do
     draw_line(c, x0, y0, x1, y1, w, col, FALSE);
 }
 
-/* the clock face of the 4074 Sidebar: a navy face with record-like grooves, a silver bezel, blue hour strokes */
+/* the clock face of the 4074 Sidebar: 0=4074 Blue Groove, 1=Jade Pearl Silver, 2=Dark Glass Slate */
 static void draw_clock(Canvas *c, double ox, double oy, double size, const SYSTEMTIME *t)
 {
+    int st = g_clock_style;
+    if (st < 0 || st > 2) st = 0;
     double r = size / 2, k = size / 252, cx = ox + r, cy = oy + r;
-    fill_disc(c, cx, cy, r - .5, 0xFF05070C);
-    static const Stop bez[] = { { 0, 0xFFF4F7FB }, { 300, 0xFFA7B2C2 }, { 550, 0xFF3D4656 }, { 800, 0xFF8F9BAE }, { 1000, 0xFFE3E9F1 } };
-    LinCtx lg = { cx - r, cy - r, cx + r, cy + r, bez, 5 };
+    fill_disc(c, cx, cy, r - .5, st == 1 ? 0xFF4A596E : 0xFF05070C);
+    static const Stop bez0[] = { { 0, 0xFFF4F7FB }, { 300, 0xFFA7B2C2 }, { 550, 0xFF3D4656 }, { 800, 0xFF8F9BAE }, { 1000, 0xFFE3E9F1 } };
+    static const Stop bez1[] = { { 0, 0xFFFFFFFF }, { 300, 0xFFC5D2E0 }, { 550, 0xFF6B7B90 }, { 800, 0xFFB0C0D2 }, { 1000, 0xFFF2F6FA } };
+    static const Stop bez2[] = { { 0, 0xFFC8D2DE }, { 300, 0xFF707A88 }, { 550, 0xFF232830 }, { 800, 0xFF5A6472 }, { 1000, 0xFFAAB4C2 } };
+    LinCtx lg = { cx - r, cy - r, cx + r, cy + r, st == 1 ? bez1 : (st == 2 ? bez2 : bez0), 5 };
     fill_disc_fn(c, cx, cy, r - 1.5 * k, pixc_linear, &lg);
-    fill_disc(c, cx, cy, r - 5 * k, 0xFF060B16);
-    static const Stop face[] = { { 0, 0xFF24478F }, { 500, 0xFF0D2259 }, { 1000, 0xFF030A1F } };
-    RadialCtx rg = { cx + r * .28, cy + r * .32, r * .05, -r * .28, -r * .32, r - r * .05, face, 3 };
+    fill_disc(c, cx, cy, r - 5 * k, st == 1 ? 0xFF8EA0B6 : 0xFF060B16);
+    static const Stop face0[] = { { 0, 0xFF24478F }, { 500, 0xFF0D2259 }, { 1000, 0xFF030A1F } };
+    static const Stop face1[] = { { 0, 0xFFF8FBFE }, { 550, 0xFFDDE7F2 }, { 1000, 0xFFAABBD0 } };
+    static const Stop face2[] = { { 0, 0xFF343B46 }, { 500, 0xFF1A1F28 }, { 1000, 0xFF090C11 } };
+    RadialCtx rg = { cx + r * .28, cy + r * .32, r * .05, -r * .28, -r * .32, r - r * .05, st == 1 ? face1 : (st == 2 ? face2 : face0), 3 };
     fill_disc_fn(c, cx, cy, r - 6.5 * k, pixc_radial, &rg);
     double lw = fmax(.5, .7 * k);
+    uint32_t gr1 = st == 1 ? 0x10405878 : (st == 2 ? 0x0C92A6C0 : 0x0B82AAF0);
+    uint32_t gr2 = st == 1 ? 0x20405878 : (st == 2 ? 0x1892A6C0 : 0x1782AAF0);
+    uint32_t min_col = st == 1 ? 0x8C425B7E : (st == 2 ? 0x889AA8B8 : 0x8C96AFDC);
+    uint32_t hr_col  = st == 1 ? 0xFF264C88 : (st == 2 ? 0xFF72C6F2 : 0xFF4C82DC);
+    uint32_t hand_col = st == 1 ? 0xFF1A2A42 : 0xFFF2F6FC;
+    uint32_t sec_col = st == 1 ? 0xFF2B6BD6 : (st == 2 ? 0xFF4ED4FF : 0xFF79A9E8);
+    uint32_t pin_col = st == 1 ? 0xFF3A5270 : 0xFFE6EDF7;
     int i = 0;
     for (double rad = r * .12; rad < r - 9 * k; rad += 2.3 * k, i++)
-        stroke_circle(c, cx, cy, rad, lw, (i % 3) ? 0x0B82AAF0 : 0x1782AAF0);
+        stroke_circle(c, cx, cy, rad, lw, (i % 3) ? gr1 : gr2);
     for (i = 0; i < 60; i++) {
         double a = i / 60.0 * M_PI * 2, sx = sin(a), sy = -cos(a);
-        if (i % 5) fill_disc(c, cx + sx * r * .88, cy + sy * r * .88, fmax(.6, k), 0x8C96AFDC);
-        else draw_line(c, cx + sx * r * .79, cy + sy * r * .79, cx + sx * r * .9, cy + sy * r * .9, 2.6 * k, 0xFF4C82DC, FALSE);
+        if (i % 5) fill_disc(c, cx + sx * r * .88, cy + sy * r * .88, fmax(.6, k), min_col);
+        else draw_line(c, cx + sx * r * .79, cy + sy * r * .79, cx + sx * r * .9, cy + sy * r * .9, 2.6 * k, hr_col, FALSE);
     }
     double s = t->wSecond, mi = t->wMinute + s / 60, hr = t->wHour % 12 + mi / 60;
-    clock_hand(c, cx, cy, hr / 12 * M_PI * 2, r * .47, 4.4 * k, r * .1, 0xFFF2F6FC, k);
-    clock_hand(c, cx, cy, mi / 60 * M_PI * 2, r * .83, 2.6 * k, r * .12, 0xFFF2F6FC, k);
+    clock_hand(c, cx, cy, hr / 12 * M_PI * 2, r * .47, 4.4 * k, r * .1, hand_col, k);
+    clock_hand(c, cx, cy, mi / 60 * M_PI * 2, r * .83, 2.6 * k, r * .12, hand_col, k);
     double sa = s / 60 * M_PI * 2;
-    if (cfg.clock_seconds) draw_line(c, cx - sin(sa) * r * .16, cy + cos(sa) * r * .16, cx + sin(sa) * r * .86, cy - cos(sa) * r * .86, 1.3 * k, 0xFF79A9E8, FALSE);
-    fill_disc(c, cx, cy, 3.2 * k, 0xFFE6EDF7);
+    if (cfg.clock_seconds) draw_line(c, cx - sin(sa) * r * .16, cy + cos(sa) * r * .16, cx + sin(sa) * r * .86, cy - cos(sa) * r * .86, 1.3 * k, sec_col, FALSE);
+    fill_disc(c, cx, cy, 3.2 * k, pin_col);
     /* a faint reflection on the upper left of the glass */
     double ro = r - 7 * k, ri = r * .55;
     int x0 = (int)floor(cx - ro), y0 = (int)floor(cy - ro), x1 = (int)ceil(cx), y1 = (int)ceil(cy + ro * .2);
@@ -552,14 +566,15 @@ static RECT view_box(View *v, int code)
 /* ---------------------------------------------------------------------------------------------------- painting */
 static void sb_background(Canvas *c, int W, int H, BOOL popup)
 {
+    BOOL sb_left = !popup && reg_dword(L"SidebarSide", 0) != 0;
     if (g_maxmode && !popup) {
         set_rect(c, 0, 0, W, H, 0xFF161616);
-        fill_rect(c, 0, 0, 1, H, 0x99000000);
-        fill_rect(c, 1, 0, 1, H, 0x33FFFFFF);
+        fill_rect(c, sb_left ? W - 1 : 0, 0, 1, H, 0x99000000);
+        fill_rect(c, sb_left ? W - 2 : 1, 0, 1, H, 0x33FFFFFF);
         return;
     }
     for (int i = 0; i < W; i++) {
-        double x = (i + .5) / g_s, frac = x / 150.0;
+        double x = ((sb_left ? (W - 1 - i) : i) + .5) / g_s, frac = x / 150.0;
         double a;
         if (frac < .14) a = .55 + (.74 - .55) * frac / .14;
         else if (frac < .6) a = .74 + (.88 - .74) * (frac - .14) / .46;
@@ -574,9 +589,15 @@ static void sb_background(Canvas *c, int W, int H, BOOL popup)
         for (int j = 0; j < H; j++) c->px[(size_t)j * c->w + i] = px;
     }
     if (!popup) {
-        fill_rect(c, 0, 0, 1, H, 0x99000000);  /* -1px 0 0 rgb(0 0 0 / .6) */
-        fill_rect(c, 1, 0, 1, H, 0x61FFFFFF);  /* border-left rgb(255 255 255 / .38) */
-        fill_rect(c, 2, 0, 1, H, 0x66000000);  /* inset 1px 0 0 rgb(0 0 0 / .4) */
+        if (sb_left) {
+            fill_rect(c, W - 1, 0, 1, H, 0x99000000);
+            fill_rect(c, W - 2, 0, 1, H, 0x61FFFFFF);
+            fill_rect(c, W - 3, 0, 1, H, 0x66000000);
+        } else {
+            fill_rect(c, 0, 0, 1, H, 0x99000000);  /* -1px 0 0 rgb(0 0 0 / .6) */
+            fill_rect(c, 1, 0, 1, H, 0x61FFFFFF);  /* border-left rgb(255 255 255 / .38) */
+            fill_rect(c, 2, 0, 1, H, 0x66000000);  /* inset 1px 0 0 rgb(0 0 0 / .4) */
+        }
     } else {
         frame_rect(c, 0, 0, W, H, 0x61FFFFFF);
     }
@@ -705,8 +726,19 @@ static void paint_tile(View *v, Canvas *c, int k)
         set_rect(c, 0, y, W, hh, 0xFF000000);
         if (g_nslides) {
             Img *a = &g_slides[g_slide_at % g_nslides];
-            draw_img_at(c, a, 0, y, W, hh, 255);
-            if (g_slide_next >= 0 && g_slide_mix > 0) draw_img_at(c, &g_slides[g_slide_next % g_nslides], 0, y, W, hh, g_slide_mix >= 256 ? 255 : g_slide_mix);
+            if (a->px && a->w > 0 && a->h > 0 && hh > 0) {
+                double sw = a->w, sh = a->w * (double)hh / W;
+                if (sh > a->h) { sh = a->h; sw = a->h * (double)W / hh; }
+                draw_img(c, a, 0, y, W, hh, (int)((a->w - sw) / 2), (int)((a->h - sh) / 2), (int)sw, (int)sh, 255);
+            }
+            if (g_slide_next >= 0 && g_slide_mix > 0) {
+                Img *b = &g_slides[g_slide_next % g_nslides];
+                if (b->px && b->w > 0 && b->h > 0 && hh > 0) {
+                    double sw = b->w, sh = b->w * (double)hh / W;
+                    if (sh > b->h) { sh = b->h; sw = b->h * (double)W / hh; }
+                    draw_img(c, b, 0, y, W, hh, (int)((b->w - sw) / 2), (int)((b->h - sh) / 2), (int)sw, (int)sh, g_slide_mix >= 256 ? 255 : g_slide_mix);
+                }
+            }
             if (v->hot_tile == TILE_SLIDES && g_nslides > 1) {
                 int px = (W - S(84)) / 2, py = y + S(88), pw = S(84), ph = S(22);
                 fill_rrect(c, px, py, pw, ph, SF(10), 0xB00C1824);
@@ -906,8 +938,13 @@ static void fly_paint(void)
     static const wchar_t *const MON[] = { L"JANUARY", L"FEBRUARY", L"MARCH", L"APRIL", L"MAY", L"JUNE", L"JULY", L"AUGUST", L"SEPTEMBER",
                                          L"OCTOBER", L"NOVEMBER", L"DECEMBER" };
     wchar_t head[40];
-    if (g_cal_year != st.wYear) _snwprintf(head, 40, L"%s, %d", MON[g_cal_month], g_cal_year);
-    else _snwprintf(head, 40, L"%s", MON[g_cal_month]);
+    if (ui_zh) {
+        if (g_cal_year != st.wYear) _snwprintf(head, 40, L"%d年 %d月", g_cal_year, g_cal_month + 1);
+        else _snwprintf(head, 40, L"%d月", g_cal_month + 1);
+    } else {
+        if (g_cal_year != st.wYear) _snwprintf(head, 40, L"%s, %d", MON[g_cal_month], g_cal_year);
+        else _snwprintf(head, 40, L"%s", MON[g_cal_month]);
+    }
     text_at(c, font(11.5, FW_BOLD), head, cx + S(18), y, cw - S(36), S(26), DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFF8190AD);
     for (int b = 0; b < 2; b++) {
         double bx = b ? cx + cw - S(16) - SF(9.5) : cx + S(18) + SF(9.5), by = y + SF(13);
@@ -927,9 +964,10 @@ static void fly_paint(void)
     }
     y += S(26) + S(2);
     static const wchar_t *const DOW[] = { L"Sun", L"Mon", L"Tue", L"Wed", L"Thu", L"Fri", L"Sat" };
+    static const wchar_t *const DOW_ZH[] = { L"日", L"一", L"二", L"三", L"四", L"五", L"六" };
     HFONT f = font(11, FW_NORMAL);
     int gx = cx + (cw - S(7 * 26)) / 2, lh = (int)SF(17.75);
-    for (int d = 0; d < 7; d++) text_at(c, f, DOW[d], gx + d * S(26), y, S(26), lh, DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFF6C7178);
+    for (int d = 0; d < 7; d++) text_at(c, f, ui_zh ? DOW_ZH[d] : DOW[d], gx + d * S(26), y, S(26), lh, DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFF6C7178);
     SYSTEMTIME first;
     memset(&first, 0, sizeof(first));
     first.wYear = (WORD)g_cal_year;
@@ -1179,6 +1217,9 @@ static LRESULT CALLBACK vol_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_LBUTTONUP:
         if (g_vol_drag) { g_vol_drag = FALSE; ReleaseCapture(); MessageBeep(MB_OK); }
         return 0;
+    case WM_CAPTURECHANGED:
+        if (g_vol_drag) { g_vol_drag = FALSE; vol_paint(); }
+        return 0;
     case WM_MOUSEWHEEL: {
         int d = GET_WHEEL_DELTA_WPARAM(wp);
         g_vol_level += d > 0 ? .02f : -.02f;
@@ -1228,7 +1269,7 @@ static void tray_activate(int item, int x, int y)
         if (item >= TR_APP && item < TR_COUNT) {
             const wchar_t *path = tray_paths[item-TR_APP];
             if (file_exists(path)) launch(path, NULL);
-            else MessageBoxW(NULL, L"The pinned program has moved. Right-click its icon to unpin it.", L"Longhorn", MB_ICONINFORMATION);
+            else MessageBoxW(NULL, tr(L"The pinned program has moved. Right-click its icon to unpin it."), L"Longhorn", MB_ICONINFORMATION);
         }
         break;
     }
@@ -1431,6 +1472,7 @@ static void note_show(View *v)
 #define SBM_WX_REF  13
 #define SBM_WX_UNIT 14
 #define SBM_WX_CITY 300
+#define SBM_CLK_STYLE 320
 
 static const wchar_t *const WX_CITIES[] = { L"Redmond", L"Seattle", L"Beijing", L"Shanghai", L"Shenzhen", L"Hong Kong", L"Taipei", L"Tokyo", L"London", L"New York" };
 static int g_menu_tile = -1;
@@ -1440,6 +1482,13 @@ static void sb_menu_cb(int id, MenuItem *it)
 {
     (void)it;
     int t = g_menu_tile;
+    if (id >= SBM_CLK_STYLE && id < SBM_CLK_STYLE + 3) {
+        g_clock_style = id - SBM_CLK_STYLE;
+        reg_set_dword(L"ClockStyle", (DWORD)g_clock_style);
+        tiles_repaint_kind(TILE_CLOCK);
+        if (g_fly && IsWindowVisible(g_fly)) fly_paint();
+        return;
+    }
     if (id >= SBM_WX_CITY && id < SBM_WX_CITY + (int)ARRAYSIZE(WX_CITIES)) {
         const wchar_t *c = WX_CITIES[id - SBM_WX_CITY];
         reg_set_str(L"WeatherCity", c);
@@ -1531,7 +1580,18 @@ static void sb_menu(int x, int y, int tile)
     if (!m) return;
     g_menu_tile = tile;
     if (tile >= 0) {
-        if (tile == TILE_CLOCK) menu_add(m, tr(L"Adjust Date/Time"), SBM_DATETIME, 0);
+        if (tile == TILE_CLOCK) {
+            menu_add(m, tr(L"Adjust Date/Time"), SBM_DATETIME, 0);
+            MenuDef *csub = menu_new(MK_STATIC, FALSE);
+            MenuItem *ci = menu_add(m, tr(L"Clock Style"), 0, 0);
+            if (ci && csub) {
+                ci->sub = csub;
+                static const wchar_t *const CSTYLES[3] = { L"4074 Blue Groove", L"Jade Pearl Silver", L"Dark Glass Slate" };
+                for (int i = 0; i < 3; i++)
+                    menu_add(csub, tr(CSTYLES[i]), SBM_CLK_STYLE + i, g_clock_style == i ? MI_CHECK : 0);
+                csub->minw = 150;
+            }
+        }
         if (tile == TILE_SLIDES) menu_add(m, tr(L"Open Pictures"), SBM_FOLDER, 0);
         if (tile == TILE_FEEDS) menu_add(m, tr(L"Refresh"), SBM_REFRESH, 0);
         if (tile == TILE_WEATHER) {
@@ -1894,6 +1954,7 @@ static void tiles_pop(int cell)
     int cx = g_tb_x + g_strip.left + cell * S(32) + S(32);
     g_popv.x = cx - g_popv.w;
     if (g_popv.x + g_popv.w > g_scr_w - S(2)) g_popv.x = g_scr_w - S(2) - g_popv.w;
+    if (g_popv.x < S(2)) g_popv.x = S(2);
     g_popv.y = g_tb_y - S(3) - g_popv.hgt;
     g_popv.hot = g_popv.hot_tile = -1;
     view_layout(&g_popv);
@@ -1952,6 +2013,8 @@ static void reload_slides(void)
 static void tiles_init(void)
 {
     if (!g_rss_cs_init) { InitializeCriticalSection(&g_rss_cs); g_rss_cs_init = TRUE; }
+    g_clock_style = (int)reg_dword(L"ClockStyle", 0);
+    if (g_clock_style < 0 || g_clock_style > 2) g_clock_style = 0;
     tiles_load_order();
     perf_sample();
     reg_str(L"SidebarNote", g_note_text, 512, L"");

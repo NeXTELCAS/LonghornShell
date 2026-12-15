@@ -78,6 +78,8 @@ static double g_force_scale;
 #include "properties.c"
 static void run4074_open(void);
 static void session_shutdown_prompt(BOOL preview_only);
+static void datetime_open(void);
+static void taskmgr4074_open(void);
 #include "startmenu.c"
 #include "tray.c"
 static void status_hide(void);
@@ -99,6 +101,9 @@ static void sidebar_destroy(void);
 static void multimon_sync_taskbars(void);
 static void multimon_repaint_all(void);
 static void multimon_destroy(void);
+static BOOL multimon_pt_on_any_taskbar(int x, int y);
+static void multimon_clamp_sidebar(HMONITOR hm, RECT *wa);
+static BOOL g_sb_on_primary = TRUE;
 static void rss_start_fetch(void);
 #include "taskbar.c"
 #include "tbpreview.h"
@@ -110,6 +115,8 @@ static void rss_start_fetch(void);
 #include "aurora_live.h"
 #include "session.c"
 #include "run_power.h"
+#include "datetime_dlg.h"
+#include "taskmgr4074.h"
 #include "toast.c"
 #include "pack_builder.h"
 #include "control.c"
@@ -172,6 +179,7 @@ static void apply_layout(void)
         KillTimer(g_sb, T_SLIDE);
         KillTimer(g_sb, T_FEEDS + 200);
     }
+    g_sb_on_primary = sb_primary;
     int tb_left = (g_sidebar_on && sb_primary && sb_left) ? SB_W : 0;
     g_tb_w = (g_sidebar_on && sb_primary) ? g_scr_w - SB_W : g_scr_w;
     if (!own) {
@@ -718,6 +726,9 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *ep)
     if (g_keyboard) PostThreadMessageW(g_keyboard_tid, WM_QUIT, 0, 0);
     HWND tray = FindWindowW(L"Shell_TrayWnd", NULL);
     if (tray) ShowWindow(tray, SW_SHOW);
+    for (HWND sec = FindWindowExW(NULL, NULL, L"Shell_SecondaryTrayWnd", NULL); sec;
+         sec = FindWindowExW(NULL, sec, L"Shell_SecondaryTrayWnd", NULL))
+        ShowWindow(sec, SW_SHOW);
     LOG(L"CRASH: exception %08lX at %p after %lu s",
         ep && ep->ExceptionRecord ? ep->ExceptionRecord->ExceptionCode : 0,
         ep && ep->ExceptionRecord ? ep->ExceptionRecord->ExceptionAddress : NULL, (GetTickCount() - g_t0) / 1000);
@@ -823,7 +834,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
 
     cfg_load();
     if (!g_demo && FindWindowW(L"LonghornTaskbar", NULL)) {
-        MessageBoxW(NULL, L"Exit the installed Longhorn desktop before running the portable edition.", L"Longhorn Shell", MB_ICONINFORMATION);
+        MessageBoxW(NULL, tr(L"Exit the installed Longhorn desktop before running the portable edition."), L"Longhorn Shell", MB_ICONINFORMATION);
         return 1;
     }
     if (ex_mode) return explorer_main(ex_mode, ex_arg);
