@@ -71,6 +71,7 @@ static double g_force_scale;
 #include "frame.c"
 #include "ui.c"
 #include "resources.h"
+#include "cursors.h"
 #include "exdata.c"
 #include "explorer.c"
 #include "settings.c"
@@ -83,12 +84,18 @@ static void status_hide(void);
 static void session_ending(LPARAM flags);
 static void thumb_show(HWND target, const wchar_t *title, const Img *icon, int anchor_x, int anchor_y);
 static void thumb_close(void);
+static void thumb_destroy(void);
 static void switcher_step(int dir);
 static void switcher_close(BOOL activate);
+static void switcher_destroy(void);
 static void aurora_start(BOOL preview);
 static void aurora_stop(void);
+static void aurora_resize(void);
+static void aurora_destroy(void);
 static void chrome_sync(void);
 static void chrome_hide(void);
+static void chrome_destroy(void);
+static void sidebar_destroy(void);
 static void multimon_sync_taskbars(void);
 static void multimon_repaint_all(void);
 static void multimon_destroy(void);
@@ -184,7 +191,10 @@ static void apply_layout(void)
     SetWindowPos(g_tb, HWND_TOPMOST, g_tb_x, g_tb_y, g_tb_w, TB_H, SWP_NOACTIVATE | (g_fullscreen ? 0 : SWP_SHOWWINDOW));
     taskbar_layout();
     taskbar_paint();
-    if (!g_demo) multimon_sync_taskbars();
+    if (!g_demo) {
+        multimon_sync_taskbars();
+        aurora_resize();
+    }
     watermark_update();
     LOG(L"layout: screen %dx%d scale %.2f, taskbar %d, sidebar %s", g_scr_w, g_scr_h, g_s, TB_H, g_sidebar_on ? L"open" : L"closed");
 }
@@ -237,7 +247,7 @@ static void hooks_install(void)
     DWORD fl = WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS;
     g_hook_fg = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, NULL, win_event, 0, 0, fl);
     g_hook_show = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, NULL, win_event, 0, 0, fl);
-    SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, NULL, win_event, 0, 0, fl);
+    g_hook_objshow = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, NULL, win_event, 0, 0, fl);
     g_hook_loc = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_NAMECHANGE, NULL, win_event, 0, 0, fl);
     g_hook_name = SetWinEventHook(EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, NULL, win_event, 0, 0, fl);
     g_self_elevated = self_is_elevated();
@@ -253,18 +263,22 @@ static void shell_exit(BOOL restore_windows_taskbar)
     LOG(L"exit");
     menu_close_all();
     sm_close();
-    thumb_close();
-    switcher_close(FALSE);
-    chrome_hide();
-    aurora_stop();
+    thumb_destroy();
+    switcher_destroy();
+    chrome_destroy();
+    aurora_destroy();
     run4074_close();
+    if (g_run_wnd) { DestroyWindow(g_run_wnd); g_run_wnd = NULL; }
     pw_close();
+    if (g_pw_wnd) { DestroyWindow(g_pw_wnd); g_pw_wnd = NULL; }
     note_hide(TRUE);
+    sidebar_destroy();
     multimon_destroy();
-    UnhookWinEvent(g_hook_fg);
-    UnhookWinEvent(g_hook_show);
-    UnhookWinEvent(g_hook_loc);
-    UnhookWinEvent(g_hook_name);
+    if (g_hook_fg) { UnhookWinEvent(g_hook_fg); g_hook_fg = NULL; }
+    if (g_hook_show) { UnhookWinEvent(g_hook_show); g_hook_show = NULL; }
+    if (g_hook_objshow) { UnhookWinEvent(g_hook_objshow); g_hook_objshow = NULL; }
+    if (g_hook_loc) { UnhookWinEvent(g_hook_loc); g_hook_loc = NULL; }
+    if (g_hook_name) { UnhookWinEvent(g_hook_name); g_hook_name = NULL; }
     keyboard_stop();
     deskmenu_stop();
     if (!g_demo) {
@@ -275,6 +289,7 @@ static void shell_exit(BOOL restore_windows_taskbar)
         frames_untint_all();
         if (restore_windows_taskbar) {
             win_taskbar_hide(FALSE);
+            cursors_restore();
         }
     }
     if (g_wm && IsWindow(g_wm)) DestroyWindow(g_wm);
@@ -722,6 +737,7 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *ep)
         }
     } else {
         win_taskbar_set_autohide(FALSE);
+        cursors_restore();
     }
     return EXCEPTION_CONTINUE_SEARCH;
 }
@@ -819,11 +835,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
         return 0;
     }
     if (want_restore) {
-        /* the Windows taskbar back as the user had it */
+        /* the Windows taskbar and cursors back as the user had them */
         HWND other = FindWindowW(L"LonghornPortableTaskbar", NULL);
         if (other) { PostMessageW(other, WM_APP_EXIT, 0, 0); Sleep(1500); }
         cfg.hide_win_taskbar = TRUE;
         win_taskbar_hide(FALSE);
+        cursors_restore();
         return 0;
     }
     if (want_restart_shell && !g_demo) {
@@ -889,6 +906,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
         g_last_active = GetForegroundWindow();
         EnumWindows(tint_enum, 0);
         chrome_sync();
+        cursors_sync(reg_dword(L"LonghornCursors", 0) != 0);
         if (reg_dword(L"LiveAuroraWallpaper", 0)) aurora_start(FALSE);
     } else fake_tasks();
     tasks_refresh();

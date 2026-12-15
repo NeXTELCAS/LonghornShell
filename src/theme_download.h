@@ -2,15 +2,15 @@
 #pragma once
 #include <winhttp.h>
 
-#define ORIGINAL_ZIP L"Theme-Longhorn-4074-v0.1.2.zip"
-#define ORIGINAL_PATH L"/NeXTELCAS/LonghornShell/releases/download/v0.1.5a/" ORIGINAL_ZIP
+#define ORIGINAL_ZIP L"Theme-Longhorn-4074-v0.1.3.zip"
+#define ORIGINAL_PATH L"/NeXTELCAS/LonghornShell/releases/download/v0.1.6/" ORIGINAL_ZIP
 #define PACK_REMIND L"RecommendLonghorn"
 #define OFFER_MESSAGE (WM_APP+201)
 #define FETCH_MESSAGE (WM_APP+202)
 #define FETCH_PROGRESS (WM_APP+203)
-enum { ORIGINAL_BYTES=11269913, MEDIA_BYTES=11719021, MEDIA_COUNT=73 };
-static const char original_sha[]="0f3901c91aeeae766adefbd2991028cb020ca8526e8cd26d9e1a6e375a24d769";
-static const char media_sha[]="9f33ec184f193f64628c26863ec822dbb98e54198d2dbaedca28f81849cdbc73";
+enum { ORIGINAL_BYTES=11312776, MEDIA_BYTES=11920887, MEDIA_COUNT=86 };
+static const char original_sha[]="8ffb516a6af197b56ba42c1e6287fb99feafc51f860dd694ee8cac30835c2cf9";
+static const char media_sha[]="5080f568ab55a69684c9bd1cec080b549ae1b50f95854283a45c38c318bcb1e3";
 
 static BOOL digest_matches(const BYTE *data,size_t size,const char *expected)
 {
@@ -24,10 +24,10 @@ static BOOL digest_matches(const BYTE *data,size_t size,const char *expected)
 static int compare_digest(const void *a,const void *b) { return memcmp(a,b,32); }
 
 /* ZIP imports rename pictures. Compare a sorted set of hashes, never a directory name.
-   v0.1.2 includes 24 wallpapers, 20 authentic 4074 slides, 12 monthly calendar photos, 12 icons and 5 sounds. */
+   v0.1.3 includes 24 wallpapers, 20 authentic 4074 slides, 12 monthly calendar photos, 12 icons, 5 sounds and 13 cursors. */
 static BOOL original_pack(const ResourcePack *p)
 {
-    if (p->jade || p->nw!=24 || p->ns!=20 || p->nc!=12 || p->ni!=12 || p->na!=5) return FALSE;
+    if (p->jade || p->nw!=24 || p->ns!=20 || p->nc!=12 || p->ni!=12 || p->na!=5 || p->ncur!=13) return FALSE;
     const wchar_t *paths[MEDIA_COUNT];
     int n=0;
     for (int i=0;i<p->nw;i++) paths[n++]=p->walls[i];
@@ -35,6 +35,7 @@ static BOOL original_pack(const ResourcePack *p)
     for (int i=0;i<p->nc;i++) paths[n++]=p->calendar[i];
     for (size_t i=0;i<ARRAYSIZE(p->icons);i++) if (*p->icons[i]) paths[n++]=p->icons[i];
     for (size_t i=0;i<ARRAYSIZE(p->sounds);i++) if (*p->sounds[i]) paths[n++]=p->sounds[i];
+    for (size_t i=0;i<ARRAYSIZE(p->cursors);i++) if (*p->cursors[i]) paths[n++]=p->cursors[i];
     if (n!=MEDIA_COUNT) return FALSE;
     BYTE hashes[MEDIA_COUNT][32];
     DWORD total=0;
@@ -67,7 +68,7 @@ enum { FETCH_OK, FETCH_NETWORK, FETCH_BAD, FETCH_CANCEL, FETCH_DISK };
 static DWORD github_get(const wchar_t *path,BYTE *bytes,DWORD capacity,DWORD *length,HWND owner)
 {
     DWORD result=FETCH_NETWORK, status=0, cb=sizeof(status);
-    HINTERNET session=WinHttpOpen(L"LonghornShell/0.1.5a",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+    HINTERNET session=WinHttpOpen(L"LonghornShell/0.1.6",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
         WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0);
     HINTERNET connection=NULL, request=NULL;
     if (!session) goto done;
@@ -96,7 +97,7 @@ static DWORD github_get(const wchar_t *path,BYTE *bytes,DWORD capacity,DWORD *le
             break;
         }
         used+=got;
-        DWORD percent=used*100/ORIGINAL_BYTES;
+        DWORD percent=(DWORD)min(100ULL,(ULONGLONG)used*100ULL/(ULONGLONG)ORIGINAL_BYTES);
         if (owner && percent!=last) { last=percent; PostMessageW(owner,FETCH_PROGRESS,percent,0); }
     }
 done:
@@ -109,6 +110,7 @@ done:
 static DWORD WINAPI fetch_original(void *context)
 {
     HWND owner=context;
+    if (!fetch_bytes) { PostMessageW(owner,FETCH_MESSAGE,FETCH_DISK,0); return 0; }
     DWORD n=0,result=github_get(ORIGINAL_PATH,fetch_bytes,ORIGINAL_BYTES+1,&n,owner);
     if (result==FETCH_OK && (n!=ORIGINAL_BYTES || !digest_matches(fetch_bytes,n,original_sha))) result=FETCH_BAD;
     PostMessageW(owner,FETCH_MESSAGE,cancelled()?FETCH_CANCEL:result,0);

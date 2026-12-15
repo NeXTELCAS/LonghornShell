@@ -96,7 +96,7 @@ static const GUID MY_IID_ICredentialProviderCredential =
     {0x63913A93, 0x40C1, 0x481A, {0x81,0x8D,0x40,0x72,0xFF,0x8C,0x70,0xCC}};
 
 static const GUID CPFG_LOGON_USERNAME =
-    {0x2D837775, 0xF6CD, 0x464E, {0xA7,0x45,0x48,0x2F,0xD0,0xB4,0x74,0x93}};
+    {0x286BBFF3, 0xBAD4, 0x438F, {0xB0,0x07,0x79,0xB7,0x26,0x7C,0x3D,0x48}};
 static const GUID CPFG_LOGON_PASSWORD =
     {0x60624CFA, 0xA477, 0x47B1, {0x8A,0x8E,0x3A,0x4A,0x19,0x98,0x18,0x27}};
 static const GUID CPFG_CREDENTIAL_PROVIDER_LOGO =
@@ -591,11 +591,18 @@ static HRESULT STDMETHODCALLTYPE fac_lock(LonghornFactory *self, BOOL lock) {
 static const LonghornFactoryVtbl g_fac_vtbl = { fac_qi, fac_addref, fac_release, fac_create, fac_lock };
 
 /* ---- Standard COM DLL Exports ---- */
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdll-attribute-on-redeclaration"
+#endif
 __declspec(dllexport) HRESULT STDAPICALLTYPE DllCanUnloadNow(void) {
     return (g_cRefDll == 0) ? S_OK : S_FALSE;
 }
 
 __declspec(dllexport) HRESULT STDAPICALLTYPE DllGetClassObject(REFCLSID rclsid, REFIID riid, void **ppv) {
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
     if (!ppv) return E_POINTER;
     *ppv = NULL;
     if (!IsEqualGUID(rclsid, &CLSID_LonghornCP)) return CLASS_E_CLASSNOTAVAILABLE;

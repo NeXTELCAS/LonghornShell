@@ -21,8 +21,13 @@ static BOOL chrome_eligible(HWND h)
     if (!pid || pid == GetCurrentProcessId()) return FALSE;
     wchar_t cls[64] = {0};
     GetClassNameW(h, cls, 64);
-    /* Skip UWP/WinUI custom-tab titlebars (Windows Terminal, UWP shell hosts) */
-    if (!_wcsicmp(cls, L"CASCADIA_HOSTING_WINDOW_CLASS") || !_wcsicmp(cls, L"ApplicationFrameWindow")) return FALSE;
+    /* Skip UWP/WinUI, shell/system windows, & custom-tab titlebars */
+    if (!_wcsicmp(cls, L"CASCADIA_HOSTING_WINDOW_CLASS") || !_wcsicmp(cls, L"ApplicationFrameWindow") ||
+        !_wcsicmp(cls, L"Notepad") || !_wcsicmp(cls, L"CabinetWClass") ||
+        !_wcsicmp(cls, L"Chrome_WidgetWin_1") || !_wcsicmp(cls, L"MozillaWindowClass") ||
+        !_wcsicmp(cls, L"Progman") || !_wcsicmp(cls, L"WorkerW") ||
+        !_wcsicmp(cls, L"Shell_TrayWnd") || !_wcsicmp(cls, L"Shell_SecondaryTrayWnd") ||
+        !_wcsicmp(cls, L"TaskManagerWindow")) return FALSE;
     LONG style = GetWindowLongW(h, GWL_STYLE);
     LONG ex = GetWindowLongW(h, GWL_EXSTYLE);
     if ((style & WS_CAPTION) != WS_CAPTION || (style & WS_CHILD)) return FALSE;
@@ -80,15 +85,16 @@ static void chrome_paint(void)
     canvas_clear(c);
 
     /* Subtle Build 4074 diagonal glass reflection streaks along the top strip */
+    double inv_w = 1.0 / (double)max(1, w);
     for (int y = 0; y < h; y++) {
         double fy = (double)y / (double)h;
         double fade = (1.0 - fy) * 0.85;
         for (int x = 0; x < w - S(130); x++) {
-            double diag = (double)(x + y * 2) / (double)max(1, w);
-            double s1 = exp(-pow((diag - 0.18) * 14.0, 2.0)) * 0.22;
-            double s2 = exp(-pow((diag - 0.31) * 20.0, 2.0)) * 0.14;
-            double s3 = exp(-pow((diag - 0.62) * 16.0, 2.0)) * 0.11;
-            double al = (s1 + s2 + s3) * fade;
+            double diag = (double)(x + y * 2) * inv_w;
+            double d1 = (diag - 0.18) * 14.0;
+            double d2 = (diag - 0.31) * 20.0;
+            double d3 = (diag - 0.62) * 16.0;
+            double al = (exp(-d1 * d1) * 0.22 + exp(-d2 * d2) * 0.14 + exp(-d3 * d3) * 0.11) * fade;
             if (al > 0.008) {
                 plot_cov(c, x, y, 0xE0F4FFu | ((uint32_t)(min(1.0, al) * 255) << 24), 1.0);
             }
@@ -145,9 +151,17 @@ static void chrome_hide(void)
     if (g_chrome_wnd && IsWindowVisible(g_chrome_wnd)) ShowWindow(g_chrome_wnd, SW_HIDE);
 }
 
+static void chrome_destroy(void)
+{
+    chrome_hide();
+    if (g_chrome_wnd) { DestroyWindow(g_chrome_wnd); g_chrome_wnd = NULL; }
+    canvas_free(&g_chrome_cv);
+}
+
 static void chrome_sync(void)
 {
-    if (g_demo || !g_chrome_wnd || !reg_dword(L"JadeChromeOverlay", 1) || g_fullscreen) {
+    if (g_demo || !g_chrome_wnd || !reg_dword(L"JadeChromeOverlay", 1) ||
+        g_fullscreen || g_sm_open || g_sw_open || menus_open()) {
         chrome_hide();
         return;
     }

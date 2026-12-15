@@ -1,4 +1,4 @@
-/* Longhorn 4074 Experimental LogonUI Replacement (VM Only, v0.1.5a)
+/* Longhorn 4074 Experimental LogonUI Replacement (VM Only, v0.1.6)
  * 1:1 Build 4074 Aurora + Centered Frosted Lavender-Silver Glass Card LogonUI
  * faithfully modeled on assets/reference/longhorn-4074-03.jpg & longhorn-4074-10.jpg:
  *   - Full-screen edge-to-edge Build 4074 purple-violet Aurora (lh-aurora-lht.jpg / procedural)
@@ -27,13 +27,17 @@ static HINSTANCE g_inst;
 static HWND g_hwnd, g_edit_pwd, g_btn_go;
 static HDC g_bg_dc;
 static HBITMAP g_bg_bmp, g_bg_old;
-static int g_w, g_h;
+static int g_w, g_h, g_dpi = 96;
 static BOOL g_preview = FALSE;
 static BOOL g_handoff = FALSE;
+static int g_hot_link = 0; /* 0=none, 1=shutdown, 2=exit */
+static BOOL g_track_leave = FALSE;
 static RECT g_rc_exit, g_rc_shutdown;
 static wchar_t g_user[128] = L"Administrator";
 static wchar_t g_orig_args[1024] = {0};
-static HFONT g_f_title, g_f_user, g_f_ui, g_f_small;
+static HFONT g_f_title, g_f_user, g_f_ui, g_f_small, g_f_small_u;
+
+static int DS(int v) { return MulDiv(v, g_dpi, 96); }
 
 static void load_display_user(void) {
     HKEY k = NULL;
@@ -275,16 +279,22 @@ static void render_procedural_4074_aurora(BYTE *px, int w, int h) {
             small[y * sw + x] = (0xFFu << 24) | ((DWORD)r << 16) | ((DWORD)g << 8) | (DWORD)b;
         }
     }
-    /* Bilinear upscale into px */
+    /* True bilinear upscale into px */
     for (int y = 0; y < h; y++) {
-        int sy = (int)((double)y * (sh - 1) / (double)(h - 1));
+        double fy = (h > 1) ? ((double)y * (sh - 1) / (double)(h - 1)) : 0.0;
+        int y0 = (int)fy, y1 = (y0 + 1 < sh) ? y0 + 1 : y0;
+        double wy = fy - y0, iwy = 1.0 - wy;
         for (int x = 0; x < w; x++) {
-            int sx = (int)((double)x * (sw - 1) / (double)(w - 1));
-            DWORD c = small[sy * sw + sx];
+            double fx = (w > 1) ? ((double)x * (sw - 1) / (double)(w - 1)) : 0.0;
+            int x0 = (int)fx, x1 = (x0 + 1 < sw) ? x0 + 1 : x0;
+            double wx = fx - x0, iwx = 1.0 - wx;
+            DWORD c00 = small[y0 * sw + x0], c10 = small[y0 * sw + x1];
+            DWORD c01 = small[y1 * sw + x0], c11 = small[y1 * sw + x1];
+            double w00 = iwx * iwy, w10 = wx * iwy, w01 = iwx * wy, w11 = wx * wy;
             BYTE *p = px + ((size_t)y * w + x) * 4;
-            p[0] = (BYTE)(c & 0xFF);
-            p[1] = (BYTE)((c >> 8) & 0xFF);
-            p[2] = (BYTE)((c >> 16) & 0xFF);
+            p[0] = (BYTE)((c00 & 0xFF) * w00 + (c10 & 0xFF) * w10 + (c01 & 0xFF) * w01 + (c11 & 0xFF) * w11);
+            p[1] = (BYTE)(((c00 >> 8) & 0xFF) * w00 + ((c10 >> 8) & 0xFF) * w10 + ((c01 >> 8) & 0xFF) * w01 + ((c11 >> 8) & 0xFF) * w11);
+            p[2] = (BYTE)(((c00 >> 16) & 0xFF) * w00 + ((c10 >> 16) & 0xFF) * w10 + ((c01 >> 16) & 0xFF) * w01 + ((c11 >> 16) & 0xFF) * w11);
             p[3] = 255;
         }
     }
@@ -312,16 +322,17 @@ static BOOL build_scene_cache(int w, int h) {
         render_procedural_4074_aurora(px, w, h);
 
     /* 2. Centered frosted lavender-silver translucent glass card (matching longhorn-4074-03.jpg) */
-    int cardW = 420, cardH = 196;
+    int cardW = DS(420), cardH = DS(196);
     int cardX = (w - cardW) / 2;
-    int cardY = (h - cardH) / 2 + 12;
+    int cardY = (h - cardH) / 2 + DS(12);
 
     /* Floating monochrome glass Windows flag centered right above the card */
-    draw_4074_glass_flag(px, w, h, w / 2, cardY - 34, 44);
+    draw_4074_glass_flag(px, w, h, w / 2, cardY - DS(34), DS(44));
 
     /* Soft drop shadow under card */
-    for (int y = cardY + 3; y < cardY + cardH + 7; y++)
-        for (int x = cardX + 3; x < cardX + cardW + 7; x++)
+    int shOff = DS(3), shPad = DS(7);
+    for (int y = cardY + shOff; y < cardY + cardH + shPad; y++)
+        for (int x = cardX + shOff; x < cardX + cardW + shPad; x++)
             blend_px_buf(px, w, h, x, y, 10, 6, 26, 54);
 
     /* Translucent frosted lavender-silver glass bezel with diagonal white glass reflection */
@@ -351,40 +362,38 @@ static BOOL build_scene_cache(int w, int h) {
     }
 
     /* 3. Clean white inner panel (#FFFFFF) matching longhorn-4074-03.jpg & 10.jpg */
-    int inX = cardX + 18, inY = cardY + 34, inW = cardW - 36, inH = cardH - 64;
+    int inX = cardX + DS(18), inY = cardY + DS(34), inW = cardW - DS(36), inH = cardH - DS(64);
     HDC dc = g_bg_dc;
     HPEN inPen = CreatePen(PS_SOLID, 1, RGB(154, 160, 176));
     HBRUSH inBr = CreateSolidBrush(RGB(255, 255, 255));
     HGDIOBJ op = SelectObject(dc, inPen), ob = SelectObject(dc, inBr);
-    RoundRect(dc, inX, inY, inX + inW, inY + inH, 4, 4);
+    RoundRect(dc, inX, inY, inX + inW, inY + inH, DS(4), DS(4));
     SelectObject(dc, op); SelectObject(dc, ob);
     DeleteObject(inPen); DeleteObject(inBr);
 
     /* Top glass bezel centered title */
-    RECT tr = { cardX + 12, cardY + 5, cardX + cardW - 12, cardY + 31 };
+    RECT tr = { cardX + DS(12), cardY + DS(5), cardX + cardW - DS(12), cardY + DS(31) };
     draw_shadow_text(dc, g_f_title, g_preview ? L"Unlock Computer" : L"Log On to Windows",
                      tr, DT_CENTER | DT_VCENTER | DT_SINGLELINE, RGB(255, 255, 255));
 
     /* Silver glossy user tile inside white panel */
-    int tileX = inX + 34, tileY = inY + (inH - 60) / 2;
-    draw_4074_user_tile(dc, tileX, tileY, 60);
+    int tileSz = DS(60);
+    int tileX = inX + DS(34), tileY = inY + (inH - tileSz) / 2;
+    draw_4074_user_tile(dc, tileX, tileY, tileSz);
 
     /* Bold username above password box */
     SetBkMode(dc, TRANSPARENT);
     HGDIOBJ of = SelectObject(dc, g_f_user);
     SetTextColor(dc, RGB(24, 30, 42));
-    TextOutW(dc, tileX + 74, tileY + 4, g_user, (int)wcslen(g_user));
+    TextOutW(dc, tileX + DS(74), tileY + DS(4), g_user, (int)wcslen(g_user));
     SelectObject(dc, of);
 
-    /* Bottom glass bezel links (Shut down >  &  Cancel / Exit Preview) */
-    g_rc_shutdown.left = cardX + 86; g_rc_shutdown.top = cardY + cardH - 26;
-    g_rc_shutdown.right = cardX + 196; g_rc_shutdown.bottom = cardY + cardH - 4;
-    draw_shadow_text(dc, g_f_small, L"Shut down \x25B8", g_rc_shutdown, DT_CENTER | DT_VCENTER | DT_SINGLELINE, RGB(250, 252, 255));
+    /* Bottom glass bezel link hit rects (drawn dynamically in WM_PAINT for hover highlight) */
+    g_rc_shutdown.left = cardX + DS(86); g_rc_shutdown.top = cardY + cardH - DS(26);
+    g_rc_shutdown.right = cardX + DS(196); g_rc_shutdown.bottom = cardY + cardH - DS(4);
 
-    g_rc_exit.left = cardX + 224; g_rc_exit.top = cardY + cardH - 26;
-    g_rc_exit.right = cardX + 346; g_rc_exit.bottom = cardY + cardH - 4;
-    draw_shadow_text(dc, g_f_small, g_preview ? L"Cancel (Esc)" : L"Windows Sign-in",
-                     g_rc_exit, DT_CENTER | DT_VCENTER | DT_SINGLELINE, RGB(250, 252, 255));
+    g_rc_exit.left = cardX + DS(224); g_rc_exit.top = cardY + cardH - DS(26);
+    g_rc_exit.right = cardX + DS(346); g_rc_exit.bottom = cardY + cardH - DS(4);
     return TRUE;
 }
 
@@ -401,9 +410,45 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             BitBlt(dc, ps.rcPaint.left, ps.rcPaint.top, rw, rh,
                    g_bg_dc, ps.rcPaint.left, ps.rcPaint.top, SRCCOPY);
         }
+        draw_shadow_text(dc, g_hot_link == 1 ? g_f_small_u : g_f_small, L"Shut down \x25B8",
+                         g_rc_shutdown, DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+                         g_hot_link == 1 ? RGB(255, 255, 255) : RGB(242, 246, 255));
+        draw_shadow_text(dc, g_hot_link == 2 ? g_f_small_u : g_f_small,
+                         g_preview ? L"Cancel (Esc)" : L"Windows Sign-in",
+                         g_rc_exit, DT_CENTER | DT_VCENTER | DT_SINGLELINE,
+                         g_hot_link == 2 ? RGB(255, 255, 255) : RGB(242, 246, 255));
         EndPaint(h, &ps);
         return 0;
     }
+    case WM_MOUSEMOVE: {
+        POINT pt = { (short)LOWORD(lp), (short)HIWORD(lp) };
+        int nl = PtInRect(&g_rc_shutdown, pt) ? 1 : (PtInRect(&g_rc_exit, pt) ? 2 : 0);
+        if (!g_track_leave) {
+            TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, h, 0 };
+            TrackMouseEvent(&tme);
+            g_track_leave = TRUE;
+        }
+        if (nl != g_hot_link) {
+            g_hot_link = nl;
+            InvalidateRect(h, &g_rc_shutdown, FALSE);
+            InvalidateRect(h, &g_rc_exit, FALSE);
+        }
+        return 0;
+    }
+    case WM_MOUSELEAVE:
+        g_track_leave = FALSE;
+        if (g_hot_link != 0) {
+            g_hot_link = 0;
+            InvalidateRect(h, &g_rc_shutdown, FALSE);
+            InvalidateRect(h, &g_rc_exit, FALSE);
+        }
+        return 0;
+    case WM_SETCURSOR:
+        if (LOWORD(lp) == HTCLIENT && g_hot_link != 0) {
+            SetCursor(LoadCursorW(NULL, IDC_HAND));
+            return TRUE;
+        }
+        break;
     case WM_DRAWITEM: {
         /* Owner-drawn glossy green circular submit orb matching longhorn-4074-03.jpg */
         LPDRAWITEMSTRUCT dis = (LPDRAWITEMSTRUCT)lp;
@@ -484,16 +529,23 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE prev, LPWSTR cmdLine, int show) {
     if (cmdLine && (wcsstr(cmdLine, L"/preview") || wcsstr(cmdLine, L"-preview")))
         g_preview = TRUE;
 
+    HDC sdc = GetDC(NULL);
+    if (sdc) {
+        g_dpi = GetDeviceCaps(sdc, LOGPIXELSX);
+        if (g_dpi < 96) g_dpi = 96;
+        ReleaseDC(NULL, sdc);
+    }
     load_display_user();
     g_w = GetSystemMetrics(SM_CXSCREEN);
     g_h = GetSystemMetrics(SM_CYSCREEN);
     if (g_w < 640) g_w = 800;
     if (g_h < 480) g_h = 600;
 
-    g_f_title = CreateFontW(-17, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-    g_f_user  = CreateFontW(-16, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-    g_f_ui    = CreateFontW(-13, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-    g_f_small = CreateFontW(-12, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    g_f_title   = CreateFontW(-DS(17), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    g_f_user    = CreateFontW(-DS(16), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    g_f_ui      = CreateFontW(-DS(13), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    g_f_small   = CreateFontW(-DS(12), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    g_f_small_u = CreateFontW(-DS(12), 0, 0, 0, FW_NORMAL, 0, 1, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
 
     build_scene_cache(g_w, g_h);
 
@@ -508,20 +560,20 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE prev, LPWSTR cmdLine, int show) {
         WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, g_w, g_h, NULL, NULL, hInst, NULL);
     if (!g_hwnd) return 1;
 
-    int cardW = 420, cardH = 196;
+    int cardW = DS(420), cardH = DS(196);
     int cardX = (g_w - cardW) / 2;
-    int cardY = (g_h - cardH) / 2 + 12;
-    int inX = cardX + 18, inY = cardY + 34, inH = cardH - 64;
-    int tileX = inX + 34, tileY = inY + (inH - 60) / 2;
+    int cardY = (g_h - cardH) / 2 + DS(12);
+    int inX = cardX + DS(18), inY = cardY + DS(34), inH = cardH - DS(64);
+    int tileX = inX + DS(34), tileY = inY + (inH - DS(60)) / 2;
 
     g_edit_pwd = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_PASSWORD | ES_AUTOHSCROLL,
-        tileX + 74, tileY + 30, 184, 24, g_hwnd, (HMENU)100, hInst, NULL);
+        tileX + DS(74), tileY + DS(30), DS(184), DS(24), g_hwnd, (HMENU)100, hInst, NULL);
     SendMessageW(g_edit_pwd, WM_SETFONT, (WPARAM)g_f_ui, FALSE);
 
     g_btn_go = CreateWindowExW(0, L"BUTTON", L"",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        tileX + 264, tileY + 28, 28, 28, g_hwnd, (HMENU)101, hInst, NULL);
+        tileX + DS(264), tileY + DS(28), DS(28), DS(28), g_hwnd, (HMENU)101, hInst, NULL);
 
     SetForegroundWindow(g_hwnd);
     BringWindowToTop(g_hwnd);
@@ -547,6 +599,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE prev, LPWSTR cmdLine, int show) {
     if (g_f_user) DeleteObject(g_f_user);
     if (g_f_ui) DeleteObject(g_f_ui);
     if (g_f_small) DeleteObject(g_f_small);
+    if (g_f_small_u) DeleteObject(g_f_small_u);
 
     if (g_handoff) return (int)launch_original_logonui();
     return 0;

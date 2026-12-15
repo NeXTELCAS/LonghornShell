@@ -16,7 +16,7 @@ static BOOL g_demo;
 static wchar_t g_shotdir[MAX_PATH];
 static wchar_t g_dir[MAX_PATH];                 /* folder of LonghornShell.exe, with a trailing backslash */
 static DWORD g_t0;
-static HWINEVENTHOOK g_hook_show, g_hook_fg, g_hook_loc, g_hook_name;
+static HWINEVENTHOOK g_hook_show, g_hook_fg, g_hook_loc, g_hook_name, g_hook_objshow;
 static HANDLE g_keyboard;
 static DWORD g_keyboard_tid;
 enum { KB_START=1, KB_SEARCH=2, KB_EXPLORER=4, KB_SETTINGS=8, KB_RUN=16, KB_SWITCHER=32 };
@@ -559,10 +559,14 @@ static RECT appbar_place(HWND h, UINT edge, RECT want)
     int thick = edge == ABE_BOTTOM || edge == ABE_TOP ? want.bottom - want.top : want.right - want.left;
     SHAppBarMessage(ABM_QUERYPOS, &abd);
     if (edge == ABE_BOTTOM) abd.rc.top = abd.rc.bottom - thick;
+    else if (edge == ABE_TOP) abd.rc.bottom = abd.rc.top + thick;
     else if (edge == ABE_RIGHT) abd.rc.left = abd.rc.right - thick;
+    else if (edge == ABE_LEFT) abd.rc.right = abd.rc.left + thick;
     SHAppBarMessage(ABM_SETPOS, &abd);
     if (edge == ABE_BOTTOM) abd.rc.top = abd.rc.bottom - thick;
+    else if (edge == ABE_TOP) abd.rc.bottom = abd.rc.top + thick;
     else if (edge == ABE_RIGHT) abd.rc.left = abd.rc.right - thick;
+    else if (edge == ABE_LEFT) abd.rc.right = abd.rc.left + thick;
     return abd.rc;
 }
 

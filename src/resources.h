@@ -6,8 +6,8 @@ extern void jade_hash(const BYTE *,size_t,BYTE *);
 typedef struct {
     wchar_t root[MAX_PATH];
     wchar_t walls[40][MAX_PATH], slides[20][MAX_PATH], calendar[12][MAX_PATH];
-    wchar_t icons[16][MAX_PATH], sounds[12][MAX_PATH];
-    int nw, ns, nc, ni, na;
+    wchar_t icons[16][MAX_PATH], sounds[12][MAX_PATH], cursors[16][MAX_PATH];
+    int nw, ns, nc, ni, na, ncur;
     BOOL jade;
 } ResourcePack;
 static ResourcePack pack;
@@ -21,8 +21,16 @@ static const struct { const wchar_t *slot, *file; } pack_icon[] = {
 static const wchar_t *const pack_sound[] = {
     L"menu", L"nav", L"balloon", L"sidebar-open", L"sidebar-close", L"logoff", L"shutdown"
 };
+static const struct { const wchar_t *reg, *file; } pack_cursor[] = {
+    {L"Arrow",L"arrow.cur"}, {L"AppStarting",L"working.ani"}, {L"Wait",L"busy.ani"},
+    {L"Hand",L"link.cur"}, {L"Help",L"help.cur"}, {L"SizeAll",L"move.cur"},
+    {L"SizeWE",L"ew.cur"}, {L"SizeNS",L"ns.cur"}, {L"SizeNESW",L"nesw.cur"},
+    {L"SizeNWSE",L"nwse.cur"}, {L"NWPen",L"pen.cur"}, {L"No",L"unavail.cur"},
+    {L"UpArrow",L"up.cur"}
+};
 _Static_assert(ARRAYSIZE(pack_icon)<=ARRAYSIZE(pack.icons), "icon slots");
 _Static_assert(ARRAYSIZE(pack_sound)<=ARRAYSIZE(pack.sounds), "sound slots");
+_Static_assert(ARRAYSIZE(pack_cursor)<=ARRAYSIZE(pack.cursors), "cursor slots");
 
 static BOOL pack_directory(const wchar_t *path)
 {
@@ -87,6 +95,21 @@ static BOOL pack_wave(const wchar_t *path)
     return ok;
 }
 
+static BOOL pack_cursor_file(const wchar_t *path)
+{
+    if (!pack_file(path, 2*1024*1024)) return FALSE;
+    HANDLE f=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ,NULL,OPEN_EXISTING,0,NULL);
+    if (f==INVALID_HANDLE_VALUE) return FALSE;
+    BYTE hdr[12]; DWORD got=0;
+    BOOL ok=ReadFile(f,hdr,sizeof(hdr),&got,NULL) && got==sizeof(hdr);
+    CloseHandle(f);
+    if (!ok) return FALSE;
+    const wchar_t *ext=PathFindExtensionW(path);
+    if (!_wcsicmp(ext,L".cur")) return !memcmp(hdr,"\0\0\2\0",4);
+    if (!_wcsicmp(ext,L".ani")) return !memcmp(hdr,"RIFF",4) && !memcmp(hdr+8,"ACON",4);
+    return FALSE;
+}
+
 static int pack_pictures(const wchar_t *dir,wchar_t files[][MAX_PATH],int limit,BOOL verify)
 {
     wchar_t path[MAX_PATH];
@@ -144,7 +167,13 @@ static BOOL pack_scan(ResourcePack *p,const wchar_t *root,BOOL verify)
             wcscpy(p->sounds[i],path); p->na++;
         }
     }
-    return p->nw || p->ns || p->nc || p->ni || p->na;
+    PathCombineW(d,root,L"cursors");
+    if (pack_directory(d)) for (size_t i=0;i<ARRAYSIZE(pack_cursor);i++) {
+        if (PathCombineW(path,d,pack_cursor[i].file) && pack_cursor_file(path)) {
+            wcscpy(p->cursors[i],path); p->ncur++;
+        }
+    }
+    return p->nw || p->ns || p->nc || p->ni || p->na || p->ncur;
 }
 
 /* Both shipped packs use the four-colour Start flag from the earlier desktop.
@@ -203,6 +232,16 @@ static const wchar_t *pack_aurora_wall(void)
     for (int i = 0; i < pack.nw; i++) {
         const wchar_t *fn = PathFindFileNameW(pack.walls[i]);
         if (StrStrIW(fn, L"aurora") || StrStrIW(fn, L"logon")) return pack.walls[i];
+    }
+    return pack.walls[0];
+}
+
+static const wchar_t *pack_bliss_wall(void)
+{
+    if (pack.nw <= 0) return NULL;
+    for (int i = 0; i < pack.nw; i++) {
+        const wchar_t *fn = PathFindFileNameW(pack.walls[i]);
+        if (StrStrIW(fn, L"4074") && !StrStrIW(fn, L"aurora") && !StrStrIW(fn, L"logon")) return pack.walls[i];
     }
     return pack.walls[0];
 }

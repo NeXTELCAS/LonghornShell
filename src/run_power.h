@@ -10,7 +10,8 @@
  * 1. Authentic Build 4074 Classic/Jade Run Dialog (LonghornRunDlg)
  * ============================================================================================ */
 static HWND g_run_wnd, g_run_combo, g_run_ok, g_run_cancel, g_run_browse;
-static HFONT g_run_font, g_run_font_b;
+static HFONT g_run_font;
+static HICON g_run_icon;
 static WNDPROC g_run_edit_old;
 
 #define ID_RUN_COMBO  301
@@ -155,7 +156,7 @@ static LRESULT CALLBACK run4074_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     switch (msg) {
     case WM_CREATE: {
         g_run_font = CreateFontW(-S(12), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, g_ui_font);
-        g_run_font_b = CreateFontW(-S(12), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, g_ui_font);
+        ExtractIconExW(L"shell32.dll", 24, &g_run_icon, NULL, 1);
         g_run_combo = CreateWindowExW(0, L"COMBOBOX", L"",
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWN | CBS_AUTOHSCROLL,
             S(64), S(68), S(278), S(160), h, (HMENU)ID_RUN_COMBO, g_inst, NULL);
@@ -193,12 +194,9 @@ static LRESULT CALLBACK run4074_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         FillRect(dc, &rc, bg);
         DeleteObject(bg);
 
-        /* Classic Run icon from shell32.dll (index 24) on top-left */
-        HICON hIco = NULL;
-        ExtractIconExW(L"shell32.dll", 24, &hIco, NULL, 1);
-        if (hIco) {
-            DrawIconEx(dc, S(16), S(16), hIco, S(32), S(32), 0, NULL, DI_NORMAL);
-            DestroyIcon(hIco);
+        /* Classic Run icon from shell32.dll (index 24) cached in WM_CREATE */
+        if (g_run_icon) {
+            DrawIconEx(dc, S(16), S(16), g_run_icon, S(32), S(32), 0, NULL, DI_NORMAL);
         }
 
         SetBkMode(dc, TRANSPARENT);
@@ -246,7 +244,7 @@ static LRESULT CALLBACK run4074_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_DESTROY:
         if (g_run_font) { DeleteObject(g_run_font); g_run_font = NULL; }
-        if (g_run_font_b) { DeleteObject(g_run_font_b); g_run_font_b = NULL; }
+        if (g_run_icon) { DestroyIcon(g_run_icon); g_run_icon = NULL; }
         return 0;
     }
     return DefWindowProcW(h, msg, wp, lp);
@@ -260,7 +258,7 @@ static LRESULT CALLBACK run4074_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 static HWND g_pw_wnd;
 static Canvas g_pw_cv;
 static int g_pw_hot = -1, g_pw_press = -1, g_pw_alpha;
-static BOOL g_pw_preview;
+static BOOL g_pw_preview, g_pw_shift;
 
 #define PW_BTN_STANDBY  0
 #define PW_BTN_TURNOFF  1
@@ -355,13 +353,17 @@ static void pw_paint(void)
             d.left + S(13), d.top + S(9), S(256), S(26), DT_SINGLELINE | DT_VCENTER, 0xFFFFFFFF);
 
     const wchar_t *labels[3] = {
-        ui_zh ? L"\u5f85\u673a" : L"Stand By",
+        g_pw_shift ? (ui_zh ? L"\u4f11\u7720" : L"Hibernate") : (ui_zh ? L"\u5f85\u673a" : L"Stand By"),
         ui_zh ? L"\u5173\u95ed" : L"Turn Off",
         ui_zh ? L"\u91cd\u65b0\u542f\u52a8" : L"Restart"
     };
     HFONT tb = font_px(ui_zh ? g_ui_font : L"Tahoma", S(11), FW_BOLD, FALSE);
     for (int i = 0; i < 3; i++) {
         RECT r = pw_part(i);
+        if (g_pw_hot == i) {
+            fill_rrect(c, r.left - S(4), r.top - S(4), r.right - r.left + S(8), r.bottom - r.top + S(4), SF(5), 0x18346090);
+            stroke_rrect(c, r.left - S(4), r.top - S(4), r.right - r.left + S(8), r.bottom - r.top + S(4), SF(5), 0x555A82B0);
+        }
         int ix = r.left + (r.right - r.left - S(34)) / 2;
         pw_draw_tile_icon(c, ix, r.top, S(34), i, g_pw_hot == i, g_pw_hot == i && g_pw_press == i);
         text_at(c, tb, labels[i], r.left - S(6), r.top + S(39), r.right - r.left + S(12), S(15),
@@ -372,6 +374,10 @@ static void pw_paint(void)
         text_at(c, font_px(ui_zh ? g_ui_font : L"Tahoma", S(10.5), FW_NORMAL, FALSE),
                 ui_zh ? L"\u9884\u89c8\u6a21\u5f0f (\u6309 Esc \u8fd4\u56de)" : L"Preview mode (Esc to close)",
                 d.left + S(14), d.top + S(170), S(220), S(18), DT_SINGLELINE | DT_VCENTER, 0xE6E8F4FF);
+    } else {
+        text_at(c, font_px(ui_zh ? g_ui_font : L"Tahoma", S(9.5), FW_NORMAL, FALSE),
+                ui_zh ? L"\u6309\u4f4f Shift \u5207\u6362\u4f11\u7720" : L"Hold Shift for Hibernate",
+                d.left + S(14), d.top + S(170), S(220), S(18), DT_SINGLELINE | DT_VCENTER, 0xB8E8F4FF);
     }
 
     /* Exact Build 4074 silver Cancel button from session.c lo_paint() */
@@ -397,12 +403,25 @@ static void pw_close(void)
     canvas_free(&g_pw_cv);
 }
 
+static void pw_exec_btn(int hit)
+{
+    BOOL prev = g_pw_preview;
+    BOOL sh = g_pw_shift;
+    pw_close();
+    if (prev || hit == PW_BTN_CANCEL || hit < 0) return;
+    if (hit == PW_BTN_STANDBY) session_power(sh ? PW_HIBERNATE : PW_STANDBY);
+    else if (hit == PW_BTN_TURNOFF) session_power(PW_SHUTDOWN);
+    else if (hit == PW_BTN_RESTART) session_power(PW_RESTART);
+}
+
 static void session_shutdown_prompt(BOOL preview_only)
 {
     if (!g_pw_wnd) return;
     if (!g_lo_dlg.px) img_load(L"logoff-dlg", &g_lo_dlg);
     g_pw_preview = preview_only;
-    g_pw_hot = g_pw_press = -1;
+    g_pw_hot = PW_BTN_TURNOFF;
+    g_pw_press = -1;
+    g_pw_shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
     g_pw_alpha = 0;
     pw_paint();
     SetWindowPos(g_pw_wnd, HWND_TOPMOST, 0, 0, g_scr_w, g_scr_h, SWP_SHOWWINDOW);
@@ -443,16 +462,37 @@ static LRESULT CALLBACK pw_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         g_pw_press = -1;
         pw_paint();
         if (hit != was || hit < 0) return 0;
-        BOOL prev = g_pw_preview;
-        pw_close();
-        if (prev || hit == PW_BTN_CANCEL) return 0;
-        if (hit == PW_BTN_STANDBY) session_power(PW_STANDBY);
-        else if (hit == PW_BTN_TURNOFF) session_power(PW_SHUTDOWN);
-        else if (hit == PW_BTN_RESTART) session_power(PW_RESTART);
+        pw_exec_btn(hit);
         return 0;
     }
     case WM_KEYDOWN:
-        if (wp == VK_ESCAPE) pw_close();
+    case WM_SYSKEYDOWN:
+        if (wp == VK_SHIFT) {
+            if (!g_pw_shift) { g_pw_shift = TRUE; pw_paint(); }
+            return 0;
+        }
+        if (wp == VK_ESCAPE) { pw_close(); return 0; }
+        if (wp == VK_LEFT) {
+            g_pw_hot = (g_pw_hot <= 0) ? 3 : g_pw_hot - 1;
+            pw_paint(); return 0;
+        }
+        if (wp == VK_RIGHT || wp == VK_TAB) {
+            BOOL rev = (wp == VK_TAB && (GetKeyState(VK_SHIFT) & 0x8000));
+            g_pw_hot = rev ? ((g_pw_hot <= 0) ? 3 : g_pw_hot - 1) : ((g_pw_hot < 0 || g_pw_hot >= 3) ? 0 : g_pw_hot + 1);
+            pw_paint(); return 0;
+        }
+        if (wp == VK_RETURN || wp == VK_SPACE) {
+            if (g_pw_hot >= 0) pw_exec_btn(g_pw_hot);
+            return 0;
+        }
+        if (wp == 'S') { g_pw_shift = FALSE; pw_exec_btn(PW_BTN_STANDBY); return 0; }
+        if (wp == 'H') { g_pw_shift = TRUE; pw_exec_btn(PW_BTN_STANDBY); return 0; }
+        if (wp == 'U') { pw_exec_btn(PW_BTN_TURNOFF); return 0; }
+        if (wp == 'R') { pw_exec_btn(PW_BTN_RESTART); return 0; }
+        return 0;
+    case WM_KEYUP:
+    case WM_SYSKEYUP:
+        if (wp == VK_SHIFT && g_pw_shift) { g_pw_shift = FALSE; pw_paint(); }
         return 0;
     case WM_ACTIVATE:
         if (LOWORD(wp) == WA_INACTIVE && IsWindowVisible(h)) pw_close();

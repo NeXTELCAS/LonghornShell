@@ -6,10 +6,10 @@
  * Part of LonghornShell.exe; included by main.c.
  */
 
-enum { TILE_FEEDS, TILE_CONTACTS, TILE_CLOCK, TILE_SLIDES, TILE_SEARCH, TILE_MSG, TILE_TRAY, TILE_PERF, TILE_MEDIA, TILE_NOTES, TILE_COUNT };
-static const wchar_t *const TILE_ID[] = { L"feeds", L"contacts", L"clock", L"slideshow", L"search", L"messages", L"tray", L"perf", L"media", L"notes" };
-static const wchar_t *const TILE_NAME[] = { L"RSS Feeds", L"Contacts", L"Clock", L"Slide Show", L"Search", L"Notifications", L"Notification Area", L"Performance", L"Media Player", L"Notes" };
-static const int TILE_H[] = { 100, 37, 102, 113, 45, 36, 70, 72, 54, 68 };
+enum { TILE_FEEDS, TILE_CONTACTS, TILE_CLOCK, TILE_SLIDES, TILE_SEARCH, TILE_MSG, TILE_TRAY, TILE_PERF, TILE_MEDIA, TILE_NOTES, TILE_WEATHER, TILE_COUNT };
+static const wchar_t *const TILE_ID[] = { L"feeds", L"contacts", L"clock", L"slideshow", L"search", L"messages", L"tray", L"perf", L"media", L"notes", L"weather" };
+static const wchar_t *const TILE_NAME[] = { L"RSS Feeds", L"Contacts", L"Clock", L"Slide Show", L"Search", L"Notifications", L"Notification Area", L"Performance", L"Media Player", L"Notes", L"Weather" };
+static const int TILE_H[] = { 100, 37, 102, 113, 45, 36, 70, 72, 54, 68, 70 };
 
 static int g_order[TILE_COUNT], g_norder;
 
@@ -18,14 +18,21 @@ static int g_order[TILE_COUNT], g_norder;
 #define SBH_FEED    10   /* + 0, 1 */
 #define SBH_PIN     20
 #define SBH_CLOCK   30
-#define SBH_SLIDE   40
-#define SBH_SEARCH  50
+#define SBH_SLIDE      40
+#define SBH_SLIDE_PREV 41
+#define SBH_SLIDE_PLAY 42
+#define SBH_SLIDE_NEXT 43
+#define SBH_SEARCH     50
+#define WM_APP_WX_DONE  (WM_APP + 51)
+#define WM_APP_RSS_DONE (WM_APP + 52)
+#define T_AUTO_REF      49
 #define SBH_BUBBLE  60   /* + 0 (notifications), 1 (mail) */
 #define SBH_TRAY    70   /* + 0 browser, 1 show desktop */
 #define SBH_ICON    80   /* + TR_* (up to ~24 tray slots) */
 #define SBH_MEDIA   140  /* + 0 prev, 1 play/pause, 2 next */
 #define SBH_NOTES   150
 #define SBH_PERF    152
+#define SBH_WEATHER 154
 #define SBH_TILE    200  /* + tile: anywhere else on a tile */
 
 typedef struct { RECT r; int code; } HitBox;
@@ -60,15 +67,23 @@ static const wchar_t *const HEADLINES[][2] = {
 static int g_feed_at, g_feed_fade = 256; /* 0..256 opacity of the headlines */
 static BOOL g_feed_out;
 static wchar_t g_rss_title[16][160], g_rss_link[16][320];
-static volatile LONG g_rss_count, g_rss_busy;
+static volatile LONG g_rss_count, g_rss_busy, g_sb_closing;
+static CRITICAL_SECTION g_rss_cs;
+static BOOL g_rss_cs_init;
+static int g_wx_temp_c = 22, g_wx_code = 0;
+static BOOL g_wx_metric = TRUE;
+static wchar_t g_wx_city[64] = L"Redmond", g_wx_desc[64] = L"Partly Sunny";
+static volatile LONG g_wx_busy;
 static int g_cpu_pct, g_ram_pct;
 static ULONGLONG g_cpu_idle0, g_cpu_kern0, g_cpu_user0;
 static wchar_t g_media_title[128] = L"Windows Media Player";
 static DWORD g_media_tick;
 static wchar_t g_note_text[512];
 static HWND g_note_wnd, g_note_edit;
+static HBRUSH g_note_br;
 static Img g_slides[24];
 static int g_nslides, g_slide_at, g_slide_next = -1, g_slide_mix; /* mix 0..256 */
+static BOOL g_slide_paused;
 static DWORD g_slide_t0;
 static Img g_bubble1, g_bubble2, g_tray_img[6], g_img_contact;
 static wchar_t g_search_text[256];
@@ -161,7 +176,7 @@ static DWORD WINAPI rss_fetch_thread(LPVOID arg)
     uc.lpszHostName = host; uc.dwHostNameLength = 256;
     uc.lpszUrlPath = path; uc.dwUrlPathLength = 512;
     if (!WinHttpCrackUrl(url, 0, 0, &uc) || !host[0]) { free(url); InterlockedExchange(&g_rss_busy, 0); return 0; }
-    HINTERNET hS = WinHttpOpen(L"LonghornShell/0.1.5", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    HINTERNET hS = WinHttpOpen(L"LonghornShell/" LH_SHELL_VERSION, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (hS) {
         WinHttpSetTimeouts(hS, 4000, 4000, 4000, 4000);
         HINTERNET hC = WinHttpConnect(hS, host, uc.nPort, 0);
@@ -177,6 +192,7 @@ static DWORD WINAPI rss_fetch_thread(LPVOID arg)
                         DWORD got = 0;
                         while (used < cap && WinHttpReadData(hR, buf + used, (DWORD)(cap - used), &got) && got > 0) used += got;
                         buf[used] = 0;
+                        wchar_t local_t[16][160], local_l[16][320];
                         int cnt = 0;
                         const char *p = buf;
                         while (cnt < 16) {
@@ -204,15 +220,21 @@ static DWORD WINAPI rss_fetch_thread(LPVOID arg)
                                 }
                             }
                             if (wt[0]) {
-                                str_copy(g_rss_title[cnt], wt, 160);
-                                str_copy(g_rss_link[cnt], wl, 320);
+                                str_copy(local_t[cnt], wt, 160);
+                                str_copy(local_l[cnt], wl, 320);
                                 cnt++;
                             }
                             p = t2 + 8;
                         }
-                        if (cnt > 0) {
+                        if (cnt > 0 && !InterlockedCompareExchange(&g_sb_closing, 0, 0)) {
+                            if (g_rss_cs_init) EnterCriticalSection(&g_rss_cs);
+                            for (int i = 0; i < cnt; i++) {
+                                str_copy(g_rss_title[i], local_t[i], 160);
+                                str_copy(g_rss_link[i], local_l[i], 320);
+                            }
                             InterlockedExchange(&g_rss_count, cnt);
-                            if (g_sb) PostMessageW(g_sb, WM_TIMER, T_FEEDS + 100, 0);
+                            if (g_rss_cs_init) LeaveCriticalSection(&g_rss_cs);
+                            if (g_sb && !InterlockedCompareExchange(&g_sb_closing, 0, 0)) PostMessageW(g_sb, WM_APP_RSS_DONE, 0, 0);
                         }
                         free(buf);
                     }
@@ -242,10 +264,90 @@ static void rss_start_fetch(void)
     else { free(copy); InterlockedExchange(&g_rss_busy, 0); }
 }
 
+static int wx_classify(const wchar_t *desc)
+{
+    if (!desc || !*desc) return 0;
+    if (StrStrIW(desc, L"thunder") || StrStrIW(desc, L"storm")) return 4;
+    if (StrStrIW(desc, L"snow") || StrStrIW(desc, L"sleet") || StrStrIW(desc, L"blizzard")) return 3;
+    if (StrStrIW(desc, L"rain") || StrStrIW(desc, L"drizzle") || StrStrIW(desc, L"shower")) return 2;
+    if (StrStrIW(desc, L"cloud") || StrStrIW(desc, L"overcast") || StrStrIW(desc, L"mist") || StrStrIW(desc, L"fog")) return 1;
+    return 0;
+}
+
+static DWORD WINAPI wx_fetch_thread(LPVOID arg)
+{
+    wchar_t *city = (wchar_t *)arg;
+    if (!city) { InterlockedExchange(&g_wx_busy, 0); return 0; }
+    wchar_t esc[128] = L"", path[256] = L"";
+    DWORD n = 128;
+    if (UrlEscapeW(city, esc, &n, URL_ESCAPE_SEGMENT_ONLY | URL_ESCAPE_PERCENT) != S_OK) str_copy(esc, city, 128);
+    _snwprintf(path, 256, L"/%s?format=%%t|%%C&m", esc);
+    HINTERNET hS = WinHttpOpen(L"LonghornShell/" LH_SHELL_VERSION, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (hS) {
+        WinHttpSetTimeouts(hS, 4000, 4000, 4000, 4000);
+        HINTERNET hC = WinHttpConnect(hS, L"wttr.in", INTERNET_DEFAULT_HTTPS_PORT, 0);
+        if (hC) {
+            HINTERNET hR = WinHttpOpenRequest(hC, L"GET", path, NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+            if (hR) {
+                if (WinHttpSendRequest(hR, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+                    WinHttpReceiveResponse(hR, NULL)) {
+                    char buf[256] = "";
+                    DWORD got = 0, used = 0;
+                    while (used + 1 < sizeof(buf) && WinHttpReadData(hR, buf + used, (DWORD)(sizeof(buf) - 1 - used), &got) && got > 0) used += got;
+                    buf[used] = 0;
+                    char *bar = strchr(buf, '|');
+                    if (bar && used > 3 && !strstr(buf, "Unknown")) {
+                        *bar = 0;
+                        const char *tp = buf;
+                        while (*tp && *tp != '-' && (*tp < '0' || *tp > '9')) tp++;
+                        if (*tp) {
+                            int tc = atoi(tp);
+                            char *dp = bar + 1;
+                            while (*dp == ' ') dp++;
+                            size_t dl = strlen(dp);
+                            while (dl > 0 && (dp[dl - 1] == '\r' || dp[dl - 1] == '\n' || dp[dl - 1] == ' ')) dp[--dl] = 0;
+                            wchar_t wdesc[64] = L"";
+                            MultiByteToWideChar(CP_UTF8, 0, dp, -1, wdesc, 64);
+                            wdesc[63] = 0;
+                            if (tc >= -60 && tc <= 60 && wdesc[0] && !InterlockedCompareExchange(&g_sb_closing, 0, 0)) {
+                                if (g_rss_cs_init) EnterCriticalSection(&g_rss_cs);
+                                g_wx_temp_c = tc;
+                                str_copy(g_wx_desc, wdesc, 64);
+                                g_wx_code = wx_classify(wdesc);
+                                if (g_rss_cs_init) LeaveCriticalSection(&g_rss_cs);
+                                if (g_sb && !InterlockedCompareExchange(&g_sb_closing, 0, 0)) PostMessageW(g_sb, WM_APP_WX_DONE, 0, 0);
+                            }
+                        }
+                    }
+                }
+                WinHttpCloseHandle(hR);
+            }
+            WinHttpCloseHandle(hC);
+        }
+        WinHttpCloseHandle(hS);
+    }
+    free(city);
+    InterlockedExchange(&g_wx_busy, 0);
+    return 0;
+}
+
+static void wx_start_fetch(void)
+{
+    if (g_demo || g_shotdir[0]) return;
+    reg_str(L"WeatherCity", g_wx_city, 64, L"Redmond");
+    g_wx_metric = reg_dword(L"WeatherMetric", 1) != 0;
+    if (InterlockedCompareExchange(&g_wx_busy, 1, 0) != 0) return;
+    wchar_t *copy = _wcsdup(g_wx_city[0] ? g_wx_city : L"Redmond");
+    if (!copy) { InterlockedExchange(&g_wx_busy, 0); return; }
+    HANDLE th = CreateThread(NULL, 0, wx_fetch_thread, copy, 0, NULL);
+    if (th) CloseHandle(th);
+    else { free(copy); InterlockedExchange(&g_wx_busy, 0); }
+}
+
 static void tiles_load_order(void)
 {
     wchar_t s[256];
-    reg_str(L"SidebarTiles", s, 256, L"feeds,clock,perf,media,notes,slideshow,tray");
+    reg_str(L"SidebarTiles", s, 256, L"feeds,clock,weather,perf,media,notes,slideshow,tray");
     g_norder = 0;
     wchar_t *ctx = NULL;
     for (wchar_t *tok = wcstok(s, L",", &ctx); tok; tok = wcstok(NULL, L",", &ctx))
@@ -386,7 +488,14 @@ static void view_layout(View *v)
             break;
         }
         case TILE_CLOCK: hb_add(v, W / 2 - S(40), y + S(4), W / 2 + S(40), y + S(84), SBH_CLOCK); break;
-        case TILE_SLIDES: hb_add(v, 0, y, W, y + S(112), SBH_SLIDE); break;
+        case TILE_SLIDES: {
+            int bw = S(24), bh = S(18), by = y + S(90), bx = (W - S(78)) / 2;
+            hb_add(v, bx, by, bx + bw, by + bh, SBH_SLIDE_PREV);
+            hb_add(v, bx + S(27), by, bx + S(27) + bw, by + bh, SBH_SLIDE_PLAY);
+            hb_add(v, bx + S(54), by, bx + S(54) + bw, by + bh, SBH_SLIDE_NEXT);
+            hb_add(v, 0, y, W, y + S(112), SBH_SLIDE);
+            break;
+        }
         case TILE_SEARCH: hb_add(v, S(7), y + S(11), W - S(15), y + S(37), SBH_SEARCH); break;
         case TILE_MSG: {
             int r1 = W - S(12), x1 = r1 - S(16), x2 = x1 - S(9) - S(20);
@@ -412,6 +521,9 @@ static void view_layout(View *v)
             break;
         case TILE_NOTES:
             hb_add(v, S(8), y + S(6), W - S(8), y + S(62), SBH_NOTES);
+            break;
+        case TILE_WEATHER:
+            hb_add(v, S(6), y + S(4), W - S(6), y + S(66), SBH_WEATHER);
             break;
         }
         y += h;
@@ -480,6 +592,15 @@ static void paint_feeds(View *v, Canvas *c, int y)
 {
     HFONT f = font(11, FW_NORMAL), fu = font_u(11, FW_NORMAL);
     int rcnt = (int)InterlockedCompareExchange(&g_rss_count, 0, 0);
+    wchar_t heads[2][160] = { L"", L"" };
+    if (rcnt > 0) {
+        if (g_rss_cs_init) EnterCriticalSection(&g_rss_cs);
+        int c2 = (int)InterlockedCompareExchange(&g_rss_count, 0, 0);
+        if (c2 > 0) {
+            for (int i = 0; i < 2; i++) str_copy(heads[i], g_rss_title[(g_feed_at + i) % c2], 160);
+        }
+        if (g_rss_cs_init) LeaveCriticalSection(&g_rss_cs);
+    }
     for (int i = 0; i < 2; i++) {
         RECT r = view_box(v, SBH_FEED + i);
         BOOL hot = v->hot == SBH_FEED + i;
@@ -490,13 +611,39 @@ static void paint_feeds(View *v, Canvas *c, int y)
         RadialCtx rg = { bx - SF(1.35), by - SF(1.8), 0, SF(1.35), SF(1.8), SF(5.5), bs, 3 };
         fill_disc(c, bx, by, SF(5.5), (uint32_t)(op * 0x50 / 256) << 24);
         fill_disc_fn(c, bx, by, SF(4.5), pixc_radial, &rg);
-        const wchar_t *head = rcnt > 0 ? g_rss_title[(g_feed_at + i) % rcnt] : HEADLINES[(g_feed_at + i) % NHEAD][0];
+        const wchar_t *head = heads[i][0] ? heads[i] : HEADLINES[(g_feed_at + i) % NHEAD][0];
         TextFx fx = { 0, 0, 0, 0x80000000, 0, S(1), 0 };
         RECT tr = { r.left + S(17), r.top, r.right, r.bottom };
         uint32_t ink = ((uint32_t)(op > 255 ? 255 : op) << 24) | 0xFFFFFF;
         text_fx(c, hot ? fu : f, head, tr, DT_WORDBREAK | DT_END_ELLIPSIS, ink, &fx);
     }
     (void)y;
+}
+
+static void draw_weather_icon(Canvas *c, double cx, double cy, double r, int code)
+{
+    if (code == 0) {
+        /* Build 4074 glossy golden sun + soft cloud */
+        fill_disc(c, cx - r * .18, cy - r * .15, r * .68, 0x38FFCF48);
+        static const Stop sun[] = { { 0, 0xFFFFFAAD }, { 500, 0xFFFFC838 }, { 1000, 0xFFE68A00 } };
+        RadialCtx sg = { cx - r * .28, cy - r * .25, r * .05, r * .1, r * .1, r * .55, sun, 3 };
+        fill_disc_fn(c, cx - r * .18, cy - r * .15, r * .52, pixc_radial, &sg);
+    }
+    /* glossy cloud */
+    double clx = cx + (code == 0 ? r * .14 : 0), cly = cy + r * .18;
+    uint32_t c_bot = code >= 2 ? 0xFFA4B8CC : 0xFFD8E6F2;
+    uint32_t c_top = code >= 2 ? 0xFFDCE6F0 : 0xFFFFFFFF;
+    fill_disc(c, clx - r * .36, cly + r * .08, r * .30, c_bot);
+    fill_disc(c, clx + r * .32, cly + r * .10, r * .27, c_bot);
+    fill_disc(c, clx - r * .05, cly - r * .10, r * .36, c_top);
+    fill_rrect(c, (int)(clx - r * .38), (int)(cly + r * .04), (int)(r * .74), (int)(r * .34), r * .16, c_bot);
+    if (code == 2 || code == 4) {
+        for (int i = -1; i <= 1; i++)
+            draw_line(c, clx + i * r * .25, cly + r * .44, clx + i * r * .25 - r * .10, cly + r * .72, SF(1.6), 0xFF66C8FF, TRUE);
+    } else if (code == 3) {
+        for (int i = -1; i <= 1; i++)
+            fill_disc(c, clx + i * r * .24, cly + r * .58, SF(1.8), 0xFFEAF6FF);
+    }
 }
 
 static void draw_perf_dial(Canvas *c, double cx, double cy, double r, int pct, const wchar_t *label)
@@ -560,6 +707,19 @@ static void paint_tile(View *v, Canvas *c, int k)
             Img *a = &g_slides[g_slide_at % g_nslides];
             draw_img_at(c, a, 0, y, W, hh, 255);
             if (g_slide_next >= 0 && g_slide_mix > 0) draw_img_at(c, &g_slides[g_slide_next % g_nslides], 0, y, W, hh, g_slide_mix >= 256 ? 255 : g_slide_mix);
+            if (v->hot_tile == TILE_SLIDES && g_nslides > 1) {
+                int px = (W - S(84)) / 2, py = y + S(88), pw = S(84), ph = S(22);
+                fill_rrect(c, px, py, pw, ph, SF(10), 0xB00C1824);
+                stroke_rrect(c, px, py, pw, ph, SF(10), 0x70A8D4F5);
+                const wchar_t *glyphs[3] = { L"<", g_slide_paused ? L">" : L"||", L">" };
+                int codes[3] = { SBH_SLIDE_PREV, SBH_SLIDE_PLAY, SBH_SLIDE_NEXT };
+                for (int i = 0; i < 3; i++) {
+                    RECT br = view_box(v, codes[i]);
+                    int bw = br.right - br.left, bh = br.bottom - br.top;
+                    if (v->hot == codes[i]) fill_rrect(c, br.left, br.top, bw, bh, SF(8), 0x60A0D8FF);
+                    text_at(c, font(10, FW_BOLD), glyphs[i], br.left, br.top, bw, bh, DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFFFFFFFF);
+                }
+            }
         }
         break;
     }
@@ -628,6 +788,26 @@ static void paint_tile(View *v, Canvas *c, int k)
         const wchar_t *txt = g_note_text[0] ? g_note_text : tr(L"Click to write a note...");
         text_at(c, font(10.5, FW_NORMAL), txt, r.left + S(5), r.top + S(13), nw - S(10), nh - S(15),
                 DT_WORDBREAK | DT_END_ELLIPSIS, g_note_text[0] ? 0xFF3A3214 : 0xFF7B6F42);
+        break;
+    }
+    case TILE_WEATHER: {
+        int tc = 22, wc = 0;
+        wchar_t city[64] = L"Redmond", desc[64] = L"Partly Sunny";
+        if (g_rss_cs_init) EnterCriticalSection(&g_rss_cs);
+        tc = g_wx_temp_c; wc = g_wx_code;
+        str_copy(city, g_wx_city, 64);
+        str_copy(desc, g_wx_desc, 64);
+        if (g_rss_cs_init) LeaveCriticalSection(&g_rss_cs);
+        int disp = g_wx_metric ? tc : (tc * 9 / 5 + 32);
+        draw_weather_icon(c, S(30), y + SF(32), SF(20), wc);
+        wchar_t tbuf[24];
+        _snwprintf(tbuf, 24, L"%d°%s", disp, g_wx_metric ? L"C" : L"F");
+        RECT r1 = { S(56), y + S(8), W - S(6), y + S(32) };
+        text_fx(c, font(18, FW_BOLD), tbuf, r1, DT_SINGLELINE | DT_VCENTER, 0xFFFFFFFF, &fx);
+        RECT r2 = { S(56), y + S(31), W - S(6), y + S(47) };
+        text_fx(c, font(10.5, FW_NORMAL), desc, r2, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFFCFE8FF, &fx);
+        RECT r3 = { S(10), y + S(49), W - S(6), y + S(65) };
+        text_fx(c, font(10, FW_NORMAL), city, r3, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF9EC2DE, &fx);
         break;
     }
     }
@@ -785,16 +965,28 @@ static void fly_open(void)
     g_cal_month = st.wMonth - 1;
     g_cal_year = st.wYear;
     g_fly_hot = 0;
+    MONITORINFO mi = { sizeof(mi) };
+    RECT wa = { 0, 0, g_scr_w, g_scr_h };
+    if (!g_demo && GetMonitorInfoW(MonitorFromWindow(g_sidebar_on && g_sb ? g_sb : g_tb, MONITOR_DEFAULTTOPRIMARY), &mi)) wa = mi.rcWork;
+    int fw = S(515), fh = S(340);
     int top = g_sbv.y + S(4);
     for (int k = 0; k < g_sbv.n; k++)
         if (g_sbv.list[k] == TILE_CLOCK || g_sbv.list[k] == TILE_SLIDES) { top = g_sbv.y + g_sbv.ytile[k] - S(2); break; }
-    if (!g_sidebar_on) top = g_tb_y - S(340);
-    if (top + S(340) > g_scr_h) top = g_scr_h - S(340);
-    if (top < S(4)) top = S(4);
-    int x = max(0, g_scr_w - S(515));
+    if (!g_sidebar_on) top = g_tb_y - fh;
+    if (top + fh > wa.bottom) top = wa.bottom - fh;
+    if (top < wa.top + S(4)) top = wa.top + S(4);
+    int x;
+    if (g_sidebar_on) {
+        BOOL sb_left = (g_sbv.x + g_sbv.w / 2) < (wa.left + wa.right) / 2;
+        x = sb_left ? (g_sbv.x + g_sbv.w + S(4)) : (g_sbv.x - fw - S(4));
+    } else {
+        x = wa.right - fw - S(4);
+    }
+    if (x + fw > wa.right) x = wa.right - fw;
+    if (x < wa.left) x = wa.left;
     g_fly_x = x;
     g_fly_y = top;
-    SetWindowPos(g_fly, HWND_TOPMOST, x, top, S(515), S(340), SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    SetWindowPos(g_fly, HWND_TOPMOST, x, top, fw, fh, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     fly_paint();
     SetTimer(g_fly, T_CLOCK, 1000, NULL);
 }
@@ -892,6 +1084,18 @@ static void vol_write(void)
     IAudioEndpointVolume_Release(ev);
 }
 
+static void vol_paint(void);
+static void vol_step(int delta)
+{
+    if (!g_demo) vol_read();
+    g_vol_level += delta > 0 ? .04f : -.04f;
+    if (g_vol_level < 0.0f) g_vol_level = 0.0f;
+    if (g_vol_level > 1.0f) g_vol_level = 1.0f;
+    if (delta > 0 && g_vol_mute) g_vol_mute = FALSE;
+    if (!g_demo) vol_write();
+    if (g_vol && IsWindowVisible(g_vol)) vol_paint();
+}
+
 #define VOL_W 68
 #define VOL_H 150
 static void vol_paint(void)
@@ -904,7 +1108,7 @@ static void vol_paint(void)
     set_rect(c, 0, 0, W, H, 0xFFF3F3F3);
     frame_rect(c, 0, 0, W, H, 0xFF66696C);
     frame_rect(c, 1, 1, W - 2, H - 2, 0xFFFFFFFF);
-    text_at(c, font(12, FW_NORMAL), L"Volume", 0, S(6), W, S(16), DT_SINGLELINE | DT_CENTER, 0xFF00025C);
+    text_at(c, font(12, FW_NORMAL), tr(L"Volume"), 0, S(6), W, S(16), DT_SINGLELINE | DT_CENTER, 0xFF00025C);
     /* the track and the thumb */
     int tx = W / 2, ty0 = S(30), ty1 = S(112);
     fill_rect(c, tx - S(2), ty0, S(4), ty1 - ty0, 0xFFB9BDC3);
@@ -922,7 +1126,7 @@ static void vol_paint(void)
         draw_line(c, bx + SF(3), by + SF(6.5), bx + SF(5.5), by + SF(9.5), SF(1.8), 0xFF21A121, FALSE);
         draw_line(c, bx + SF(5.2), by + SF(9.5), bx + SF(10), by + SF(3.5), SF(1.8), 0xFF21A121, FALSE);
     }
-    text_at(c, font(12, FW_NORMAL), L"Mute", bx + S(18), by - S(2), W - bx - S(18), S(17), DT_SINGLELINE | DT_VCENTER, 0xFF00025C);
+    text_at(c, font(12, FW_NORMAL), tr(L"Mute"), bx + S(18), by - S(2), W - bx - S(18), S(17), DT_SINGLELINE | DT_VCENTER, 0xFF00025C);
     layered_update(g_vol, c, g_vol_x, g_vol_y, 255);
 }
 
@@ -931,10 +1135,16 @@ static void volume_popup(int x, int y)
     if (!g_vol) return;
     if (IsWindowVisible(g_vol)) { ShowWindow(g_vol, SW_HIDE); return; }
     if (!g_demo) vol_read();
+    MONITORINFO mi = { sizeof(mi) };
+    RECT wa = { 0, 0, g_scr_w, g_scr_h };
+    POINT pt = { x, y };
+    if (!g_demo && GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi)) wa = mi.rcWork;
     g_vol_x = x - S(VOL_W) / 2;
     g_vol_y = y - S(VOL_H) - S(6);
-    if (g_vol_x + S(VOL_W) > g_scr_w) g_vol_x = g_scr_w - S(VOL_W) - S(2);
-    if (g_vol_y < 0) g_vol_y = y + S(24);
+    if (g_vol_x + S(VOL_W) > wa.right - S(2)) g_vol_x = wa.right - S(VOL_W) - S(2);
+    if (g_vol_x < wa.left + S(2)) g_vol_x = wa.left + S(2);
+    if (g_vol_y < wa.top + S(2)) g_vol_y = y + S(24);
+    if (g_vol_y + S(VOL_H) > wa.bottom - S(2)) g_vol_y = wa.bottom - S(VOL_H) - S(2);
     SetWindowPos(g_vol, HWND_TOPMOST, g_vol_x, g_vol_y, S(VOL_W) + S(4), S(VOL_H) + S(4), SWP_SHOWWINDOW);
     vol_paint();
     force_foreground(g_vol);
@@ -1133,13 +1343,12 @@ static LRESULT CALLBACK note_edit_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 
 static LRESULT CALLBACK note_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
-    static HBRUSH br;
     switch (msg) {
     case WM_CTLCOLOREDIT:
-        if (!br) br = CreateSolidBrush(RGB(255, 248, 200));
+        if (!g_note_br) g_note_br = CreateSolidBrush(RGB(255, 248, 200));
         SetTextColor((HDC)wp, RGB(58, 50, 20));
         SetBkColor((HDC)wp, RGB(255, 248, 200));
-        return (LRESULT)br;
+        return (LRESULT)g_note_br;
     case WM_ACTIVATE:
         if (LOWORD(wp) == WA_INACTIVE) note_hide(TRUE);
         else if (g_note_edit) SetFocus(g_note_edit);
@@ -1185,12 +1394,17 @@ static void note_show(View *v)
         }
     }
     if (!g_note_wnd || !g_note_edit) return;
+    MONITORINFO mi = { sizeof(mi) };
+    RECT wa = { 0, 0, g_scr_w, g_scr_h };
+    if (!g_demo && GetMonitorInfoW(MonitorFromWindow(v->h ? v->h : g_sb, MONITOR_DEFAULTTONEAREST), &mi)) wa = mi.rcWork;
     RECT r = view_box(v, SBH_NOTES);
     int w = max(r.right - r.left, S(180)), h = max(r.bottom - r.top, S(110));
     int x = v->x + r.left;
-    if (x + w > g_scr_w - S(4)) x = g_scr_w - w - S(4);
+    if (x + w > wa.right - S(4)) x = wa.right - w - S(4);
+    if (x < wa.left + S(4)) x = wa.left + S(4);
     int y = v->y + r.top;
-    if (y + h > g_scr_h - S(40)) y = g_scr_h - h - S(40);
+    if (y + h > wa.bottom - S(4)) y = wa.bottom - h - S(4);
+    if (y < wa.top + S(4)) y = wa.top + S(4);
     SetWindowPos(g_note_wnd, HWND_TOPMOST, x, y, w, h, SWP_SHOWWINDOW);
     SendMessageW(g_note_edit, WM_SETFONT, (WPARAM)font(11, FW_NORMAL), TRUE);
     SetWindowPos(g_note_edit, NULL, S(4), S(4), w - S(8), h - S(8), SWP_NOZORDER);
@@ -1214,7 +1428,11 @@ static void note_show(View *v)
 #define SBM_SHOW     10
 #define SBM_PROPERTIES 11
 #define SBM_CONTROL 12
+#define SBM_WX_REF  13
+#define SBM_WX_UNIT 14
+#define SBM_WX_CITY 300
 
+static const wchar_t *const WX_CITIES[] = { L"Redmond", L"Seattle", L"Beijing", L"Shanghai", L"Shenzhen", L"Hong Kong", L"Taipei", L"Tokyo", L"London", L"New York" };
 static int g_menu_tile = -1;
 static void view_relayout(void);
 
@@ -1222,6 +1440,16 @@ static void sb_menu_cb(int id, MenuItem *it)
 {
     (void)it;
     int t = g_menu_tile;
+    if (id >= SBM_WX_CITY && id < SBM_WX_CITY + (int)ARRAYSIZE(WX_CITIES)) {
+        const wchar_t *c = WX_CITIES[id - SBM_WX_CITY];
+        reg_set_str(L"WeatherCity", c);
+        if (g_rss_cs_init) EnterCriticalSection(&g_rss_cs);
+        str_copy(g_wx_city, c, 64);
+        if (g_rss_cs_init) LeaveCriticalSection(&g_rss_cs);
+        tiles_repaint_kind(TILE_WEATHER);
+        wx_start_fetch();
+        return;
+    }
     if (id >= SBM_ADD && id < SBM_ADD + TILE_COUNT) {
         int tile = id - SBM_ADD, at = -1;
         for (int k = 0; k < g_norder; k++) if (g_order[k] == tile) at = k;
@@ -1244,6 +1472,8 @@ static void sb_menu_cb(int id, MenuItem *it)
     case SBM_SHOW: sidebar_set_open(TRUE); break;
     case SBM_CONTROL: open_control(); break;
     case SBM_PROPERTIES: lh_run(L"/properties sidebar"); break;
+    case SBM_WX_REF: wx_start_fetch(); tiles_repaint_kind(TILE_WEATHER); break;
+    case SBM_WX_UNIT: g_wx_metric = !g_wx_metric; reg_set_dword(L"WeatherMetric", g_wx_metric ? 1 : 0); tiles_repaint_kind(TILE_WEATHER); break;
     case SBM_REFRESH: {
         rss_start_fetch();
         int n = (int)InterlockedCompareExchange(&g_rss_count, 0, 0);
@@ -1304,7 +1534,19 @@ static void sb_menu(int x, int y, int tile)
         if (tile == TILE_CLOCK) menu_add(m, tr(L"Adjust Date/Time"), SBM_DATETIME, 0);
         if (tile == TILE_SLIDES) menu_add(m, tr(L"Open Pictures"), SBM_FOLDER, 0);
         if (tile == TILE_FEEDS) menu_add(m, tr(L"Refresh"), SBM_REFRESH, 0);
-        if (tile == TILE_CLOCK || tile == TILE_SLIDES || tile == TILE_FEEDS) menu_sep(m);
+        if (tile == TILE_WEATHER) {
+            menu_add(m, tr(L"Refresh Weather"), SBM_WX_REF, 0);
+            menu_add(m, tr(g_wx_metric ? L"Switch to °F" : L"Switch to °C"), SBM_WX_UNIT, 0);
+            MenuDef *csub = menu_new(MK_STATIC, FALSE);
+            MenuItem *ci = menu_add(m, tr(L"City"), 0, 0);
+            if (ci && csub) {
+                ci->sub = csub;
+                for (int i = 0; i < (int)ARRAYSIZE(WX_CITIES); i++)
+                    menu_add(csub, WX_CITIES[i], SBM_WX_CITY + i, !_wcsicmp(g_wx_city, WX_CITIES[i]) ? MI_CHECK : 0);
+                csub->minw = 120;
+            }
+        }
+        if (tile == TILE_CLOCK || tile == TILE_SLIDES || tile == TILE_FEEDS || tile == TILE_WEATHER) menu_sep(m);
         int at = -1;
         for (int k = 0; k < g_norder; k++) if (g_order[k] == tile) at = k;
         menu_add(m, tr(L"Remove Tile"), SBM_REMOVE, 0);
@@ -1327,11 +1569,14 @@ static void view_click(View *v, int code)
         break;
     }
     case SBH_FEED: case SBH_FEED + 1: {
-        int rcnt = (int)InterlockedCompareExchange(&g_rss_count, 0, 0);
-        if (rcnt > 0) {
-            int idx = (g_feed_at + code - SBH_FEED) % rcnt;
-            if (g_rss_link[idx][0]) { launch(g_rss_link[idx], NULL); break; }
+        wchar_t link[320] = L"";
+        if (InterlockedCompareExchange(&g_rss_count, 0, 0) > 0) {
+            if (g_rss_cs_init) EnterCriticalSection(&g_rss_cs);
+            int rcnt = (int)InterlockedCompareExchange(&g_rss_count, 0, 0);
+            if (rcnt > 0) str_copy(link, g_rss_link[(g_feed_at + code - SBH_FEED) % rcnt], 320);
+            if (g_rss_cs_init) LeaveCriticalSection(&g_rss_cs);
         }
+        if (link[0]) { launch(link, NULL); break; }
         const wchar_t *head = HEADLINES[(g_feed_at + code - SBH_FEED) % NHEAD][0];
         wchar_t esc[300], url[400];
         DWORD n = 300;
@@ -1348,12 +1593,32 @@ static void view_click(View *v, int code)
         if (!g_demo && AssocQueryStringW(0, ASSOCSTR_EXECUTABLE, L"http", L"open", exe, &n) == S_OK && file_exists(exe) && launch(exe, NULL)) break;
         launch_any(t, 2); break; }
     case SBH_TRAY + 1: show_desktop(); break;
+    case SBH_SLIDE_PREV: case SBH_SLIDE_NEXT: {
+        if (g_nslides > 1) {
+            int step = (code == SBH_SLIDE_PREV) ? -1 : 1;
+            g_slide_next = (g_slide_at + step + g_nslides) % g_nslides;
+            g_slide_mix = 0;
+            g_slide_t0 = GetTickCount();
+            if (g_sb) SetTimer(g_sb, T_ANIM, 30, NULL);
+            tiles_repaint_kind(TILE_SLIDES);
+        }
+        break;
+    }
+    case SBH_SLIDE_PLAY:
+        g_slide_paused = !g_slide_paused;
+        tiles_repaint_kind(TILE_SLIDES);
+        break;
     case SBH_PERF: launch(L"taskmgr.exe", NULL); break;
+    case SBH_WEATHER: wx_start_fetch(); tiles_repaint_kind(TILE_WEATHER); break;
     case SBH_MEDIA: case SBH_MEDIA + 1: case SBH_MEDIA + 2: {
-        static const BYTE MVK[3] = { VK_MEDIA_PREV_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_NEXT_TRACK };
-        BYTE vk = MVK[code - SBH_MEDIA];
-        keybd_event(vk, 0, 0, 0);
-        keybd_event(vk, 0, KEYEVENTF_KEYUP, 0);
+        if (!g_demo) {
+            static const WORD MVK[3] = { VK_MEDIA_PREV_TRACK, VK_MEDIA_PLAY_PAUSE, VK_MEDIA_NEXT_TRACK };
+            INPUT in[2];
+            memset(in, 0, sizeof(in));
+            in[0].type = INPUT_KEYBOARD; in[0].ki.wVk = MVK[code - SBH_MEDIA];
+            in[1].type = INPUT_KEYBOARD; in[1].ki.wVk = MVK[code - SBH_MEDIA]; in[1].ki.dwFlags = KEYEVENTF_KEYUP;
+            SendInput(2, in, sizeof(INPUT));
+        }
         g_media_tick = 0;
         media_scan();
         tiles_repaint_kind(TILE_MEDIA);
@@ -1382,8 +1647,14 @@ static const wchar_t *view_tip(int code)
     static wchar_t buf[300];
     switch (code) {
     case SBH_FEED: case SBH_FEED + 1: {
-        int rcnt = (int)InterlockedCompareExchange(&g_rss_count, 0, 0);
-        if (rcnt > 0) return g_rss_title[(g_feed_at + code - SBH_FEED) % rcnt];
+        if (InterlockedCompareExchange(&g_rss_count, 0, 0) > 0) {
+            buf[0] = 0;
+            if (g_rss_cs_init) EnterCriticalSection(&g_rss_cs);
+            int rcnt = (int)InterlockedCompareExchange(&g_rss_count, 0, 0);
+            if (rcnt > 0) str_copy(buf, g_rss_title[(g_feed_at + code - SBH_FEED) % rcnt], 300);
+            if (g_rss_cs_init) LeaveCriticalSection(&g_rss_cs);
+            if (buf[0]) return buf;
+        }
         return HEADLINES[(g_feed_at + code - SBH_FEED) % NHEAD][1];
     }
     case SBH_CLOCK: {
@@ -1392,6 +1663,9 @@ static const wchar_t *view_tip(int code)
         GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_LONGDATE, &st, NULL, buf, 300, NULL);
         return buf;
     }
+    case SBH_SLIDE_PREV: return tr(L"Previous Slide");
+    case SBH_SLIDE_PLAY: return tr(g_slide_paused ? L"Resume Slide Show" : L"Pause Slide Show");
+    case SBH_SLIDE_NEXT: return tr(L"Next Slide");
     case SBH_BUBBLE: return tr(L"Notifications\nClick to see your Windows notifications.");
     case SBH_BUBBLE + 1: return tr(L"E-mail\nClick to open your mail.");
     case SBH_TRAY: return tr(L"Launch Internet Browser");
@@ -1399,6 +1673,16 @@ static const wchar_t *view_tip(int code)
     case SBH_PERF:
         _snwprintf(buf, 300, L"CPU: %d%% | RAM: %d%%\n%s", g_cpu_pct, g_ram_pct, tr(L"Click to open Task Manager"));
         return buf;
+    case SBH_WEATHER: {
+        int tc = 22;
+        wchar_t city[64] = L"Redmond", desc[64] = L"Partly Sunny";
+        if (g_rss_cs_init) EnterCriticalSection(&g_rss_cs);
+        tc = g_wx_temp_c; str_copy(city, g_wx_city, 64); str_copy(desc, g_wx_desc, 64);
+        if (g_rss_cs_init) LeaveCriticalSection(&g_rss_cs);
+        int disp = g_wx_metric ? tc : (tc * 9 / 5 + 32);
+        _snwprintf(buf, 300, L"%s: %d°%s (%s)\n%s", city, disp, g_wx_metric ? L"C" : L"F", desc, tr(L"Click to refresh, right-click for city/unit"));
+        return buf;
+    }
     case SBH_MEDIA: return tr(L"Previous Track");
     case SBH_MEDIA + 1: return tr(L"Play / Pause");
     case SBH_MEDIA + 2: return tr(L"Next Track");
@@ -1469,6 +1753,9 @@ static LRESULT view_proc(View *v, BOOL popup, HWND h, UINT msg, WPARAM wp, LPARA
         view_dblclick(v, hit);
         return 0;
     }
+    case WM_MOUSEWHEEL:
+        if (v->hot == SBH_ICON + TR_VOL) { vol_step(GET_WHEEL_DELTA_WPARAM(wp)); return 0; }
+        break;
     case WM_RBUTTONUP: {
         int tile;
         int hit = view_hit(v, (short)LOWORD(lp), (short)HIWORD(lp), &tile);
@@ -1490,8 +1777,24 @@ static LRESULT CALLBACK sb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if (wp == ABN_POSCHANGED && g_tb) SetTimer(g_tb, T_ANIM, 150, NULL);   /* see the taskbar's WM_APPBAR */
         return 0;
     }
+    if (msg == WM_APP_WX_DONE) {
+        tiles_repaint_kind(TILE_WEATHER);
+        return 0;
+    }
+    if (msg == WM_APP_RSS_DONE) {
+        g_feed_fade = 256;
+        tiles_repaint_kind(TILE_FEEDS);
+        return 0;
+    }
+    if (msg == WM_TIMER && wp == T_AUTO_REF) {
+        wx_start_fetch();
+        rss_start_fetch();
+        return 0;
+    }
     if (msg == WM_TIMER && wp == T_CLOCK) {
         /* the clock, the headlines, performance dials and media title */
+        static BOOL auto_ref_init = FALSE;
+        if (!auto_ref_init) { auto_ref_init = TRUE; SetTimer(h, T_AUTO_REF, 30 * 60 * 1000, NULL); }
         SYSTEMTIME st;
         GetLocalTime(&st);
         static int last_sec = -1;
@@ -1526,7 +1829,7 @@ static LRESULT CALLBACK sb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     }
     if (msg == WM_TIMER && wp == T_SLIDE) {
-        if (g_nslides > 1) { g_slide_next = (g_slide_at + 1) % g_nslides; g_slide_mix = 0; g_slide_t0 = GetTickCount(); SetTimer(h, T_ANIM, 30, NULL); }
+        if (!g_slide_paused && g_nslides > 1) { g_slide_next = (g_slide_at + 1) % g_nslides; g_slide_mix = 0; g_slide_t0 = GetTickCount(); SetTimer(h, T_ANIM, 30, NULL); }
         return 0;
     }
     if (msg == WM_TIMER && wp == T_FEEDS + 200) {
@@ -1648,10 +1951,12 @@ static void reload_slides(void)
 
 static void tiles_init(void)
 {
+    if (!g_rss_cs_init) { InitializeCriticalSection(&g_rss_cs); g_rss_cs_init = TRUE; }
     tiles_load_order();
     perf_sample();
     reg_str(L"SidebarNote", g_note_text, 512, L"");
     rss_start_fetch();
+    wx_start_fetch();
     img_load(L"bubble1", &g_bubble1);
     img_load(L"bubble2", &g_bubble2);
     static const wchar_t *const TRAY[] = { L"t-ie", L"t-showdesk", L"t-net", L"t-vol", L"t-security", NULL };
@@ -1659,6 +1964,17 @@ static void tiles_init(void)
     for (int k = 0; k < 9; k++) img_load(CELL_ICON[k], &g_cell_img[k]);
     reload_slides();
     g_feed_at = (int)(GetTickCount() / 7000 % 4) * 2;
+}
+
+static void sidebar_destroy(void)
+{
+    InterlockedExchange(&g_sb_closing, 1);
+    if (g_note_wnd && IsWindow(g_note_wnd)) { DestroyWindow(g_note_wnd); g_note_wnd = NULL; g_note_edit = NULL; }
+    if (g_note_br) { DeleteObject(g_note_br); g_note_br = NULL; }
+    if (g_rss_cs_init && !InterlockedCompareExchange(&g_rss_busy, 0, 0) && !InterlockedCompareExchange(&g_wx_busy, 0, 0)) {
+        DeleteCriticalSection(&g_rss_cs);
+        g_rss_cs_init = FALSE;
+    }
 }
 
 static void sidebar_set_open(BOOL on)

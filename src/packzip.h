@@ -6,10 +6,10 @@ extern void jade_hash(const BYTE *,size_t,BYTE *);
 #define PACK_LIMIT (128u*1024*1024)
 static unsigned z16(const BYTE *p) { return p[0] | ((unsigned)p[1]<<8); }
 static unsigned z32(const BYTE *p) { return z16(p) | (z16(p+2)<<16); }
-static const wchar_t *const pack_dirs[]={L"wallpapers",L"sidebar",L"icons",L"sounds",L"calendar"};
+static const wchar_t *const pack_dirs[]={L"wallpapers",L"sidebar",L"icons",L"sounds",L"calendar",L"cursors"};
 
 typedef struct {
-    wchar_t root[MAX_PATH], files[128][MAX_PATH];
+    wchar_t root[MAX_PATH], files[160][MAX_PATH];
     int n;
 } PackStage;
 
@@ -87,7 +87,13 @@ static int zip_media(wchar_t *name,int *count,wchar_t *dest)
         const wchar_t *suffix=!_wcsicmp(ext,L".png")?L"png":
             (!_wcsicmp(ext,L".jpg") || !_wcsicmp(ext,L".jpeg"))?L"jpg":NULL;
         if (!suffix) return -1;
-        _snwprintf(dest,64,L"%03d.%s",++count[kind],suffix);
+        const wchar_t *tag=L"";
+        if (kind==0) {
+            if (StrStrIW(leaf,L"aurora-4074") || StrStrIW(leaf,L"aurora-lht")) tag=L"-aurora-lht";
+            else if (StrStrIW(leaf,L"aurora") || StrStrIW(leaf,L"logon")) tag=L"-aurora";
+            else if (StrStrIW(leaf,L"4074")) tag=L"-4074";
+        }
+        _snwprintf(dest,64,L"%03d%s.%s",++count[kind],tag,suffix);
         return kind;
     }
     if (kind==4) {
@@ -115,6 +121,13 @@ static int zip_media(wchar_t *name,int *count,wchar_t *dest)
         for (size_t i=0;i<ARRAYSIZE(pack_sound);i++) {
             _snwprintf(dest,64,L"%s.wav",pack_sound[i]);
             if (!_wcsicmp(dest,leaf)) return kind;
+        }
+    } else if (kind==5) {
+        for (size_t i=0;i<ARRAYSIZE(pack_cursor);i++) {
+            if (!_wcsicmp(pack_cursor[i].file,leaf)) {
+                wcsncpy(dest,pack_cursor[i].file,63); dest[63]=0;
+                return kind;
+            }
         }
     }
     return -1;
@@ -191,7 +204,7 @@ static BOOL pack_archive(ResourcePack *dst,const wchar_t *path,PackStage *tmp)
     BOOL ok=data && ReadFile(f,data,len.LowPart,&got,NULL) && got==len.LowPart;
     CloseHandle(f);
     if (ok) ok=stage_unpack(tmp,data,got) && pack_scan(dst,tmp->root,TRUE) &&
-        dst->nw+dst->ns+dst->nc+dst->ni+dst->na==tmp->n;
+        dst->nw+dst->ns+dst->nc+dst->ni+dst->na+dst->ncur==tmp->n;
     free(data);
     return ok;
 }

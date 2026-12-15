@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build Theme-Longhorn-4074-v0.1.2.zip with authentic Longhorn 4074 slides & Jan-Dec calendar photos."""
+"""Build Theme-Longhorn-4074-v0.1.3.zip with authentic Longhorn 4074 slides, Jan-Dec calendar photos, and Aero cursors."""
 import hashlib
 import shutil
 import subprocess
@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PROJECT = ROOT.parent
 ASSETS = PROJECT / "assets"
 OLD_ZIP = PROJECT / "output" / "LonghornShell-v0.1.2" / "Theme-Longhorn-4074-v0.1.1.zip"
-OUT_ZIP = ROOT / "dist" / "Theme-Longhorn-4074-v0.1.2.zip"
+OUT_ZIP = ROOT / "dist" / "Theme-Longhorn-4074-v0.1.3.zip"
 TMP_SLIDES = ROOT / "build" / "slides_4074"
 
 # 15 authentic Longhorn 4074/40xx wallpapers replacing the 15 Vista sample pictures in slide06..20
@@ -32,17 +32,33 @@ SLIDE_SOURCES = [
     "lh-4093.jpg",
 ]
 
-README_TEXT = """Longhorn 4074 Resource Pack (v0.1.2)
+CURSOR_FILES = [
+    "arrow.cur",
+    "working.ani",
+    "busy.ani",
+    "link.cur",
+    "help.cur",
+    "move.cur",
+    "ew.cur",
+    "ns.cur",
+    "nesw.cur",
+    "nwse.cur",
+    "pen.cur",
+    "unavail.cur",
+    "up.cur",
+]
+
+README_TEXT = """Longhorn 4074 Resource Pack (v0.1.3)
 ====================================
 
-Contents (73 media files):
+Contents (86 media files):
 - wallpapers/ : 24 Windows Longhorn 4074 / 40xx wallpapers
 - sidebar/    : 20 authentic Longhorn 4074 / 40xx Sidebar slide show pictures
-                (v0.1.2 replaces the 15 Windows Vista sample pictures from v0.1.1)
 - calendar/   : 12 authentic Longhorn 4074 January-December monthly calendar photos
                 (month-01.png through month-12.png)
 - icons/      : 12 Longhorn 4074 shell icons
 - sounds/     : 5 Longhorn 4074 WAV sound effects
+- cursors/    : 13 authentic Longhorn 4074 Aero mouse cursors (.cur / .ani)
 
 For study and research only. Rights belong to Microsoft and other owners.
 Redistribution permission is unverified.
@@ -98,6 +114,13 @@ def main() -> None:
             raise FileNotFoundError(src)
         media[f"calendar/month-{m:02d}.png"] = src.read_bytes()
 
+    # 4. Include authentic Longhorn 4074 Aero cursors
+    for cur_name in CURSOR_FILES:
+        src = ASSETS / "cursors" / cur_name
+        if not src.exists():
+            raise FileNotFoundError(src)
+        media[f"cursors/{cur_name}"] = src.read_bytes()
+
     # Build SHA256SUMS.txt inside zip
     sums_lines = []
     for rel in sorted(media.keys()):
@@ -132,6 +155,7 @@ def main() -> None:
     print(f"MEDIA_COUNT    = {len(media)}")
     print(f"original_sha   = \"{orig_sha}\"")
     print(f"media_sha      = \"{media_sha}\"")
+    print("Wallpapers:", [k for k in sorted(media.keys()) if k.startswith("wallpapers/")][:5])
 
 
 if __name__ == "__main__":

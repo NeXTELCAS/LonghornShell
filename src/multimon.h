@@ -114,13 +114,31 @@ static int sec_tb_index(HWND h)
     return -1;
 }
 
+static int ms_px(const MonInfo *m, double v) { return max(1, (int)(v * (m->dpi ? m->dpi : 96u) / 96.0 + 0.5)); }
+
+static int sec_tb_hit_task(const MonInfo *m, int mx, int *out_slot)
+{
+    int W = m->rc.right - m->rc.left;
+    int x = ms_px(m, 10), bw = ms_px(m, 150), gap = ms_px(m, 4), max_x = W - ms_px(m, 82);
+    int shown = 0;
+    for (int i = 0; i < g_ntasks && x + ms_px(m, 60) < max_x; i++) {
+        if (!g_tasks[i].h || MonitorFromWindow(g_tasks[i].h, MONITOR_DEFAULTTONEAREST) != m->hmon) continue;
+        int w = min(bw, max_x - x);
+        if (mx >= x && mx < x + w) { if (out_slot) *out_slot = shown; return i; }
+        x += w + gap;
+        shown++;
+    }
+    if (out_slot) *out_slot = -1;
+    return -1;
+}
+
 static void sec_tb_paint(int idx)
 {
     if (idx < 0 || idx >= g_nmons) return;
     MonInfo *m = &g_mons[idx];
     if (!m->sec_tb || !IsWindowVisible(m->sec_tb)) return;
     int W = m->rc.right - m->rc.left;
-    int H = max(24, (int)(30.0 * m->dpi / 96.0 + 0.5));
+    int H = max(24, ms_px(m, 30));
     if (W <= 0 || H <= 0) return;
     if (!canvas_make(&m->cv, W, H)) return;
     Canvas *c = &m->cv;
@@ -132,23 +150,26 @@ static void sec_tb_paint(int idx)
     }
 
     /* List tasks whose monitor matches this secondary display */
-    int x = S(10), bw = S(150), gap = S(4), max_x = W - S(82);
+    int x = ms_px(m, 10), bw = ms_px(m, 150), gap = ms_px(m, 4), max_x = W - ms_px(m, 82);
+    int pad3 = ms_px(m, 3), pad5 = ms_px(m, 5), pad6 = ms_px(m, 6), pad24 = ms_px(m, 24), isz = ms_px(m, 16);
+    double r = 3.0 * m->dpi / 96.0;
     int shown = 0;
-    for (int i = 0; i < g_ntasks && x + S(60) < max_x; i++) {
+    HFONT mf = font_px(g_ui_font, ms_px(m, 11), FW_NORMAL, FALSE);
+    for (int i = 0; i < g_ntasks && x + ms_px(m, 60) < max_x; i++) {
         if (!g_tasks[i].h || MonitorFromWindow(g_tasks[i].h, MONITOR_DEFAULTTONEAREST) != m->hmon) continue;
         int w = min(bw, max_x - x);
         BOOL act = (g_tasks[i].h == g_active);
         BOOL hot = (m->hot == shown);
         static const Stop nb[] = { { 0, 0x6BFFFFFF }, { 480, 0x33FFFFFF }, { 520, 0x1AFFFFFF }, { 1000, 0x38FFFFFF } };
         static const Stop hb[] = { { 0, 0x94FFFFFF }, { 480, 0x52FFFFFF }, { 520, 0x33FFFFFF }, { 1000, 0x52FFFFFF } };
-        fill_rrect(c, x, S(3), w, H - S(6), SF(3), act ? 0x4D78966E : (hot ? 0x4D96BE8C : 0x4096AA8C));
-        fill_rrect_vgrad(c, x, S(3), w, H - S(6), SF(3), hot ? hb : nb, 4);
-        stroke_rrect(c, x, S(3), w, H - S(6), SF(3), 0xB3FFFFFF);
+        fill_rrect(c, x, pad3, w, H - pad3 * 2, r, act ? 0x4D78966E : (hot ? 0x4D96BE8C : 0x4096AA8C));
+        fill_rrect_vgrad(c, x, pad3, w, H - pad3 * 2, r, hot ? hb : nb, 4);
+        stroke_rrect(c, x, pad3, w, H - pad3 * 2, r, 0xB3FFFFFF);
         task_icon(&g_tasks[i]);
-        if (g_tasks[i].icon.px) draw_img_at(c, &g_tasks[i].icon, x + S(5), (H - S(16)) / 2, S(16), S(16), 255);
+        if (g_tasks[i].icon.px) draw_img_at(c, &g_tasks[i].icon, x + pad5, (H - isz) / 2, isz, isz, 255);
         TextFx fx = { 0xE6000000, 1, 20, 0xFF000000, 0, 1, 0 };
-        RECT tr = { x + S(24), S(3), x + w - S(6), H - S(3) };
-        text_fx(c, font(11, FW_NORMAL), g_tasks[i].title, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFFFFFFFF, &fx);
+        RECT tr = { x + pad24, pad3, x + w - pad6, H - pad3 };
+        text_fx(c, mf, g_tasks[i].title, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFFFFFFFF, &fx);
         x += w + gap;
         shown++;
     }
@@ -158,9 +179,10 @@ static void sec_tb_paint(int idx)
     GetLocalTime(&st);
     wchar_t tm[32];
     GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &st, NULL, tm, 32);
-    fill_rect(c, W - S(74), 1, S(74), H - 1, 0x60051025);
-    fill_rect(c, W - S(74), S(3), 1, H - S(6), 0x66FFFFFF);
-    text_at(c, font(11, FW_NORMAL), tm, W - S(72), 0, S(70), H, DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFFFFFFFF);
+    int cw = ms_px(m, 74);
+    fill_rect(c, W - cw, 1, cw, H - 1, 0x60051025);
+    fill_rect(c, W - cw, pad3, 1, H - pad3 * 2, 0x66FFFFFF);
+    text_at(c, mf, tm, W - cw + ms_px(m, 2), 0, cw - ms_px(m, 4), H, DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFFFFFFFF);
 
     layered_update(m->sec_tb, c, m->rc.left, m->rc.bottom - H, 255);
 }
@@ -210,15 +232,37 @@ static LRESULT CALLBACK sec_tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     MonInfo *m = &g_mons[idx];
     switch (msg) {
     case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+    case WM_DPICHANGED:
+        if (HIWORD(wp) >= 96) { m->dpi = HIWORD(wp); sec_tb_paint(idx); }
+        return 0;
+    case WM_MOUSEMOVE: {
+        TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, h, 0 };
+        TrackMouseEvent(&tme);
+        int slot = -1;
+        sec_tb_hit_task(m, (short)LOWORD(lp), &slot);
+        if (slot != m->hot) { m->hot = slot; sec_tb_paint(idx); }
+        return 0;
+    }
+    case WM_MOUSELEAVE:
+        if (m->hot != -1) { m->hot = -1; sec_tb_paint(idx); }
+        return 0;
     case WM_LBUTTONUP: {
-        int mx = (short)LOWORD(lp);
-        int x = S(10), bw = S(150), gap = S(4), max_x = (m->rc.right - m->rc.left) - S(82);
-        for (int i = 0; i < g_ntasks && x + S(60) < max_x; i++) {
-            if (!g_tasks[i].h || MonitorFromWindow(g_tasks[i].h, MONITOR_DEFAULTTONEAREST) != m->hmon) continue;
-            int w = min(bw, max_x - x);
-            if (mx >= x && mx < x + w) { task_click(i); sec_tb_paint(idx); return 0; }
-            x += w + gap;
-        }
+        int ti = sec_tb_hit_task(m, (short)LOWORD(lp), NULL);
+        if (ti >= 0) { task_click(ti); sec_tb_paint(idx); }
+        return 0;
+    }
+    case WM_MBUTTONUP: {
+        int ti = sec_tb_hit_task(m, (short)LOWORD(lp), NULL);
+        if (ti >= 0 && g_tasks[ti].h && IsWindow(g_tasks[ti].h))
+            PostMessageW(g_tasks[ti].h, WM_CLOSE, 0, 0);
+        return 0;
+    }
+    case WM_RBUTTONUP: {
+        int ti = sec_tb_hit_task(m, (short)LOWORD(lp), NULL);
+        POINT pt = { (short)LOWORD(lp), (short)HIWORD(lp) };
+        ClientToScreen(h, &pt);
+        menu_close_all();
+        if (ti >= 0) task_menu(ti, pt.x, pt.y);
         return 0;
     }
     }

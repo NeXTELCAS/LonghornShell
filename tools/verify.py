@@ -6,7 +6,7 @@ import struct
 
 
 DIST = Path(__file__).resolve().parent.parent / 'dist'
-VERSION = '0.1.5a'
+VERSION = '0.1.6'
 
 
 def check(arch, machine, app):
@@ -18,9 +18,9 @@ def check(arch, machine, app):
     if struct.unpack_from('<H', data, pe+4)[0] != machine or struct.unpack_from('<H', data, pe+92)[0] != 2:
         raise ValueError(f'Unexpected CPU or subsystem: {path}')
     vi = data.index(struct.pack('<I', 0xfeef04bd))
-    if struct.unpack_from('<4I', data, vi+8) != (1, 327680+4074)*2:
+    if struct.unpack_from('<4I', data, vi+8) != (1, 393216+4074)*2:
         raise ValueError(f'Unexpected numeric version in {path}')
-    fields = ['0.1.5.4074', '0.1.5a', 'NeXTELCAS', 'ResourceFolder', app+'.exe', '/start']
+    fields = ['0.1.6.4074', '0.1.6', 'NeXTELCAS', 'ResourceFolder', app+'.exe', '/start']
     fields += ['SettingsGlass', 'Exit Longhorn Shell', 'Find a setting', '查找设置', 'Apache-2.0.md',
                'Import ZIP...', 'Use Jade', 'Link folder...', 'Start Longhorn', 'Restore Windows', '启动 Longhorn', 'TaskGrouping', 'KeepPins', 'AutoUpdate', 'ThemePath%d',
                '/NeXTELCAS/LonghornShell/releases/download/v%ls/%ls', '/oldexe=']
@@ -47,8 +47,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--write', action='store_true', help='generate checksums after a build')
     args = parser.parse_args()
-    sums = '# LonghornShell 0.1.5a\n' + executable_hash('x64', 0x8664) + executable_hash('arm64', 0xaa64)
-    for extra in ('Theme-Jade-v0.1.1.zip', 'Theme-Longhorn-4074-v0.1.2.zip', 'LonghornLogonUI-x64.exe', 'LonghornLogonUI-arm64.exe', 'LonghornCredProvider-x64.dll', 'LonghornCredProvider-arm64.dll'):
+    sums = '# LonghornShell 0.1.6\n' + executable_hash('x64', 0x8664) + executable_hash('arm64', 0xaa64)
+    for extra in ('Theme-Jade-v0.1.1.zip', 'Theme-Longhorn-4074-v0.1.3.zip', 'LonghornLogonUI-x64.exe', 'LonghornLogonUI-arm64.exe', 'LonghornCredProvider-x64.dll', 'LonghornCredProvider-arm64.dll'):
         p = DIST / extra
         if p.exists():
             sums += f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n'

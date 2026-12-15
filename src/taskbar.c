@@ -598,6 +598,7 @@ static void reload_slides(void);
 static void sidebar_set_open(BOOL on);
 static void tiles_pop(int cell);
 static void volume_popup(int x, int y);
+static void vol_step(int delta);
 static void net_open(void);
 
 static void maxmode_check(void)
@@ -737,7 +738,7 @@ static void tb_menu_cb(int id, MenuItem *it)
         reg_set_dword(L"JadeFrames", cfg.frames);
         if (cfg.frames) EnumWindows(tint_enum, 0); else frames_untint_all();
         break;
-    case TBM_WINKEY: cfg.winkey = !cfg.winkey; reg_set_dword(L"WindowsKeyOpensLonghornStart", cfg.winkey); break;
+    case TBM_WINKEY: cfg.winkey = !cfg.winkey; reg_set_dword(L"WindowsKeyOpensLonghornStart", cfg.winkey); cfg_load(); break;
     case TBM_SOUNDS: cfg.sounds = !cfg.sounds; reg_set_dword(L"Sounds", cfg.sounds); break;
     case TBM_WATERMARK: cfg.watermark = !cfg.watermark; reg_set_dword(L"Watermark", cfg.watermark); watermark_update(); break;
     case TBM_WINSTART: {
@@ -1030,6 +1031,27 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         else if (hit >= HIT_TASK) { menu_close_all(); sm_close(); task_click(hit - HIT_TASK); }
         return 0;
     }
+    case WM_MBUTTONUP: {
+        tip_hide();
+        thumb_close();
+        int hit = taskbar_hit((short)LOWORD(lp), (short)HIWORD(lp));
+        if (hit >= HIT_TASK && hit < HIT_CELL) {
+            int idx = hit - HIT_TASK;
+            if (!g_demo && idx >= 0 && idx < g_ntasks && g_tasks[idx].h && IsWindow(g_tasks[idx].h))
+                PostMessageW(g_tasks[idx].h, WM_SYSCOMMAND, SC_CLOSE, 0);
+        }
+        return 0;
+    }
+    case WM_MOUSEWHEEL: {
+        POINT pt = { (short)LOWORD(lp), (short)HIWORD(lp) };
+        ScreenToClient(h, &pt);
+        int hit = taskbar_hit(pt.x, pt.y);
+        if ((hit >= HIT_TRAY && hit < HIT_TRAY + bar_count && bar_ids[hit - HIT_TRAY] == TR_VOL) || hit == HIT_CELL + 7) {
+            vol_step(GET_WHEEL_DELTA_WPARAM(wp));
+            return 0;
+        }
+        break;
+    }
     case WM_RBUTTONUP: {
         tip_hide();
         thumb_close();
@@ -1099,8 +1121,11 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         else if (wp == ABN_FULLSCREENAPP) {
             g_fullscreen = (BOOL)lp;
             LOG(L"full-screen app %s", g_fullscreen ? L"opened" : L"closed");
+            thumb_close();
             ShowWindow(g_tb, g_fullscreen || g_peek || !cfg.hide_win_taskbar ? SW_HIDE : SW_SHOWNOACTIVATE);
             if (g_sb && g_sidebar_on) ShowWindow(g_sb, g_fullscreen ? SW_HIDE : SW_SHOWNOACTIVATE);
+            if (g_fullscreen) chrome_hide(); else chrome_sync();
+            multimon_sync_taskbars();
         }
         return 0;
     case WM_APP_RELOAD: {
@@ -1133,6 +1158,7 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             if (reg_dword(L"LiveAuroraWallpaper", 0)) aurora_start(FALSE);
             else aurora_stop();
             chrome_sync();
+            cursors_sync(reg_dword(L"LonghornCursors", 0) != 0);
             multimon_sync_taskbars();
             rss_start_fetch();
         }
@@ -1191,7 +1217,7 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         session_ending(lp);
         return TRUE;
     case WM_ENDSESSION:
-        if (wp) { LOG(L"end session"); win_taskbar_hide(FALSE); }
+        if (wp) { LOG(L"end session"); win_taskbar_hide(FALSE); cursors_restore(); }
         else status_hide();
         return 0;
     case WM_CLOSE:

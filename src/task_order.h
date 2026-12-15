@@ -37,7 +37,7 @@ static void load_pins(void)
             IPersistFile_Release(file);
         }
         IShellLinkW_Release(link);
-    } while (npins<ARRAYSIZE(pins) && FindNextFileW(search,&fd));
+    } while (npins<(int)ARRAYSIZE(pins) && FindNextFileW(search,&fd));
     FindClose(search);
 }
 

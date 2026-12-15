@@ -53,6 +53,7 @@ static BOOL pb_add_file(PbZip *z, const wchar_t *disk_path, const char *zip_name
     LARGE_INTEGER sz;
     if (!GetFileSizeEx(in, &sz) || sz.QuadPart > 64 * 1024 * 1024) { CloseHandle(in); return FALSE; }
     uint32_t len = (uint32_t)sz.QuadPart;
+    if ((uint64_t)z->pos + 30u + strlen(zip_name) + len > 0x70000000ull) { CloseHandle(in); return FALSE; }
     uint8_t *buf = len ? (uint8_t *)malloc(len) : NULL;
     if (len && !buf) { CloseHandle(in); return FALSE; }
     DWORD rd = 0;
@@ -127,7 +128,8 @@ static BOOL pb_is_supported(const wchar_t *name)
     if (!ext || !*ext) return FALSE;
     return !_wcsicmp(ext, L".png") || !_wcsicmp(ext, L".jpg") || !_wcsicmp(ext, L".jpeg") ||
            !_wcsicmp(ext, L".bmp") || !_wcsicmp(ext, L".webp") || !_wcsicmp(ext, L".wav") ||
-           !_wcsicmp(ext, L".ico") || !_wcsicmp(ext, L".txt");
+           !_wcsicmp(ext, L".ico") || !_wcsicmp(ext, L".cur") || !_wcsicmp(ext, L".ani") ||
+           !_wcsicmp(ext, L".txt");
 }
 
 static void pb_scan_dir(PbZip *z, const wchar_t *root, const wchar_t *rel, int depth)
@@ -155,6 +157,7 @@ static void pb_scan_dir(PbZip *z, const wchar_t *root, const wchar_t *rel, int d
                 const wchar_t *ext = PathFindExtensionW(fd.cFileName);
                 if (!_wcsicmp(ext, L".wav")) _snwprintf(zrel, MAX_PATH, L"sounds/%s", fd.cFileName);
                 else if (!_wcsicmp(ext, L".ico")) _snwprintf(zrel, MAX_PATH, L"icons/%s", fd.cFileName);
+                else if (!_wcsicmp(ext, L".cur") || !_wcsicmp(ext, L".ani")) _snwprintf(zrel, MAX_PATH, L"cursors/%s", fd.cFileName);
                 else if (!_wcsicmp(ext, L".txt")) str_copy(zrel, fd.cFileName, MAX_PATH);
                 else if (!_wcsnicmp(fd.cFileName, L"cal-", 4)) _snwprintf(zrel, MAX_PATH, L"calendar/%s", fd.cFileName);
                 else if (!_wcsnicmp(fd.cFileName, L"slide", 5)) _snwprintf(zrel, MAX_PATH, L"sidebar/%s", fd.cFileName);

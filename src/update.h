@@ -10,8 +10,8 @@
 #endif
 #define CUR_VER_A 0u
 #define CUR_VER_B 1u
-#define CUR_VER_C 5u
-#define CUR_VER_SUF "a"
+#define CUR_VER_C 6u
+#define CUR_VER_SUF ""
 #define WIDEN_LITERAL(x) L##x
 #define WIDEN(x) WIDEN_LITERAL(x)
 static HANDLE update_thread;
@@ -77,7 +77,8 @@ static int get_update(void)
     BYTE *data=malloc(cap);
     if (!data) return 3;
     WIN32_FILE_ATTRIBUTE_DATA info;
-    BOOL ok=GetFileAttributesExW(path,GetFileExInfoStandard,&info) && info.nFileSizeLow<cap &&
+    BOOL ok=GetFileAttributesExW(path,GetFileExInfoStandard,&info) &&
+        info.nFileSizeHigh==0 && info.nFileSizeLow>0 && info.nFileSizeLow<cap &&
         verified_file(path,data,info.nFileSizeLow,line);
     if (!ok) {
         if (github_get(url,data,cap,&len,NULL)==FETCH_OK && len>2 &&

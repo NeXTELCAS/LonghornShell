@@ -1,4 +1,4 @@
-/* Independent portable control center (v0.1.5a, left-right Jade layout with hover help & Experimental tab).
+/* Independent portable control center (v0.1.6, left-right Jade layout with hover help & Experimental tab).
    Only the Start button launches /start. */
 #define IDC_NAV 90
 #define BI(en,zh) (ui_zh ? L##zh : L##en)
@@ -113,7 +113,7 @@ static void set_resources(HWND owner,const wchar_t *action,const wchar_t *downlo
             goto done;
         }
         wchar_t prompt[800];
-        _snwprintf(prompt,ARRAYSIZE(prompt),BI("%s\n\nWallpapers: %d     Sidebar slides: %d     Calendar photos: %d\nIcons: %d     Sounds: %d\n\n%s\nYour wallpaper will stay as it is. Use only trusted media.","%s\n\n壁纸：%d     侧边栏轮播图：%d     日历配图：%d\n图标：%d     音效：%d\n\n%s\n当前桌面壁纸保持不变。请仅使用可信来源素材。"),source,next->nw,next->ns,next->nc,next->ni,next->na,
+        _snwprintf(prompt,ARRAYSIZE(prompt),BI("%s\n\nWallpapers: %d     Sidebar slides: %d     Calendar photos: %d\nIcons: %d     Sounds: %d     Cursors: %d\n\n%s\nYour wallpaper will stay as it is. Use only trusted media.","%s\n\n壁纸：%d     侧边栏轮播图：%d     日历配图：%d\n图标：%d     音效：%d     光标：%d\n\n%s\n当前桌面壁纸保持不变。请仅使用可信来源素材。"),source,next->nw,next->ns,next->nc,next->ni,next->na,next->ncur,
             zip?tr(L"Keep a local copy of these resources and apply now?"):tr(L"Link this folder and apply now? Keep the folder in place."));
         if (MessageBoxW(owner,prompt,title,MB_YESNO|MB_ICONQUESTION)!=IDYES) goto done;
     } else {
@@ -249,13 +249,16 @@ static const Option options[]={
     {L"LiveAuroraWallpaper",L"Animated 4074 Aurora live wallpaper",L"动态 4074 Aurora 极光壁纸",
      L"Renders an animated Build 4074 Aurora ribbon canvas behind your desktop icons via WorkerW, automatically pausing while full-screen apps run.",
      L"通过 WorkerW 在桌面图标底层实时渲染流动的 Build 4074 Aurora 极光光带，并在全屏应用运行时自动暂停以节省资源。",0,1,FALSE},
-    /* Group 2: Left-bottom card extras (2 items) */
+    /* Group 2: Left-bottom card extras (3 items) */
     {L"LonghornRunDialog",L"Build 4074 Run dialog (Win+R)",L"Build 4074 运行对话框 (Win+R)",
      L"Replaces Win+R and Start menu Run with the Build 4074 Jade/Aurora Run dialog featuring command history (MRU) and Browse.",
      L"按 Win+R 或从开始菜单点击“运行”时，弹出 Build 4074 Jade 极光横幅风格运行对话框，支持历史记录与浏览选择程序。",1,2,FALSE},
     {L"MultiMonTaskbar",L"Secondary-monitor Longhorn taskbars",L"多显示器副屏 Longhorn 任务栏",
      L"Displays matching Longhorn 4074 Jade glass taskbars on secondary monitors with per-monitor DPI scaling.",
      L"在多显示器环境下的副屏底部同步绘制 Longhorn 4074 Jade 玻璃任务栏，支持单屏独立 DPI 缩放。",1,2,FALSE},
+    {L"LonghornCursors",L"Build 4074 Aero cursor scheme",L"Build 4074 Aero 光标方案",
+     L"Applies the 13 authentic Build 4074 Aero cursors from the active resource pack in pure user mode, automatically backing up and restoring your Windows cursors on exit.",
+     L"纯用户态套用当前素材包中的 13 个原版 Build 4074 Aero 光标，首次启用自动备份原光标，退出或恢复时自动还原。",0,2,FALSE},
     /* Group 3: Startup & power transitions (3 items) */
     {L"BootScreen",L"Play Longhorn boot logo animation on sign-in",L"登录时播放 Longhorn 徽标与橙色进度条动画",
      L"Plays a short full-screen Build 4074 boot logo and scrolling orange progress bar animation when starting the Longhorn shell. Purely user-mode; never modifies UEFI or BCD.",
@@ -387,8 +390,8 @@ static void hover_info(int id, const wchar_t **title, const wchar_t **desc, BOOL
         return;
     case 941:
         *title=BI("Download / Use Longhorn 4074 pack","下载 / 使用 Longhorn 4074 素材包");
-        *desc=BI("Downloads the verified 10.7 MiB Longhorn 4074 v0.1.2 resource pack (24 wallpapers, 20 authentic 4074 slides, 12 Jan–Dec calendar photos, 12 icons, 5 sounds) from GitHub or reuses your saved copy.",
-                 "从 GitHub 下载并校验 10.7 MiB 的 Longhorn 4074 v0.1.2 素材包（含 24 张壁纸、20 张原版 4074 轮播图、12 张 1–12 月日历配图、12 个图标与 5 个音效），若本地已缓存则直接切换。");
+        *desc=BI("Downloads the verified 10.8 MiB Longhorn 4074 v0.1.3 resource pack (24 wallpapers, 20 authentic 4074 slides, 12 Jan–Dec calendar photos, 12 icons, 5 sounds, 13 Aero cursors) from GitHub or reuses your saved copy.",
+                 "从 GitHub 下载并校验 10.8 MiB 的 Longhorn 4074 v0.1.3 素材包（含 24 张壁纸、20 张原版 4074 轮播图、12 张 1–12 月日历配图、12 个图标、5 个音效与 13 个 Aero 光标），若本地已缓存则直接切换。");
         return;
     case 932:
         *title=BI("Import ZIP...","手动导入 ZIP...");
@@ -442,6 +445,16 @@ static void hover_info(int id, const wchar_t **title, const wchar_t **desc, BOOL
         *title=BI("Aurora Screensaver Preview","动态 Aurora 极光屏保预览");
         *desc=BI("Launches a full-screen animated Build 4074 Aurora ribbon screensaver preview. Click anywhere or press Esc to exit.",
                  "全屏预览流动的 Build 4074 Aurora 极光动态屏保效果。单击屏幕或按 Esc 键即可随时退出。");
+        return;
+    case 9403:
+        *title=BI("Apply 4074 Bliss Wallpaper","一键应用 4074 Bliss 桌面壁纸");
+        *desc=BI("Sets the authentic Build 4074 Bliss wallpaper (01-lh-4074.jpg) from the active pack as your desktop wallpaper immediately.",
+                 "立即将当前素材包中的 Build 4074 原版 Bliss 壁纸（01-lh-4074.jpg）设为桌面壁纸。");
+        return;
+    case 9404:
+        *title=BI("Toggle 4074 Aero Cursors","一键切换 4074 Aero 光标方案");
+        *desc=BI("Enables or restores the 13 authentic Build 4074 Aero mouse cursors from the active theme pack without requiring admin rights.",
+                 "纯用户态一键启用或还原当前主题包中的 13 个 Build 4074 Aero 光标，无需管理员权限。");
         return;
     case 967:
         *title=BI("Turn Off Computer Dialog Preview","经典关机对话框预览");
@@ -591,7 +604,7 @@ static BOOL exp_ensure_component(HWND owner, const wchar_t *base, const wchar_t 
     BOOL ok=FALSE;
     if (buf) {
         wchar_t url1[256], url2[256];
-        _snwprintf(url1,ARRAYSIZE(url1),RELEASE_ROOT L"download/v0.1.5/%s-%s.%s",base,arch,ext);
+        _snwprintf(url1,ARRAYSIZE(url1),RELEASE_ROOT L"download/v0.1.6/%s-%s.%s",base,arch,ext);
         _snwprintf(url2,ARRAYSIZE(url2),RELEASE_ROOT L"latest/download/%s-%s.%s",base,arch,ext);
         url1[ARRAYSIZE(url1)-1]=0; url2[ARRAYSIZE(url2)-1]=0;
         DWORD r=github_get(url1,buf,cap,&got,NULL);
@@ -921,9 +934,9 @@ static void control_sync(void)
     wchar_t os[160], s[256], pinfo[300], uinfo[300];
     control_os_info(os,ARRAYSIZE(os));
     SetDlgItemTextW(g_hwnd,905,os);
-    if (ui_zh) _snwprintf(s,256,L"%s  ·  %d 壁纸，%d 轮播，%d 日历，%d 图标，%d 音效",pack.jade?L"Jade":pack.root[0]?L"自定义":L"内置图形",pack.nw,pack.ns,pack.nc,pack.ni,pack.na);
+    if (ui_zh) _snwprintf(s,256,L"%s  ·  %d 壁纸，%d 轮播，%d 日历，%d 图标，%d 音效，%d 光标",pack.jade?L"Jade":pack.root[0]?L"自定义":L"内置图形",pack.nw,pack.ns,pack.nc,pack.ni,pack.na,pack.ncur);
     else set_fact(L"resources",s,256);
-    if (using_original) wcscpy(s,BI("Longhorn 4074 v0.1.2  ·  24 walls, 20 slides, 12 calendar, 12 icons, 5 sounds","Longhorn 4074 v0.1.2  ·  24 壁纸，20 轮播，12 日历，12 图标，5 音效"));
+    if (using_original) wcscpy(s,BI("Longhorn 4074 v0.1.3  ·  24 walls, 20 slides, 12 cal, 12 icons, 5 sounds, 13 cursors","Longhorn 4074 v0.1.3  ·  24 壁纸，20 轮播，12 日历，12 图标，5 音效，13 光标"));
     _snwprintf(pinfo,ARRAYSIZE(pinfo),BI("Resources: %s","当前素材：%s"),s);
     SetDlgItemTextW(g_hwnd,906,pinfo);
     SetDlgItemTextW(g_hwnd,931,s);
@@ -991,7 +1004,7 @@ static void control_layout(void)
         BI("Experimental","实验性")
     };
     for (int i=0;i<TAB_COUNT;i++) add(-1,IDC_NAV+i,tabs[i],JADE_TAB,10,14+i*46,144,40);
-    add(-1,940,BI("v0.1.5a · Portable\nChanges auto-save","v0.1.5a · 免安装便携版\n更改自动保存"),0,14,454,136,34);
+    add(-1,940,BI("v0.1.6 · Portable\nChanges auto-save","v0.1.6 · 免安装便携版\n更改自动保存"),0,14,454,136,34);
     add(-1,IDCANCEL,BI("Close","关闭"),JADE_PUSH,14,496,136,32);
 
     /* ---- Tab 0: Overview (x: 178..746, w: 568) ---- */
@@ -1024,36 +1037,36 @@ static void control_layout(void)
     pages[count]=0; children[count++]=g_edit_log;
 
     /* ---- Tab 1: Desktop & windows (two columns inside right pane) ---- */
-    group(1,178,12,278,238,BI("Taskbar & Start menu","任务栏与开始菜单"));
-    group(1,178,254,278,132,BI("Pins, Run & multi-monitor","固定、运行与多屏"));
+    group(1,178,12,278,228,BI("Taskbar & Start menu","任务栏与开始菜单"));
+    group(1,178,244,278,142,BI("Pins, Run, cursors & multi-mon","固定、运行、光标与多屏"));
     group(1,466,12,280,374,BI("Sidebar, windows & desktop","侧边栏、窗口与桌面"));
 
-    int y0=30, y1=29, y2=290, y3=38;
+    int y0=29, y1=29, y2=277, y3=38;
     for (int i=0;i<(int)ARRAYSIZE(options);++i) {
         const Option *o=&options[i];
         const wchar_t *txt=ui_zh?o->zh:o->en;
         if (o->group==0) {
-            add(1,1000+i,txt,JADE_CHECK,190,y0,256,17);
-            y0+=18;
+            add(1,1000+i,txt,JADE_CHECK,190,y0,256,16);
+            y0+=17;
         } else if (o->group==1) {
             add(1,1000+i,txt,JADE_CHECK,478,y1,258,16);
             y1+=16;
         } else if (o->group==2) {
-            add(1,1000+i,txt,JADE_CHECK,190,y2,256,17);
-            y2+=18;
+            add(1,1000+i,txt,JADE_CHECK,190,y2,256,16);
+            y2+=17;
         } else if (o->group==3) {
             add(3,1000+i,txt,JADE_CHECK,192,y3,352,24);
             y3+=34;
         }
     }
 
-    add(1,980,BI("Keep pinned app icons when closed","关闭所有窗口后仍保留固定应用图标"),JADE_CHECK,190,272,256,17);
-    add(1,985,BI("Sidebar edge","侧边栏位置"),0,190,330,114,16);
+    add(1,980,BI("Keep pinned app icons when closed","关闭所有窗口后仍保留固定应用图标"),JADE_CHECK,190,260,256,16);
+    add(1,985,BI("Sidebar edge","侧边栏位置"),0,190,331,114,16);
     HWND sbc=add_combo(1,9891,190,348,116,100);
     SendMessageW(sbc,CB_ADDSTRING,0,(LPARAM)BI("Right edge","右侧停靠"));
     SendMessageW(sbc,CB_ADDSTRING,0,(LPARAM)BI("Left edge","左侧停靠"));
 
-    add(1,987,BI("Window grouping","窗口合并方式"),0,312,330,134,16);
+    add(1,987,BI("Window grouping","窗口合并方式"),0,312,331,134,16);
     HWND grp=add_combo(1,988,312,348,134,130);
     SendMessageW(grp,CB_ADDSTRING,0,(LPARAM)BI("Always combine","始终合并"));
     SendMessageW(grp,CB_ADDSTRING,0,(LPARAM)BI("Combine when full","任务栏已满时合并"));
@@ -1073,7 +1086,7 @@ static void control_layout(void)
 
     /* ---- Tab 2: Resources & themes ---- */
     group(2,178,12,568,198,BI("Longhorn 4074  ·  Recommended pack","Longhorn 4074  ·  推荐原版素材包"));
-    add(2,936,BI("For study and research only. Rights belong to Microsoft and other owners. Redistribution permission is unverified. Download from GitHub (10.7 MiB, v0.1.2) or import a local ZIP.","仅供学习与研究使用。素材归微软及其他权利人所有，未核实再分发授权。可从 GitHub 下载（10.7 MiB，v0.1.2），也可导入已下载的 ZIP。"),0,192,34,540,44);
+    add(2,936,BI("For study and research only. Rights belong to Microsoft and other owners. Redistribution permission is unverified. Download from GitHub (10.8 MiB, v0.1.3) or import a local ZIP.","仅供学习与研究使用。素材归微软及其他权利人所有，未核实再分发授权。可从 GitHub 下载（10.8 MiB，v0.1.3），也可导入已下载的 ZIP。"),0,192,34,540,44);
     add(2,941,L"",JADE_PUSH,192,84,174,30);
     add(2,932,BI("Import ZIP...","手动导入 ZIP..."),JADE_PUSH,376,84,172,30);
     add(2,933,BI("Link folder...","关联文件夹..."),JADE_PUSH,558,84,174,30);
@@ -1087,13 +1100,15 @@ static void control_layout(void)
     theme_list();
     add(2,945,BI("Switch","切换"),JADE_PUSH,482,266,100,28);
     add(2,946,BI("Forget (keep files)","移除记录（保留文件）"),JADE_PUSH,590,266,142,28);
-    add(2,935,BI("Choose wallpaper...","选择壁纸..."),JADE_PUSH,192,306,174,28);
-    add(2,934,BI("Use Jade","使用 Jade"),JADE_PUSH,376,306,172,28);
-    add(2,947,BI("Open Themes","打开主题目录"),JADE_PUSH,558,306,174,28);
-    add(2,948,BI("Pack Theme ZIP...","打包主题 ZIP..."),JADE_PUSH,192,342,174,28);
-    add(2,9401,BI("Slideshow folder...","侧边栏相册目录..."),JADE_PUSH,376,342,172,28);
-    add(2,9402,BI("Aurora Preview","动态极光预览"),JADE_PUSH,558,342,174,28);
-    add(2,938,BI("Pack any local folder into a standard Longhorn theme ZIP, pick a custom Sidebar photo folder, or preview the animated 4074 Aurora screensaver.","可将本地素材目录一键打包为标准主题 ZIP、为侧边栏图片放映指定自定义相册目录，或全屏预览 Build 4074 动态极光屏保。"),0,192,378,540,56);
+    add(2,935,BI("Choose wallpaper...","选择壁纸..."),JADE_PUSH,192,302,174,28);
+    add(2,934,BI("Use Jade","使用 Jade"),JADE_PUSH,376,302,172,28);
+    add(2,947,BI("Open Themes","打开主题目录"),JADE_PUSH,558,302,174,28);
+    add(2,948,BI("Pack Theme ZIP...","打包主题 ZIP..."),JADE_PUSH,192,336,174,28);
+    add(2,9401,BI("Slideshow folder...","侧边栏相册目录..."),JADE_PUSH,376,336,172,28);
+    add(2,9402,BI("Aurora Preview","动态极光预览"),JADE_PUSH,558,336,174,28);
+    add(2,9403,BI("Apply 4074 Bliss Wallpaper","一键应用 4074 Bliss 壁纸"),JADE_PUSH,192,370,266,28);
+    add(2,9404,BI("Toggle 4074 Aero Cursors","切换 4074 Aero 光标方案"),JADE_PUSH,466,370,266,28);
+    add(2,938,BI("Pack a local folder into a theme ZIP, apply 4074 Bliss wallpaper, or toggle authentic 4074 Aero cursors.","支持一键打包本地主题 ZIP、应用 Build 4074 Bliss 桌面壁纸，或纯用户态切换原版 Aero 光标。"),0,192,404,540,34);
 
     /* ---- Tab 3: Startup & power ---- */
     group(3,178,12,568,148,BI("Sign-in & exit screens","登录与退出效果"));
@@ -1250,7 +1265,7 @@ static void recommend_pack(void)
 {
     if (using_original || !reg_dword(PACK_REMIND,1) || g_demo || g_shotdir[0]) return;
     TASKDIALOG_BUTTON buttons[]={
-        {960,has_local_original()?BI("Use saved 4074","使用本地 4074"):BI("Download (10.7 MiB)","下载（10.7 MiB）")},
+        {960,has_local_original()?BI("Use saved 4074","使用本地 4074"):BI("Download (10.8 MiB)","下载（10.8 MiB）")},
         {961,BI("Import ZIP...","手动导入 ZIP...")},
         {IDCANCEL,BI("Not now","暂不使用")}
     };
@@ -1453,6 +1468,29 @@ static LRESULT CALLBACK control_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp)
             control_log(BI("Opened full-screen 4074 Aurora screensaver preview.","已打开 Build 4074 动态极光屏保预览。"));
             return 0;
         }
+        if (id==9403) {
+            const wchar_t *bliss=pack_bliss_wall();
+            if (bliss && bliss[0]) {
+                SystemParametersInfoW(SPI_SETDESKWALLPAPER,0,(void*)bliss,SPIF_UPDATEINIFILE|SPIF_SENDCHANGE);
+                control_log(BI("Applied Build 4074 Bliss wallpaper to desktop.","已将 Build 4074 Bliss 壁纸应用到桌面。"));
+            } else {
+                MessageBoxW(h,BI("No Build 4074 Bliss wallpaper was found in the active pack. Download or import the Longhorn 4074 pack first.","当前素材包中未找到 Build 4074 Bliss 壁纸，请先下载或导入 Longhorn 4074 素材包。"),L"Longhorn",MB_ICONINFORMATION);
+            }
+            return 0;
+        }
+        if (id==9404) {
+            BOOL next_on=!reg_dword(L"LonghornCursors",0);
+            if (next_on && pack.ncur<=0) {
+                MessageBoxW(h,BI("No Build 4074 Aero cursors were found in the active pack. Download or import the Longhorn 4074 v0.1.3 resource pack first.","当前素材包中未找到 Build 4074 Aero 光标文件，请先下载或导入 Longhorn 4074 v0.1.3 素材包。"),L"Longhorn",MB_ICONINFORMATION);
+                return 0;
+            }
+            reg_set_dword(L"LonghornCursors",next_on?1:0);
+            cursors_sync(next_on);
+            control_log(next_on?BI("Applied Build 4074 Aero cursor scheme.","已启用 Build 4074 Aero 光标方案。"):BI("Restored original Windows cursor scheme.","已恢复 Windows 原版光标方案。"));
+            control_sync();
+            control_notify();
+            return 0;
+        }
         if (id==967) {
             g_scr_w=GetSystemMetrics(SM_CXSCREEN);
             g_scr_h=GetSystemMetrics(SM_CYSCREEN);
@@ -1515,7 +1553,18 @@ static LRESULT CALLBACK control_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp)
             return 0;
         }
         if (id>=1000 && id<1000+(int)ARRAYSIZE(options)) {
-            reg_set_dword(options[id-1000].key,IsDlgButtonChecked(h,id)==BST_CHECKED);
+            BOOL on=IsDlgButtonChecked(h,id)==BST_CHECKED;
+            if (!wcscmp(options[id-1000].key,L"LonghornCursors")) {
+                if (on && pack.ncur<=0) {
+                    CheckDlgButton(h,id,BST_UNCHECKED);
+                    MessageBoxW(h,BI("No Build 4074 Aero cursors were found in the active pack. Download or import the Longhorn 4074 v0.1.3 resource pack first.","当前素材包中未找到 Build 4074 Aero 光标文件，请先下载或导入 Longhorn 4074 v0.1.3 素材包。"),L"Longhorn",MB_ICONINFORMATION);
+                    return 0;
+                }
+                reg_set_dword(options[id-1000].key,on);
+                cursors_sync(on);
+            } else {
+                reg_set_dword(options[id-1000].key,on);
+            }
         } else if (id==954 || id==955) {
             for (int i=0;i<(int)ARRAYSIZE(options);i++)
                 if (options[i].preset) reg_set_dword(options[i].key,id==955);
@@ -1528,6 +1577,7 @@ static LRESULT CALLBACK control_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp)
         control_notify(); return 0;
     }
     case WM_DESTROY:
+        InterlockedExchange(&cancel_fetch,1);
         if (g_log_brush) { DeleteObject(g_log_brush); g_log_brush=NULL; }
         if (g_warn_brush) { DeleteObject(g_warn_brush); g_warn_brush=NULL; }
         if (g_rail_brush) { DeleteObject(g_rail_brush); g_rail_brush=NULL; }
@@ -1570,7 +1620,7 @@ static int control_main(void)
     g_rim=CreateWindowExW(WS_EX_LAYERED|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,L"LonghornControlRim",L"",WS_POPUP,0,0,1,1,g_hwnd,NULL,g_inst,NULL);
     if (!g_rim) return 1;
     g_pw_wnd=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST|WS_EX_LAYERED,L"LonghornPowerDlg",L"",WS_POPUP,0,0,1,1,NULL,NULL,g_inst,NULL);
-    control_log(BI("Longhorn Control v0.1.5a ready. Click Start Longhorn to switch desktops.","Longhorn 控制中心 v0.1.5a 已就绪。点击“启动 Longhorn”才会切换桌面。"));
+    control_log(BI("Longhorn Control v0.1.6 ready. Click Start Longhorn to switch desktops.","Longhorn 控制中心 v0.1.6 已就绪。点击“启动 Longhorn”才会切换桌面。"));
     control_size(NULL,lh_dpi_window(g_hwnd));
     ShowWindow(g_hwnd,SW_SHOW); jade_rim(TRUE); SetTimer(g_hwnd,1,1200,NULL);
     if (reg_dword(L"AutoUpdate",0)) check_update();
@@ -1592,7 +1642,7 @@ static int control_main(void)
         }
         if (!IsDialogMessageW(g_hwnd,&m)) { TranslateMessage(&m); DispatchMessageW(&m); }
     }
-    aurora_stop();
+    aurora_destroy();
     pw_close();
     OleUninitialize();
     return 0;

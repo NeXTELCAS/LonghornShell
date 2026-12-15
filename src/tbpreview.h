@@ -21,10 +21,18 @@ static void thumb_close(void)
     if (g_thumb_id) { DwmUnregisterThumbnail(g_thumb_id); g_thumb_id = NULL; }
     g_thumb_target = NULL;
     g_thumb_close_hot = FALSE;
+    img_free(&g_thumb_icon);
     if (g_thumb_wnd) {
         KillTimer(g_thumb_wnd, T_HOVER);
         if (IsWindowVisible(g_thumb_wnd)) ShowWindow(g_thumb_wnd, SW_HIDE);
     }
+}
+
+static void thumb_destroy(void)
+{
+    thumb_close();
+    if (g_thumb_wnd) { DestroyWindow(g_thumb_wnd); g_thumb_wnd = NULL; }
+    canvas_free(&g_thumb_cv);
 }
 
 static RECT thumb_close_rect(void)
@@ -104,15 +112,22 @@ static void thumb_show(HWND target, const wchar_t *title, const Img *icon, int a
 
     g_thumb_w = S(224);
     g_thumb_h = S(162);
+    POINT anchor_pt = { anchor_x, anchor_y };
+    MONITORINFO mi = { .cbSize = sizeof(mi) };
+    RECT wa = { 0, 0, g_scr_w, g_scr_h };
+    if (GetMonitorInfoW(MonitorFromPoint(anchor_pt, MONITOR_DEFAULTTONEAREST), &mi)) wa = mi.rcMonitor;
     g_thumb_x = anchor_x - g_thumb_w / 2;
-    if (g_thumb_x < S(4)) g_thumb_x = S(4);
-    if (g_thumb_x + g_thumb_w > g_scr_w - S(4)) g_thumb_x = g_scr_w - S(4) - g_thumb_w;
+    if (g_thumb_x < wa.left + S(4)) g_thumb_x = wa.left + S(4);
+    if (g_thumb_x + g_thumb_w > wa.right - S(4)) g_thumb_x = wa.right - S(4) - g_thumb_w;
     g_thumb_y = anchor_y - g_thumb_h - S(4);
-    if (g_thumb_y < S(4)) g_thumb_y = S(4);
+    if (g_thumb_y < wa.top + S(4)) g_thumb_y = wa.top + S(4);
 
     if (is_win11()) {
         DWORD corner = 2; /* DWMWCP_ROUND */
         DwmSetWindowAttribute(g_thumb_wnd, 33, &corner, sizeof(corner));
+    } else {
+        HRGN rgn = CreateRoundRectRgn(0, 0, g_thumb_w + 1, g_thumb_h + 1, S(12), S(12));
+        if (rgn) SetWindowRgn(g_thumb_wnd, rgn, TRUE);
     }
     SetWindowPos(g_thumb_wnd, HWND_TOPMOST, g_thumb_x, g_thumb_y, g_thumb_w, g_thumb_h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     thumb_paint();
@@ -157,11 +172,16 @@ static LRESULT CALLBACK thumb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     }
     case WM_MOUSEMOVE: {
+        TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, h, 0 };
+        TrackMouseEvent(&tme);
         RECT cr = thumb_close_rect();
         BOOL hot = pt_in(&cr, (short)LOWORD(lp), (short)HIWORD(lp));
         if (hot != g_thumb_close_hot) { g_thumb_close_hot = hot; thumb_paint(); }
         return 0;
     }
+    case WM_MOUSELEAVE:
+        if (g_thumb_close_hot) { g_thumb_close_hot = FALSE; thumb_paint(); }
+        return 0;
     case WM_LBUTTONUP: {
         RECT cr = thumb_close_rect();
         HWND target = g_thumb_target;
@@ -178,6 +198,7 @@ static LRESULT CALLBACK thumb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     }
     case WM_TIMER:
         if (wp == T_HOVER) {
+            if (g_thumb_target && !IsWindow(g_thumb_target)) { thumb_close(); return 0; }
             POINT pt;
             GetCursorPos(&pt);
             RECT r, tb;

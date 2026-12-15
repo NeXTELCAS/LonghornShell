@@ -2624,7 +2624,7 @@ static void ex_rename_start(ExWin *e, int i)
     e->rename.caret = dot && dot != name ? (int)(dot - name) : e->rename.n;
     int x = e->rc_items.left + it->x, y = e->rc_items.top + it->y - e->vs.pos;
     switch (e->view) {
-    case VW_TILES: SetRect(&e->rename.r, x + S(57), y + S(4), x + it->w - S(4), y + S(22)); break;
+    case VW_TILES: case VW_STACKS: SetRect(&e->rename.r, x + S(57), y + S(4), x + it->w - S(4), y + S(22)); break;
     case VW_THUMBS: SetRect(&e->rename.r, x + S(2), y + S(105), x + it->w - S(2), y + S(123)); break;
     case VW_ICONS: SetRect(&e->rename.r, x - S(10), y + S(38), x + it->w + S(10), y + S(56)); break;
     case VW_LIST: SetRect(&e->rename.r, x + S(22), y + S(1), x + it->w, y + S(19)); break;

@@ -26,10 +26,10 @@ for path in source.glob('*.[ch]'):
 assert not keys - translations.keys(), sorted(keys - translations.keys())
 options = re.findall(
     r'\{L"([^"]*)",L"([^"]*)",L"([^"]*)",\s*L"([^"]*)",\s*L"([^"]*)",'
-    r'[01],[013],(?:TRUE|FALSE)\}',
+    r'[01],[0123],(?:TRUE|FALSE)\}',
     (source/'control.c').read_text(),
 )
-assert len(options) == 29 and len({key for key, *_ in options}) == len(options)
+assert len(options) == 37 and len({key for key, *_ in options}) == len(options)
 assert all(en and help_en and re.search('[一-龥]', zh) and re.search('[一-龥]', help_zh)
            for _, en, zh, help_en, help_zh in options)
 assert (root/'README.md').read_bytes() == (root/'README.zh-CN.md').read_bytes()
@@ -54,7 +54,7 @@ for path in root.glob('README*.md'):
     for image in ('jade.png', 'longhorn.png'):
         assert readme.count('(docs/'+image+')') == 1, path
     for arch in ('x64','arm64'):
-        assert f'LonghornShell-v0.1.5a-{arch}.exe' in readme
+        assert f'LonghornShell-v0.1.6-{arch}.exe' in readme
     assert readme.index('docs/longhorn.png') < readme.index('docs/jade.png')
 
 # Optionally pass the original distribution ZIP. The app checks the exact archive
@@ -66,7 +66,7 @@ if len(sys.argv)>1:
     assert 'ORIGINAL_BYTES='+str(len(data))+',' in header
     assert 'original_sha[]="'+hashlib.sha256(data).hexdigest()+'"' in header
     with zipfile.ZipFile(archive) as z:
-        media = [z.read(n) for n in z.namelist() if n.endswith(('.jpg','.png','.wav'))]
+        media = [z.read(n) for n in z.namelist() if n.endswith(('.jpg','.png','.wav','.cur','.ani'))]
     digests = sorted(hashlib.sha256(file).digest() for file in media)
     assert 'MEDIA_COUNT='+str(len(media))+' ' in header
     assert 'MEDIA_BYTES='+str(sum(map(len,media)))+',' in header

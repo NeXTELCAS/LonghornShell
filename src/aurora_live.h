@@ -80,6 +80,26 @@ static void aurora_stop(void)
     g_aurora_preview = FALSE;
 }
 
+static void aurora_destroy(void)
+{
+    aurora_stop();
+    if (g_aurora_bmp) {
+        DeleteObject(g_aurora_bmp);
+        g_aurora_bmp = NULL;
+        g_aurora_px = NULL;
+    }
+}
+
+static void aurora_resize(void)
+{
+    if (!g_aurora_wnd || g_aurora_preview) return;
+    int sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN);
+    SetWindowPos(g_aurora_wnd, NULL, 0, 0, sw, sh, SWP_NOZORDER | SWP_NOACTIVATE);
+    InvalidateRect(g_aurora_wnd, NULL, FALSE);
+}
+
+static BOOL g_aurora_slow;
+
 static LRESULT CALLBACK aurora_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
@@ -119,8 +139,14 @@ static LRESULT CALLBACK aurora_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             g_aurora_phase += slow ? 0.025 : 0.055;
             aurora_render_frame(g_aurora_phase);
             InvalidateRect(h, NULL, FALSE);
-            SetTimer(h, T_AURORA, slow ? 250 : 50, NULL);
+            if (slow != g_aurora_slow) {
+                g_aurora_slow = slow;
+                SetTimer(h, T_AURORA, slow ? 250 : 50, NULL);
+            }
         }
+        return 0;
+    case WM_ACTIVATE:
+        if (LOWORD(wp) == WA_INACTIVE && g_aurora_preview) aurora_stop();
         return 0;
     case WM_LBUTTONDOWN: case WM_RBUTTONDOWN: case WM_KEYDOWN:
         if (g_aurora_preview) aurora_stop();
@@ -131,6 +157,10 @@ static LRESULT CALLBACK aurora_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 
 static void aurora_start(BOOL preview)
 {
+    if (!preview && g_aurora_wnd && !g_aurora_preview && IsWindow(g_aurora_wnd)) {
+        aurora_resize();
+        return;
+    }
     aurora_stop();
     aurora_ensure_bitmap();
     if (!g_aurora_bmp) return;
@@ -145,18 +175,20 @@ static void aurora_start(BOOL preview)
         reg = TRUE;
     }
     g_aurora_preview = preview;
+    g_aurora_slow = FALSE;
     int sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN);
     if (preview) {
         g_aurora_wnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"LonghornAuroraLive", L"Longhorn Aurora",
             WS_POPUP | WS_VISIBLE, 0, 0, sw, sh, NULL, NULL, g_inst, NULL);
         if (g_aurora_wnd) { force_foreground(g_aurora_wnd); SetFocus(g_aurora_wnd); }
     } else {
-        /* Attach behind desktop icons via Progman -> WorkerW */
+        /* Attach behind desktop icons via Progman -> WorkerW (with Win11 24H2 fallback) */
         HWND progman = FindWindowW(L"Progman", NULL);
         DWORD_PTR res = 0;
         if (progman) SendMessageTimeoutW(progman, 0x052C, 0, 0, SMTO_NORMAL, 1000, &res);
         HWND workerw = NULL;
         EnumWindows(aurora_find_workerw, (LPARAM)&workerw);
+        if (!workerw && progman) workerw = FindWindowExW(progman, NULL, L"WorkerW", NULL);
         if (!workerw) return;
         g_aurora_wnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"LonghornAuroraLive", L"",
             WS_CHILD | WS_VISIBLE, 0, 0, sw, sh, workerw, NULL, g_inst, NULL);
