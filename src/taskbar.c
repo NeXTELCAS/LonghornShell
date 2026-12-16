@@ -772,6 +772,7 @@ static void taskbar_menu(int x, int y)
     menu_free(m);
     m = menu_new(MK_STATIC, FALSE);
     if (!m) return;
+    m->prefix = TRUE;
     sub = menu_new(MK_STATIC, FALSE);
     menu_add(m, tr(L"Cascade Windows"), TBM_CASCADE, 0);
     menu_add(m, tr(L"Tile Windows Horizontally"), TBM_TILEH, 0);
@@ -825,6 +826,7 @@ static void start_context(int x, int y)
     menu_free(m);
     m = menu_new(MK_STATIC, FALSE);
     if (!m) return;
+    m->prefix = TRUE;
     menu_add(m, tr(L"Open"), 1, MI_BOLD);
     menu_add(m, tr(L"Open All Users"), 2, 0);
     menu_add(m, tr(L"Search..."), 3, 0);
@@ -1205,6 +1207,10 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_APP_RUN:
         if (g_sm_open) sm_close();
         run4074_open();
+        return 0;
+    case WM_APP_TASKMGR:
+        if (g_sm_open) sm_close();
+        taskmgr4074_open();
         return 0;
     case WM_APP_SWITCHER:
         if (g_sm_open) sm_close();

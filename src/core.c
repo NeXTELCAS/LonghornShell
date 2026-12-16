@@ -33,6 +33,7 @@ static volatile LONG g_shortcuts;
 #define WM_APP_SEARCH   (WM_APP + 18)   /* Win+S: the Start menu, ready to search */
 #define WM_APP_RUN      (WM_APP + 21)   /* Win+R: Build 4074 Run dialog */
 #define WM_APP_SWITCHER (WM_APP + 22)   /* Alt+Tab: Longhorn Glass 3D Switcher */
+#define WM_APP_TASKMGR  (WM_APP + 23)   /* Ctrl+Shift+Esc: Build 4074 Task Manager */
 
 #define T_TASKS     1
 #define T_CLOCK     2
@@ -712,6 +713,12 @@ static LRESULT CALLBACK kb_hook(int code, WPARAM wp, LPARAM lp)
         if (!synthetic && down && vk == VK_TAB && (k->flags & LLKHF_ALTDOWN) &&
             !kb_pressed(VK_CONTROL) && !kb_pressed(VK_LWIN) && !kb_pressed(VK_RWIN) && (keys & KB_SWITCHER)) {
             if (PostMessageW(g_tb, WM_APP_SWITCHER, kb_pressed(VK_SHIFT) ? 1 : 0, 0))
+                return 1;
+        }
+        /* Ctrl+Shift+Esc: Build 4074 Jade Task Manager */
+        if (!synthetic && down && vk == VK_ESCAPE && kb_pressed(VK_CONTROL) && kb_pressed(VK_SHIFT) &&
+            !kb_pressed(VK_MENU) && !kb_pressed(VK_LWIN) && !kb_pressed(VK_RWIN)) {
+            if (PostMessageW(g_tb, WM_APP_TASKMGR, 0, 0))
                 return 1;
         }
         if (down && ((bit & keys) || vk == VK_ESCAPE) && !kb_pressed(VK_MENU) && !kb_pressed(VK_SHIFT)) {

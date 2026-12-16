@@ -127,9 +127,10 @@ static LRESULT CALLBACK lo_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         lo_paint();
         return 0;
     case WM_LBUTTONUP: {
-        ReleaseCapture();
-        int hit = lo_hit((short)LOWORD(lp), (short)HIWORD(lp)), was = g_lo_press;
+        int was = g_lo_press;
         g_lo_press = -1;
+        if (GetCapture() == h) ReleaseCapture();
+        int hit = lo_hit((short)LOWORD(lp), (short)HIWORD(lp));
         lo_paint();
         if (hit != was || hit < 0) return 0;
         lo_exec_btn(hit);

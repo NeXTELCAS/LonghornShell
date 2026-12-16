@@ -68,7 +68,7 @@ enum { FETCH_OK, FETCH_NETWORK, FETCH_BAD, FETCH_CANCEL, FETCH_DISK };
 static DWORD github_get(const wchar_t *path,BYTE *bytes,DWORD capacity,DWORD *length,HWND owner)
 {
     DWORD result=FETCH_NETWORK, status=0, cb=sizeof(status);
-    HINTERNET session=WinHttpOpen(L"LonghornShell/0.1.6",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+    HINTERNET session=WinHttpOpen(L"LonghornShell/0.1.8",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
         WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0);
     HINTERNET connection=NULL, request=NULL;
     if (!session) goto done;

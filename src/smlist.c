@@ -14,7 +14,7 @@
 #define SM_LIST_X 6              /* the list: logical px in the menu box */
 #define SM_LIST_Y 6
 #define SM_LIST_W 185
-#define SM_LIST_H 481
+#define SM_LIST_H 476
 
 typedef struct { wchar_t name[128], parse[520]; int group; Img icon; BOOL icon_tried; } AppEnt;
 typedef struct { int kind, arg, y, h; } SmRow;   /* y, h: logical px from the top of the list */
@@ -604,6 +604,19 @@ static void sm_paint_list(Canvas *c)
             break;
         }
         }
+    }
+    int max_sc = sm_list_max_scroll();
+    int fade_t = g_list_scroll > 0 ? S(8) : 0;
+    int fade_b = g_list_scroll < max_sc ? S(12) : 0;
+    for (int fy = 0; fy < fade_t && fy < H; fy++) {
+        uint32_t k = (uint32_t)((fy + 1) * 256 / (fade_t + 1));
+        uint32_t *row = &lc->px[(size_t)fy * lc->w];
+        for (int fx = 0; fx < W; fx++) row[fx] = scale_px(row[fx], k);
+    }
+    for (int fy = 0; fy < fade_b && fy < H; fy++) {
+        uint32_t k = (uint32_t)((fy + 1) * 256 / (fade_b + 1));
+        uint32_t *row = &lc->px[(size_t)(H - 1 - fy) * lc->w];
+        for (int fx = 0; fx < W; fx++) row[fx] = scale_px(row[fx], k);
     }
     canvas_blend(c, lc, lr.left, lr.top);
     RECT th;

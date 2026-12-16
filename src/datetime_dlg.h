@@ -1,5 +1,5 @@
 /* --------------------------------------------------------------------------------------------
- * Longhorn Build 4074 Jade "Date and Time Properties" dialog (v0.1.7)
+ * Longhorn Build 4074 Jade "Date and Time Properties" dialog (v0.1.8)
  * Pure user-mode, authentic Build 4074 Jade tabbed dialog:
  *   Tab 0: Date & Time  (interactive monthly calendar + live Jade analog clock face)
  *   Tab 1: Time Zone    (real system time zone, UTC offset, DST status + meridian band)
@@ -163,6 +163,7 @@ static void dt_paint(HDC dc)
     Canvas *c = &g_dt_cv;
     canvas_clear(c);
     frame_paint(f, c);
+    frame_title(f, c, tr(L"Date and Time Properties"), NULL);
 
     int top = S(27);
     fill_rect(c, S(4), top, W - S(8), H - top - S(4), 0xFFF0F2F5);

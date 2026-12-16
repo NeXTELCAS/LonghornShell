@@ -8,7 +8,7 @@
  * Part of LonghornShell.exe; included by main.c after explorer.c.
  */
 
-#define LH_SHELL_VERSION L"0.1.7"
+#define LH_SHELL_VERSION L"0.1.8"
 
 enum { SP_HOME, SP_SYSTEM, SP_DEVICES, SP_NETWORK, SP_APPEARANCE, SP_PROGRAMS, SP_USERS, SP_TIME, SP_GAMING, SP_ACCESS, SP_PRIVACY, SP_UPDATE, SP_SOUNDS, SP_ABOUT, SP_COUNT };
 
@@ -733,7 +733,12 @@ static void about_paint(HDC dc)
     text_at(c, ft, tr(L"Longhorn Shell for Windows 10/11"), x, y, w - S(36), lh, DT_SINGLELINE | DT_VCENTER, 0xFF000000); y += lh;
     text_at(c, ft, tr(L"Inspired by Build 4074.idx02.040425-1535"), x, y, w - S(36), lh, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF000000); y += lh;
     _snwprintf(line, 400, tr(L"Longhorn desktop %s on %s %s"), LH_SHELL_VERSION, os, build);
-    text_at(c, ft, line, x, y, w - S(36), lh, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF000000); y += lh;
+    {
+        int mh = text_measure(ft, line, w - S(36), DT_WORDBREAK).cy;
+        int dh = mh + S(2) > lh ? mh + S(2) : lh;
+        text_at(c, ft, line, x, y, w - S(36), dh, DT_WORDBREAK, 0xFF000000);
+        y += dh;
+    }
     text_at(c, ft, tr(L"Independent fan project. Unaffiliated with Microsoft."), x, y, w - S(36), lh, DT_SINGLELINE | DT_VCENTER, 0xFF000000); y += lh + S(12);
     text_at(c, ft, tr(L"Windows is registered to:"), x, y, w - S(36), lh, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF000000); y += lh;
     text_at(c, ft, name, x + S(18), y, w - S(54), lh, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF000000); y += lh;

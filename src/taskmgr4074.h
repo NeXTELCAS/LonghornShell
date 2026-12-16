@@ -1,5 +1,5 @@
 /* --------------------------------------------------------------------------------------------
- * Longhorn Build 4074 Jade "Windows Task Manager" (v0.1.7)
+ * Longhorn Build 4074 Jade "Windows Task Manager" (v0.1.8)
  * Pure user-mode, authentic Build 4074 Jade Task Manager:
  *   Tab 0: Applications (running windows, Running/Not Responding, End Task, Switch To, New Task)
  *   Tab 1: Processes    (live CreateToolhelp32Snapshot + Working Set memory, End Process)
@@ -308,6 +308,7 @@ static void tm_paint(HDC dc)
     Canvas *c = &g_tm_cv;
     canvas_clear(c);
     frame_paint(f, c);
+    frame_title(f, c, tr(L"Windows Task Manager"), NULL);
 
     int top = S(27);
     fill_rect(c, S(4), top, W - S(8), H - top - S(4), 0xFFF0F2F5);

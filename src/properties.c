@@ -55,7 +55,7 @@ static void refresh_glass(void)
     }
 }
 
-static Img prop_folder, prop_flag, prop_logo, prop_pic, prop_search, prop_desk;
+static Img prop_folder, prop_flag, prop_winflag, prop_logo, prop_pic, prop_search, prop_desk;
 static const wchar_t *const positions[]={L"Center",L"Tile",L"Stretch",L"Fit",L"Fill",L"Span"};
 static void prop_position_cb(int id,MenuItem *it)
 {
@@ -185,7 +185,7 @@ static void prop_label(PropSheet *p,int x,int y,int w,const wchar_t *s)
 }
 static void prop_note(PropSheet *p,int x,int y,int w,int h,const wchar_t *s)
 {
-    text_at(&p->cv,font(12,FW_NORMAL),s,S(x),S(y),S(w),S(h),DT_WORDBREAK|DT_END_ELLIPSIS,0xFF111427);
+    text_at(&p->cv,font(12,FW_NORMAL),s,S(x),S(y),S(w),S(h),DT_WORDBREAK,0xFF111427);
 }
 static void prop_button(PropSheet *p,int id,int x,int y,int w,const wchar_t *s,const wchar_t *target)
 {
@@ -246,7 +246,10 @@ static void prop_monitor(PropSheet *p,int x,int y,int w,BOOL logo)
     fill_rect(c,sx-1,sy-1,sw+3,sh+3,0xFFFFFFFF);
     fill_rect(c,sx-1,sy-1,sw+1,sh+1,0xFF777A80);
     fill_rect(c,sx,sy,sw,sh,logo?0xFFF8F8F5:0xFF345375);
-    if(logo) draw_img_at(c,&prop_logo,sx+(sw-sh)/2,sy,sh,sh,255);
+    if(logo) {
+        int pad=sh/8,fs=sh-pad*2;
+        draw_img_at(c,prop_winflag.px?&prop_winflag:&prop_flag,sx+(sw-fs)/2,sy+pad,fs,fs,255);
+    }
     else if(p->preview.px && p->tab!=2) {
         Img *im=&p->preview;
         int iw=im->w,ih=im->h;
@@ -382,11 +385,11 @@ static void prop_system_page(PropSheet *p)
         prop_label(p,204,111,182,L"Microsoft® Windows®");
         prop_label(p,204,130,182,L"Longhorn 4074 (Jade)");
         set_fact(L"os",s,256); prop_label(p,204,149,182,s);
-        set_fact(L"build",s,256); prop_label(p,204,168,182,s);
-        prop_label(p,195,208,175,tr(L"Registered to:"));
+        set_fact(L"build",s,256); prop_note(p,204,168,182,44,s);
+        prop_label(p,195,214,175,tr(L"Registered to:"));
         set_reg_str(HKEY_LOCAL_MACHINE,L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion",L"RegisteredOwner",s,256);
         if(!*s) set_fact(L"user",s,256);
-        prop_label(p,204,228,182,s);
+        prop_label(p,204,234,182,s);
         prop_label(p,195,268,180,tr(L"Computer:"));
         set_fact(L"cpu",s,256); prop_note(p,204,290,180,50,s);
         set_fact(L"ram",s,256); wcscat(s,tr(L" of RAM")); prop_label(p,204,343,182,s);
@@ -746,6 +749,7 @@ static void prop_open(const wchar_t *key)
         wc.lpszClassName=L"LonghornProperties";
         if(!RegisterClassW(&wc)) return;
         img_load(L"lhflag",&prop_flag);
+        img_load(L"startflag",&prop_winflag);
         img_load(L"sm-explorer",&prop_folder);
         img_load(L"set-longhorn@2x",&prop_logo);
         img_load(L"t-search",&prop_search);

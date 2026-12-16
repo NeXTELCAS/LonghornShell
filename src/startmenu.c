@@ -214,10 +214,9 @@ static void sm_paint_base(void)
     set_rect(c, px + S(3), py + S(3), pw - S(6), ph - S(6), 0xFFFFFFFF); /* punch through the ring's alpha inside */
     fill_rrect(c, px, py, pw, ph, SF(6), 0xFFFFFFFF);
     stroke_rrect(c, px, py, pw, ph, SF(6), 0xFFE8E8E8);
-    /* separators of the left column: 1 px, white .35 fading out at both ends */
-    double sep_y[2] = { 6 + 80 + 4, 489 };
-    for (int k = 0; k < 2; k++) {
-        int y = by + S(sep_y[k]);
+    /* bottom separator of the left column (above All Programs / Back): 1 px, white .35 fading out at both ends */
+    {
+        int y = by + S(489);
         int x0 = S(6 + 40), x1 = S(191 - 10);
         for (int i = x0; i < x1; i++) {
             double t = (double)(i - x0) / (x1 - x0);
@@ -343,8 +342,15 @@ static void sm_paint(void)
         double ax = ra.left + SF(4), ay = ra.top + SF(13);
         fill_tri(c, ax, ay, ax + SF(8), ay, ax + SF(4), ay + SF(4), 0xFF101A5C);
     }
-    /* the A to Z list or the search results in the program column, and the search box under it */
-    if (g_sm_mode != SMM_NORMAL) sm_paint_list(c);
+    /* pinned-programs separator only in normal mode, and the A to Z list or search results otherwise */
+    if (g_sm_mode == SMM_NORMAL) {
+        int y = S(SM_SH_T + 90), x0 = S(6 + 40), x1 = S(191 - 10);
+        for (int i = x0; i < x1; i++) {
+            double t = (double)(i - x0) / (x1 - x0);
+            double al = t < .2 ? t / .2 : (t > .8 ? (1 - t) / .2 : 1);
+            fill_rect(c, i, y, 1, 1, with_alpha(0xFFFFFF, .35 * al));
+        }
+    } else sm_paint_list(c);
     sm_paint_search_box(c);
     /* keyboard focus */
     if (g_sm_kbd && g_sm_key >= 0 && g_sm_key != g_sm_hot && !(g_sm_mode != SMM_NORMAL && g_smi[g_sm_key].kind == SK_PROG)) {

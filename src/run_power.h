@@ -508,9 +508,10 @@ static LRESULT CALLBACK pw_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if (g_pw_press != -1) { g_pw_press = -1; pw_paint(); }
         return 0;
     case WM_LBUTTONUP: {
-        ReleaseCapture();
-        int hit = pw_hit((short)LOWORD(lp), (short)HIWORD(lp)), was = g_pw_press;
+        int was = g_pw_press;
         g_pw_press = -1;
+        if (GetCapture() == h) ReleaseCapture();
+        int hit = pw_hit((short)LOWORD(lp), (short)HIWORD(lp));
         pw_paint();
         if (hit != was || hit < 0) return 0;
         pw_exec_btn(hit);

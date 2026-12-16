@@ -327,10 +327,10 @@ static void ex_title_crumbs(ExWin *e)
     }
     if (e->loc.kind == LK_CPL || e->loc.kind == LK_CPLCAT) {
         /* 4074: "Computer > Control Panel", and "Computer > Appearance and Themes" on a category */
-        str_copy(e->title, e->loc.kind == LK_CPL ? L"Control Panel" : CP_CATS[e->loc.cat].name, 260);
+        str_copy(e->title, e->loc.kind == LK_CPL ? tr(L"Control Panel") : tr(CP_CATS[e->loc.cat].name), 260);
         e->crumbs[0].pidl = pidl_known(&FID_Computer);
         pidl_name(e->crumbs[0].pidl, SIGDN_NORMALDISPLAY, e->crumbs[0].name, 80);
-        if (!e->crumbs[0].name[0]) str_copy(e->crumbs[0].name, L"Computer", 80);
+        if (!e->crumbs[0].name[0]) str_copy(e->crumbs[0].name, tr(L"Computer"), 80);
         str_copy(e->crumbs[1].name, e->title, 80);
         e->crumbs[1].pidl = NULL;
         e->ncrumbs = 2;
@@ -1215,7 +1215,7 @@ static void paint_header(ExWin *e, Canvas *c)
 static uint32_t ex_paper(const ExWin *e, BOOL navigation)
 {
     if (e->f.glass || !e->f.glass_panes) return 0xFFFFFFFF;
-    if (e->loc.kind == LK_SETTINGS) return navigation ? 0xBAEDF7FC : 0xD6FFFFFF;
+    if (e->loc.kind == LK_SETTINGS) return navigation ? 0xF6EDF7FC : 0xFCFFFFFF;
     return navigation ? 0xCFFFFFFF : 0xE2FFFFFF;
 }
 
@@ -1231,7 +1231,7 @@ static void paint_tree(ExWin *e, Canvas *c)
     memset(&sh, 0, sizeof(sh));
     sh.shadow = 0x4D000000;
     sh.sdy = S(1) > 0 ? S(1) : 1;
-    text_fx(c, font(13, FW_NORMAL), L"Folders", hr, DT_SINGLELINE | DT_VCENTER, 0xFFFFFFFF, &sh);
+    text_fx(c, font(13, FW_NORMAL), tr(L"Folders"), hr, DT_SINGLELINE | DT_VCENTER, 0xFFFFFFFF, &sh);
     int xx = r.right - S(22), xy = r.top + S(5);
     if (e->hot_part == HP_TREEX) { fill_rect(c, xx, xy, S(16), S(16), 0x4DFFFFFF); frame_rect(c, xx, xy, S(16), S(16), 0xFFFFFFFF); }
     draw_line(c, xx + SF(4.5), xy + SF(4.5), xx + SF(11.5), xy + SF(11.5), SF(2.2), 0xFF1B2A52, FALSE);
@@ -1345,12 +1345,12 @@ static int ex_nsel_files(ExWin *e)
 static const wchar_t *band_task_label(ExWin *e, int i)
 {
     if (e->rc_band.right - e->rc_band.left < S(475))
-        return i == 0 ? L"New folder" : i == 1 ? L"Print" : L"E-mail";
+        return tr(i == 0 ? L"New folder" : i == 1 ? L"Print" : L"E-mail");
     BOOL many = ex_nsel_files(e) > 1;
     switch (i) {
-    case 0: return L"Make a new folder";
-    case 1: return many ? L"Print these files" : L"Print this file";
-    default: return many ? L"E-mail these files" : L"E-mail this file";
+    case 0: return tr(L"Make a new folder");
+    case 1: return tr(many ? L"Print these files" : L"Print this file");
+    default: return tr(many ? L"E-mail these files" : L"E-mail this file");
     }
 }
 
@@ -1432,8 +1432,9 @@ static void paint_band(ExWin *e, Canvas *c)
         RECT last = band_task_rect(e, 2);
         int mx = last.right + S(19);
         RECT mr = { mx, r.top + S(19), mx + S(60), r.top + S(35) };
-        text_fx(c, e->hot_part == HP_BANDMORE ? font_u(12, FW_NORMAL) : font(12, FW_NORMAL), L"More", mr, DT_SINGLELINE | DT_VCENTER, 0xFFFFFFFF, &sh);
-        int tw = text_width(font(12, FW_NORMAL), L"More", 4);
+        const wchar_t *more_s = tr(L"More");
+        text_fx(c, e->hot_part == HP_BANDMORE ? font_u(12, FW_NORMAL) : font(12, FW_NORMAL), more_s, mr, DT_SINGLELINE | DT_VCENTER, 0xFFFFFFFF, &sh);
+        int tw = text_width(font(12, FW_NORMAL), more_s, (int)wcslen(more_s));
         double ax = mx + tw + SF(6), ay = r.top + SF(23.5);
         fill_tri(c, ax, ay, ax + SF(4), ay + SF(4), ax, ay + SF(8), 0xFFFFFFFF);
         fill_tri(c, ax + SF(5), ay, ax + SF(9), ay + SF(4), ax + SF(5), ay + SF(8), 0xFFFFFFFF);
@@ -1447,17 +1448,17 @@ static void paint_band(ExWin *e, Canvas *c)
         text_fx(c, font_px(L"Georgia", S(11), FW_BOLD, FALSE), L"i", irr, DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFFFFFFFF, NULL);
     } else {
         wchar_t big[32], unit[32];
-        const wchar_t *line = e->loading ? L"Searching this folder" : e->failed ? L"cannot be opened" : L"in this folder";
+        const wchar_t *line = tr(e->loading ? L"Searching this folder" : e->failed ? L"cannot be opened" : L"in this folder");
         int count = e->loc.kind == LK_FOLDER ? e->norder : e->nlinks;
         BOOL filtered = e->loc.kind != LK_FOLDER && e->filter.n;
-        if (filtered) { count = e->nlinks; line = L"matching the filter"; }
-        if (e->loading) { big[0] = 0; str_copy(unit, L"Loading\x2026", 32); }
-        else { _snwprintf(big, 32, L"%d", count); str_copy(unit, count == 1 ? L"item" : L"items", 32); }
+        if (filtered) { count = e->nlinks; line = tr(L"matching the filter"); }
+        if (e->loading) { big[0] = 0; str_copy(unit, tr(L"Loading\u2026"), 32); }
+        else { _snwprintf(big, 32, L"%d", count); str_copy(unit, tr(count == 1 ? L"item" : L"items"), 32); }
         if (e->loc.kind != LK_FOLDER && !filtered) {
             count = e->nlinks;
             _snwprintf(big, 32, L"%d", count);
-            str_copy(unit, e->loc.kind == LK_CPL ? L"categories" : count == 1 ? L"item" : L"items", 32);
-            line = e->loc.kind == LK_CPL ? L"in Control Panel" : L"in this category";
+            str_copy(unit, tr(e->loc.kind == LK_CPL ? L"categories" : count == 1 ? L"item" : L"items"), 32);
+            line = tr(e->loc.kind == LK_CPL ? L"in Control Panel" : L"in this category");
         }
         HFONT fbig = font(24, FW_NORMAL), funit = font(16, FW_NORMAL);
         int x = r.left + S(17), bw = big[0] ? text_width(fbig, big, (int)wcslen(big)) : 0;
@@ -1502,7 +1503,7 @@ static void paint_filter(ExWin *e, Canvas *c)
     if (e->loc.kind != LK_FOLDER) cp_side_paint(e, c);
     RECT fb = { r.left + S(e->loc.kind != LK_FOLDER ? 2 : 1), e->filter.r.top - S(1), r.left + S(e->loc.kind != LK_FOLDER ? 2 : 1) + S(116), e->filter.r.bottom + S(1) };
     sunken_box(c, fb.left, fb.top, fb.right - fb.left, fb.bottom - fb.top, e->tf == &e->filter);
-    e->filter.hint = L"Filter by";
+    e->filter.hint = tr(L"Filter by");
     e->filter.ink = INK;
     tf_paint(&e->filter, c);
     if (e->loc.kind == LK_FOLDER) {
@@ -1519,7 +1520,7 @@ static void paint_filter(ExWin *e, Canvas *c)
         fill_disc(c, pcx - SF(1), pcy - SF(1), SF(2.5), 0xFFFFFFFF);
         fill_rect(c, (int)(pcx - SF(2.5)), (int)pcy, S(5), S(1) > 0 ? S(1) : 1, 0xFF4A525A);
         if (!e->fav_open) fill_rect(c, (int)pcx, (int)(pcy - SF(2.5)), S(1) > 0 ? S(1) : 1, S(5), 0xFF4A525A);
-        text_at(c, font(12, FW_NORMAL), L"Storage Favorites", x + S(19), y, S(120), S(19), DT_SINGLELINE | DT_VCENTER, INK);
+        text_at(c, font(12, FW_NORMAL), tr(L"Storage Favorites"), x + S(19), y, S(120), S(19), DT_SINGLELINE | DT_VCENTER, INK);
         if (e->fav_open) {
             y += S(21);
             for (int i = 0; i < 6; i++, y += S(20)) {
@@ -1531,7 +1532,7 @@ static void paint_filter(ExWin *e, Canvas *c)
                 }
                 Img *im = place_image(fav_icon(i), S(16));
                 if (im) draw_img_at(c, im, ix + S(3), y + S(2), S(16), S(16), 255);
-                text_at(c, font(12, FW_NORMAL), FAVS[i].name, ix + S(24), y, S(100), S(19), DT_SINGLELINE | DT_VCENTER, e->hot_part == HP_FAVITEM + i ? 0xFF1D5BBF : INK);
+                text_at(c, font(12, FW_NORMAL), tr(FAVS[i].name), ix + S(24), y, S(100), S(19), DT_SINGLELINE | DT_VCENTER, e->hot_part == HP_FAVITEM + i ? 0xFF1D5BBF : INK);
             }
         }
     }
@@ -1547,7 +1548,7 @@ static void paint_filter(ExWin *e, Canvas *c)
             fill_rect(c, vx + S(60), e->hot_part == HP_VIEWSPIN_UP ? vy + S(2) : vy + vh / 2, S(15), vh / 2 - S(2), 0x8CC4DEF6);
         fill_rect(c, vx + S(58), vy + S(2), S(2), vh - S(4), 0xFFB4C5D0);
         if (g_viewglyph.px) draw_img_at(c, &g_viewglyph, vx + S(6), vy + S(5), S(11), S(12), 255);
-        text_at(c, font(12, FW_NORMAL), L"View", vx + S(27), vy, S(30), vh, DT_SINGLELINE | DT_VCENTER, 0xFF34445E);
+        text_at(c, font(12, FW_NORMAL), tr(L"View"), vx + S(27), vy, S(30), vh, DT_SINGLELINE | DT_VCENTER, 0xFF34445E);
         double ax = vx + SF(63.5), ay = vy + SF(3);
         fill_tri(c, ax, ay + SF(4), ax + SF(7), ay + SF(4), ax + SF(3.5), ay, 0xFF0D1F43);
         fill_tri(c, ax, ay + SF(11), ax + SF(7), ay + SF(11), ax + SF(3.5), ay + SF(15), 0xFF0D1F43);
@@ -1735,12 +1736,12 @@ static void paint_items(ExWin *e, Canvas *c)
             /* 4074 tiles: the name, then "Type: File Folder"; drives: how full they are and the free space */
             wchar_t l2[128] = L"", l3[128] = L"", v[64];
             if (it->drive && it->cap) {
-                _snwprintf(l2, 128, L"Percent Full: %d%%", (int)((it->cap - it->free) * 100 / it->cap));
+                _snwprintf(l2, 128, tr(L"Percent Full: %d%%"), (int)((it->cap - it->free) * 100 / it->cap));
                 fmt_size(it->free, v, 64);
-                _snwprintf(l3, 128, L"Free Space: %s", v);
+                _snwprintf(l3, 128, tr(L"Free Space: %s"), v);
             } else {
-                if (it->type[0]) _snwprintf(l2, 128, L"Type: %s", it->type);
-                if (!(it->attrs & SFGAO_FOLDER) && it->size) { fmt_size(it->size, v, 64); _snwprintf(l3, 128, L"Size: %s", v); }
+                if (it->type[0]) _snwprintf(l2, 128, tr(L"Type: %s"), it->type);
+                if (!(it->attrs & SFGAO_FOLDER) && it->size) { fmt_size(it->size, v, 64); _snwprintf(l3, 128, tr(L"Size: %s"), v); }
             }
             int lines = 1 + (l2[0] ? 1 : 0) + (l3[0] ? 1 : 0);
             int ty = y + (it->h - S(4) - lines * S(16)) / 2 + S(1);
@@ -1878,8 +1879,9 @@ static void paint_preview(ExWin *e, Canvas *c)
         text_at(c, font(13, FW_BOLD), l1, r.left + S(16), r.top + S(14), w - S(32), S(18), DT_SINGLELINE | DT_VCENTER, INK);
         if (l2[0]) text_at(c, font(11.5, FW_NORMAL), l2, r.left + S(16), r.top + S(36), w - S(32), S(16), DT_SINGLELINE | DT_VCENTER, 0xFF3A5270);
     } else {
-        int place = place_id(e->loc.pidl, SFGAO_FOLDER | SFGAO_FILESYSTEM);
-        Img *ic = place >= 0 ? place_image(place, S(48)) : NULL;
+        int icon = e->loc.pidl ? place_icon(e->loc.pidl, SFGAO_FOLDER | SFGAO_FILESYSTEM) : -1;
+        if (icon == -1) icon = sysicon_stock(SIID_DESKTOPPC);
+        Img *ic = icon != -1 ? place_image(icon, S(48)) : NULL;
         if (ic) draw_img_at(c, ic, ix, iy, S(48), S(48), 255);
         int xtxt = ic ? tx : r.left + S(16);
         text_at(c, font(13, FW_BOLD), e->title, xtxt, r.top + S(14), w - (xtxt - r.left) - S(16), S(18), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, INK);
@@ -1943,22 +1945,22 @@ static void cp_filter_results(ExWin *e, Canvas *c, int ox, int oy, int w)
         const CpCat *a = &CP_CATS[cat];
         for (int row = -1; row < 15; row++) {
             const wchar_t *label = row < 0 ? a->name : row < 6 ? a->tasks[row][0] : a->applets[row - 6].name;
-            if (!label || !StrStrIW(label, e->filter.s) || (row < 0 && e->loc.kind == LK_CPLCAT)) continue;
+            if (!label || !matches_ui(label, e->filter.s) || (row < 0 && e->loc.kind == LK_CPLCAT)) continue;
             BOOL hot = e->hot_part == HP_LINK + e->nlinks;
             if (y + S(35) > 0 && y < c->h) {
                 Img *icon = row < 0 ? &g_cpicon[cat] : row < 6 ? &g_taskarrow : cp_applet_icon(&a->applets[row - 6], cat * 9 + row - 6);
                 int size = S(row >= 0 && row < 6 ? 16 : 32);
                 draw_img_at(c, icon, ox + (S(38) - size)/2, y + (S(34) - size)/2, size, size, 255);
-                text_at(c, hot ? hover : normal, label, ox + S(43), y, w - S(47), S(18),
+                text_at(c, hot ? hover : normal, tr(label), ox + S(43), y, w - S(47), S(18),
                         DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, INK);
-                text_at(c, font(11, FW_NORMAL), row < 0 ? L"Control Panel" : a->name, ox + S(43), y + S(17),
+                text_at(c, font(11, FW_NORMAL), row < 0 ? tr(L"Control Panel") : tr(a->name), ox + S(43), y + S(17),
                         w - S(47), S(16), DT_SINGLELINE | DT_END_ELLIPSIS, 0xFF627383);
             }
             cp_add_link(e, ox, y - oy, w, S(35), row < 0 ? 1 : 5, row < 0 ? cat : cat * 15 + row);
             y += S(37);
         }
     }
-    text_at(c, font(13.33, FW_NORMAL), e->nlinks ? L"Matching Control Panel items" : L"No items match the filter.",
+    text_at(c, font(13.33, FW_NORMAL), tr(e->nlinks ? L"Matching Control Panel items" : L"No items match the filter."),
             ox + S(3), oy, w - S(6), S(20), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF000000);
     e->vs.total = y - oy + S(6);
 }
@@ -1973,7 +1975,7 @@ static void cp_paint(ExWin *e, Canvas *c, int ox, int oy, int w)
     if (e->filter.n) { cp_filter_results(e, c, ox, oy, w); return; }
     int x0 = ox, y = oy;
     if (e->loc.kind == LK_CPL) {
-        text_at(c, fh, L"Pick a category", x0, y, w, S(16), DT_SINGLELINE | DT_VCENTER, 0xFF000000);
+        text_at(c, fh, tr(L"Pick a category"), x0, y, w, S(16), DT_SINGLELINE | DT_VCENTER, 0xFF000000);
         y += S(18);
         int colw = min(S(255), w / 2);
         BOOL one_col = w < S(245) + S(200);
@@ -1982,12 +1984,13 @@ static void cp_paint(ExWin *e, Canvas *c, int ox, int oy, int w)
             BOOL hot = e->hot_part == HP_LINK + e->nlinks;
             Img *im = &g_cpicon[i];
             if (im->px) draw_img_at(c, im, cx, cy, S(48), S(48), 255);
-            int tw = text_width(f, CP_CATS[i].name, (int)wcslen(CP_CATS[i].name));
+            const wchar_t *nm = tr(CP_CATS[i].name);
+            int tw = text_width(f, nm, (int)wcslen(nm));
             int maxw = (one_col ? w : colw) - S(64);
-            int lines = tw > maxw ? min(S(46), text_measure(f, CP_CATS[i].name, maxw, DT_WORDBREAK).cy) : S(48);
+            int lines = tw > maxw ? min(S(46), text_measure(f, nm, maxw, DT_WORDBREAK).cy) : S(48);
             UINT fmt = tw > maxw ? DT_WORDBREAK : DT_SINGLELINE | DT_VCENTER;
             tw = min(tw, maxw);
-            text_at(c, hot ? fu : f, CP_CATS[i].name, cx + S(57), cy + (S(48)-lines)/2, maxw, lines, fmt | DT_END_ELLIPSIS, INK);
+            text_at(c, hot ? fu : f, nm, cx + S(57), cy + (S(48)-lines)/2, maxw, lines, fmt | DT_END_ELLIPSIS, INK);
             cp_add_link(e, cx, cy - oy, S(57) + tw, S(48), 1, i);
         }
         int rows = one_col ? CP_NCATS : (CP_NCATS + 1) / 2;
@@ -1997,30 +2000,32 @@ static void cp_paint(ExWin *e, Canvas *c, int ox, int oy, int w)
     const CpCat *cat = &CP_CATS[e->loc.cat];
     Img *ci = &g_cpicon[e->loc.cat];
     if (ci->px) draw_img_at(c, ci, x0, y + S(1), S(32), S(32), 255);
-    text_at(c, fh, cat->name, x0 + S(32), y, w - S(32), S(16), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF000000);
+    text_at(c, fh, tr(cat->name), x0 + S(32), y, w - S(32), S(16), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF000000);
     y += S(31);
     int ntasks = 0;
     for (int i = 0; i < 6 && cat->tasks[i][0]; i++) ntasks++;
     if (ntasks) {
-        text_at(c, fh, L"Pick a task...", x0, y, w, S(16), DT_SINGLELINE | DT_VCENTER, 0xFF000000);
+        text_at(c, fh, tr(L"Pick a task..."), x0, y, w, S(16), DT_SINGLELINE | DT_VCENTER, 0xFF000000);
         y += S(17);
         for (int i = 0; i < ntasks; i++, y += S(16)) {
             BOOL hot = e->hot_part == HP_LINK + e->nlinks;
             if (g_taskarrow.px) draw_img_at(c, &g_taskarrow, x0 + S(1), y, S(16), S(16), 255);
-            int tw = text_width(f, cat->tasks[i][0], (int)wcslen(cat->tasks[i][0]));
-            text_at(c, hot ? fu : f, cat->tasks[i][0], x0 + S(24), y, w - S(26), S(16), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, INK);
+            const wchar_t *tn = tr(cat->tasks[i][0]);
+            int tw = text_width(f, tn, (int)wcslen(tn));
+            text_at(c, hot ? fu : f, tn, x0 + S(24), y, w - S(26), S(16), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, INK);
             cp_add_link(e, x0, y - oy, S(24) + tw, S(16), 2, i);
         }
         y -= S(1);
     }
-    text_at(c, fh, L"Pick a Control Panel icon", x0, y, w, S(16), DT_SINGLELINE | DT_VCENTER, 0xFF000000);
+    text_at(c, fh, tr(L"Pick a Control Panel icon"), x0, y, w, S(16), DT_SINGLELINE | DT_VCENTER, 0xFF000000);
     y += S(18);
     for (int i = 0; i < 9 && cat->applets[i].name; i++, y += S(34)) {
         BOOL hot = e->hot_part == HP_LINK + e->nlinks;
         Img *im = cp_applet_icon(&cat->applets[i], e->loc.cat * 9 + i);
         if (im) draw_img_at(c, im, x0 + S(1), y, S(32), S(32), 255);
-        int tw = text_width(f, cat->applets[i].name, (int)wcslen(cat->applets[i].name));
-        text_at(c, hot ? fu : f, cat->applets[i].name, x0 + S(42), y, w - S(44), S(32), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, INK);
+        const wchar_t *an = tr(cat->applets[i].name);
+        int tw = text_width(f, an, (int)wcslen(an));
+        text_at(c, hot ? fu : f, an, x0 + S(42), y, w - S(44), S(32), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, INK);
         cp_add_link(e, x0, y - oy, S(42) + tw, S(32), 3, i);
     }
     e->vs.total = y - oy + S(10);
@@ -2032,7 +2037,7 @@ static void cp_side_paint(ExWin *e, Canvas *c)
     int x = r.left + S(2), y = r.top + S(5);
     BOOL hot = e->hot_part == HP_CPSWITCH;
     if (g_cpclassic.px) draw_img_at(c, &g_cpclassic, x, y, S(30), S(30), 255);
-    text_at(c, hot ? font_u(12, FW_NORMAL) : font(12, FW_NORMAL), L"Switch to Classic View", x + S(30), y, S(115), S(40), DT_WORDBREAK, INK);
+    text_at(c, hot ? font_u(12, FW_NORMAL) : font(12, FW_NORMAL), tr(L"Switch to Classic View"), x + S(30), y, S(115), S(40), DT_WORDBREAK, INK);
 }
 
 static void cp_link_do(ExWin *e, int kind, int arg)
@@ -2135,7 +2140,8 @@ static int ex_part_at(ExWin *e, int x, int y)
         RECT fb = { e->rc_filter.left, e->filter.r.top, e->rc_filter.left + S(118), e->filter.r.bottom };
         if (pt_in(&fb, x, y)) return HP_FILTERBOX;
         if (e->loc.kind != LK_FOLDER) {
-            RECT sw = { e->rc_filter.left, e->rc_filter.top + S(4), e->rc_filter.left + S(32) + text_width(font(12, FW_NORMAL), L"Switch to Classic View", 22), e->rc_filter.top + S(36) };
+            const wchar_t *sw_s = tr(L"Switch to Classic View");
+            RECT sw = { e->rc_filter.left, e->rc_filter.top + S(4), e->rc_filter.left + S(32) + text_width(font(12, FW_NORMAL), sw_s, (int)wcslen(sw_s)), e->rc_filter.top + S(36) };
             if (pt_in(&sw, x, y)) return HP_CPSWITCH;
             RECT vm = { e->rc_filter.left + S(2), e->rc_filter.bottom - S(25), e->rc_filter.left + S(79), e->rc_filter.bottom - S(3) };
             return pt_in(&vm, x, y) ? HP_VIEWMAIN : HP_NONE;
@@ -2784,7 +2790,7 @@ static PIDLIST_ABSOLUTE search_folder_pidl(const wchar_t *text, PCIDLIST_ABSOLUT
         if (SUCCEEDED(hr = cf->lpVtbl->MakeLeaf(cf, L"System.ItemNameDisplay", COP_VALUE_CONTAINS, NULL, &v, NULL, NULL, NULL, FALSE, &cond)) && cond &&
             SUCCEEDED(hr = SHCreateItemFromIDList(scope, &LH_IID_IShellItem, (void **)&si)) &&
             SUCCEEDED(hr = SHCreateShellItemArrayFromShellItem(si, &LH_IID_IShellItemArray, (void **)&arr))) {
-            ISearchFolderItemFactory_SetDisplayName(sf, title && *title ? title : L"Search Results");
+            ISearchFolderItemFactory_SetDisplayName(sf, title && *title ? title : tr(L"Search Results"));
             ISearchFolderItemFactory_SetScope(sf, arr);
             ISearchFolderItemFactory_SetCondition(sf, cond);
             if (FAILED(hr = ISearchFolderItemFactory_GetIDList(sf, &out))) out = NULL;
@@ -2838,8 +2844,8 @@ static void ex_search_go(ExWin *e)
     /* in this folder and the folders under it, if it is a folder on a disk; else in the user's own folder */
     PCIDLIST_ABSOLUTE scope = e->loc.kind == LK_FOLDER && e->fs_folder ? e->loc.pidl : NULL;
     wchar_t title[400];
-    if (scope) _snwprintf(title, 400, L"Search Results in %s", e->title);
-    else str_copy(title, L"Search Results", 400);
+    if (scope) _snwprintf(title, 400, tr(L"Search Results in %s"), e->title);
+    else str_copy(title, tr(L"Search Results"), 400);
     PIDLIST_ABSOLUTE p = search_folder_pidl(e->search.s, scope, title);
     if (p) { ex_go_pidl(e, p); CoTaskMemFree(p); }
 }
@@ -3140,7 +3146,7 @@ static void ex_part_click(ExWin *e, int part, int x, int y)
             PIDLIST_ABSOLUTE p = pidl_known(FAVS[i].id);
             wchar_t path[MAX_PATH] = L"";
             if (p) { SHGetPathFromIDListW(p, path); CoTaskMemFree(p); }
-            MenuItem *it = menu_add(m, FAVS[i].name, 0, 0);
+            MenuItem *it = menu_add(m, tr(FAVS[i].name), 0, 0);
             if (it && path[0]) it->path = _wcsdup(path);
         }
         g_exmenu = m;
@@ -3503,19 +3509,25 @@ static LRESULT CALLBACK ex_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_LBUTTONUP: {
         int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         if (frame_mouse(&e->f, msg, x, y)) return 0;
-        if (GetCapture() == h) ReleaseCapture();
-        BOOL ch;
-        if (e->sb_cap) { sb_mouse(e->sb_cap, msg, x, y, &ch); e->sb_cap = NULL; ex_invalidate(e); return 0; }
-        if (e->rubber) { e->rubber = FALSE; ex_selection_changed(e); return 0; }
-        if (e->maybe_drag && e->down_item >= 0 && !(wp & (MK_CONTROL | MK_SHIFT))) {
-            /* a click on one of several selected items selects just it */
-            ExItem *it = ex_item(e, e->down_item);
-            if (it && ex_nsel(e) > 1) ex_click_item(e, e->down_item, FALSE, FALSE);
-        }
+        ScrollBar *sb_cap = e->sb_cap;
+        BOOL rubber = e->rubber;
+        BOOL maybe_drag = e->maybe_drag;
+        int down_item = e->down_item;
+        int part = e->down_part;
+        e->sb_cap = NULL;
+        e->rubber = FALSE;
         e->maybe_drag = FALSE;
         e->down_item = -1;
-        int part = e->down_part;
         e->down_part = HP_NONE;
+        if (GetCapture() == h) ReleaseCapture();
+        BOOL ch;
+        if (sb_cap) { sb_mouse(sb_cap, msg, x, y, &ch); ex_invalidate(e); return 0; }
+        if (rubber) { ex_selection_changed(e); return 0; }
+        if (maybe_drag && down_item >= 0 && !(wp & (MK_CONTROL | MK_SHIFT))) {
+            /* a click on one of several selected items selects just it */
+            ExItem *it = ex_item(e, down_item);
+            if (it && ex_nsel(e) > 1) ex_click_item(e, down_item, FALSE, FALSE);
+        }
         if (part > HP_NONE && part == ex_part_at(e, x, y)) ex_part_click(e, part, x, y);
         ex_invalidate(e);
         return 0;
@@ -3841,7 +3853,7 @@ static void ex_open_arg(const wchar_t *arg_in)
         wchar_t text[600], loc[MAX_PATH], dn[300];
         search_ms_params(arg, text, loc, dn);
         PIDLIST_ABSOLUTE scope = loc[0] ? pidl_parse(loc) : NULL;
-        PIDLIST_ABSOLUTE sp = text[0] ? search_folder_pidl(text, scope, dn[0] ? dn : L"Search Results") : NULL;
+        PIDLIST_ABSOLUTE sp = text[0] ? search_folder_pidl(text, scope, dn[0] ? dn : tr(L"Search Results")) : NULL;
         if (scope) CoTaskMemFree(scope);
         if (sp) { ex_open(sp, LK_FOLDER, 0); CoTaskMemFree(sp); }
         else ShellExecuteW(NULL, NULL, L"explorer.exe", arg, NULL, SW_SHOWNORMAL);

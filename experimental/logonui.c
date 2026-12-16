@@ -1,4 +1,4 @@
-/* Longhorn 4074 Experimental LogonUI Replacement (VM Only, v0.1.7)
+/* Longhorn 4074 Experimental LogonUI Replacement (VM Only, v0.1.8)
  * 1:1 Build 4074 Aurora + Centered Frosted Lavender-Silver Glass Card LogonUI
  * faithfully modeled on assets/reference/longhorn-4074-03.jpg & longhorn-4074-10.jpg:
  *   - Full-screen edge-to-edge Build 4074 purple-violet Aurora (lh-aurora-lht.jpg / procedural)

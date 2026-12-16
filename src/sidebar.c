@@ -76,7 +76,7 @@ static wchar_t g_wx_city[64] = L"Redmond", g_wx_desc[64] = L"Partly Sunny";
 static volatile LONG g_wx_busy;
 static int g_cpu_pct, g_ram_pct;
 static ULONGLONG g_cpu_idle0, g_cpu_kern0, g_cpu_user0;
-static wchar_t g_media_title[128] = L"Windows Media Player";
+static wchar_t g_media_title[128] = L"Media Player";
 static DWORD g_media_tick;
 static wchar_t g_note_text[512];
 static HWND g_note_wnd, g_note_edit;
@@ -135,7 +135,7 @@ static void media_scan(void)
     g_media_tick = now;
     wchar_t found[128] = L"";
     EnumWindows(media_enum_cb, (LPARAM)found);
-    str_copy(g_media_title, found[0] ? found : L"Windows Media Player", 128);
+    str_copy(g_media_title, found[0] ? found : L"Media Player", 128);
 }
 
 static void rss_decode_xml(const char *src, size_t len, wchar_t *out, int cap)
@@ -714,9 +714,10 @@ static void paint_tile(View *v, Canvas *c, int k)
         GetLocalTime(&st);
         draw_clock(c, W / 2.0 - SF(40), y + SF(4), SF(80), &st);
         wchar_t tm[64], dt[64], line[140];
-        GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &st, NULL, tm, 64);
-        GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &st, L"MMM d", dt, 64, NULL);
-        _snwprintf(line, 140, L"%s, %s", tm, dt);
+        const wchar_t *loc = ui_zh ? L"zh-CN" : LOCALE_NAME_USER_DEFAULT;
+        GetTimeFormatEx(loc, TIME_NOSECONDS, &st, NULL, tm, 64);
+        GetDateFormatEx(loc, 0, &st, ui_zh ? L"M\u6708d\u65e5" : L"MMM d", dt, 64, NULL);
+        _snwprintf(line, 140, ui_zh ? L"%s %s" : L"%s, %s", tm, dt);
         RECT r = { 0, y + S(85), W, y + S(98) };
         text_fx(c, font(11, FW_NORMAL), line, r, DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFFFFFFFF, &fx);
         break;
@@ -795,8 +796,9 @@ static void paint_tile(View *v, Canvas *c, int k)
     }
     case TILE_MEDIA: {
         media_scan();
-        RECT tr = { S(8), y + S(6), W - S(8), y + S(22) };
-        text_fx(c, font(11, FW_NORMAL), g_media_title, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFFCFE8FF, &fx);
+        RECT mr = { S(8), y + S(6), W - S(8), y + S(22) };
+        const wchar_t *mtitle = !wcscmp(g_media_title, L"Media Player") ? tr(L"Media Player") : g_media_title;
+        text_fx(c, font(11, FW_NORMAL), mtitle, mr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFFCFE8FF, &fx);
         static const wchar_t *const MGLYPH[3] = { L"|<", L">||", L">|" };
         for (int i = 0; i < 3; i++) {
             RECT r = view_box(v, SBH_MEDIA + i);
@@ -837,8 +839,8 @@ static void paint_tile(View *v, Canvas *c, int k)
         RECT r1 = { S(56), y + S(8), W - S(6), y + S(32) };
         text_fx(c, font(18, FW_BOLD), tbuf, r1, DT_SINGLELINE | DT_VCENTER, 0xFFFFFFFF, &fx);
         RECT r2 = { S(56), y + S(31), W - S(6), y + S(47) };
-        text_fx(c, font(10.5, FW_NORMAL), desc, r2, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFFCFE8FF, &fx);
-        RECT r3 = { S(10), y + S(49), W - S(6), y + S(65) };
+        text_fx(c, font(10.5, FW_NORMAL), tr(desc), r2, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFFCFE8FF, &fx);
+        RECT r3 = { S(56), y + S(49), W - S(6), y + S(65) };
         text_fx(c, font(10, FW_NORMAL), city, r3, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF9EC2DE, &fx);
         break;
     }
@@ -860,6 +862,21 @@ static void view_paint(View *v, BOOL popup)
         fill_tri(c, ax, ay, ax + SF(8), ay, ax + SF(4), ay + SF(5), v->hot == SBH_MENU ? 0xFFFFFFFF : 0xFFC8CCD0);
     }
     for (int k = 0; k < v->n; k++) paint_tile(v, c, k);
+    if (!popup) {
+        BOOL sb_left = reg_dword(L"SidebarSide", 0) != 0;
+        if (g_maxmode) {
+            fill_rect(c, sb_left ? W - 1 : 0, 0, 1, H, 0x99000000);
+            fill_rect(c, sb_left ? W - 2 : 1, 0, 1, H, 0x33FFFFFF);
+        } else if (sb_left) {
+            fill_rect(c, W - 1, 0, 1, H, 0x99000000);
+            fill_rect(c, W - 2, 0, 1, H, 0x61FFFFFF);
+            fill_rect(c, W - 3, 0, 1, H, 0x66000000);
+        } else {
+            fill_rect(c, 0, 0, 1, H, 0x99000000);
+            fill_rect(c, 1, 0, 1, H, 0x61FFFFFF);
+            fill_rect(c, 2, 0, 1, H, 0x66000000);
+        }
+    }
     layered_update(v->h, c, v->x, v->y, 255);
 }
 
@@ -907,7 +924,7 @@ static void fly_paint(void)
     GetLocalTime(&st);
     draw_clock(c, (S(276) - S(252)) / 2.0, S(19), SF(252), &st);
     wchar_t tm[64];
-    GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &st, NULL, tm, 64);
+    GetTimeFormatEx(ui_zh ? L"zh-CN" : LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &st, NULL, tm, 64);
     TextFx fx = { 0, 0, 0, 0x99000000, 0, S(1), S(1) };
     RECT tr = { 0, S(19 + 252 + 10), S(276), S(19 + 252 + 10 + 26) };
     text_fx(c, font(22, FW_NORMAL), tm, tr, DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFFFFFFFF, &fx);
@@ -1027,6 +1044,7 @@ static void fly_open(void)
     SetWindowPos(g_fly, HWND_TOPMOST, x, top, fw, fh, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     fly_paint();
     SetTimer(g_fly, T_CLOCK, 1000, NULL);
+    SetTimer(g_fly, T_HOVER, 500, NULL);
 }
 
 static void fly_close(void)
@@ -1050,7 +1068,7 @@ static LRESULT CALLBACK fly_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             RECT r, s;
             GetWindowRect(h, &r);
             GetWindowRect(g_sidebar_on ? g_sb : g_tb, &s);
-            if (!pt_in(&r, pt.x, pt.y) && !pt_in(&s, pt.x, pt.y)) { KillTimer(h, T_HOVER); fly_close(); }
+            if (menus_open() || g_sm_open || (!pt_in(&r, pt.x, pt.y) && !pt_in(&s, pt.x, pt.y))) { KillTimer(h, T_HOVER); fly_close(); }
         }
         return 0;
     case WM_MOUSEMOVE: {
@@ -1071,7 +1089,7 @@ static LRESULT CALLBACK fly_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_LBUTTONDBLCLK:
         fly_close();
-        launch(L"ms-settings:dateandtime", NULL);
+        datetime_open();
         return 0;
     }
     return DefWindowProcW(h, msg, wp, lp);
@@ -1530,7 +1548,7 @@ static void sb_menu_cb(int id, MenuItem *it)
         tiles_repaint_kind(TILE_FEEDS);
         break;
     }
-    case SBM_DATETIME: launch(L"ms-settings:dateandtime", NULL); break;
+    case SBM_DATETIME: datetime_open(); break;
     case SBM_FOLDER: { launch_explorer(L"pictures"); break; }
     case SBM_WINTRAY: win_taskbar_peek(); break;
     case SBM_REMOVE: case SBM_UP: case SBM_DOWN: {
@@ -1578,6 +1596,7 @@ static void sb_menu(int x, int y, int tile)
     menu_free(m);
     m = menu_new(MK_STATIC, FALSE);
     if (!m) return;
+    m->prefix = TRUE;
     g_menu_tile = tile;
     if (tile >= 0) {
         if (tile == TILE_CLOCK) {
@@ -1668,7 +1687,7 @@ static void view_click(View *v, int code)
         g_slide_paused = !g_slide_paused;
         tiles_repaint_kind(TILE_SLIDES);
         break;
-    case SBH_PERF: launch(L"taskmgr.exe", NULL); break;
+    case SBH_PERF: taskmgr4074_open(); break;
     case SBH_WEATHER: wx_start_fetch(); tiles_repaint_kind(TILE_WEATHER); break;
     case SBH_MEDIA: case SBH_MEDIA + 1: case SBH_MEDIA + 2: {
         if (!g_demo) {
@@ -1697,9 +1716,9 @@ static void view_click(View *v, int code)
 static void view_dblclick(View *v, int code)
 {
     (void)v;
-    if (code == SBH_CLOCK) launch(L"ms-settings:dateandtime", NULL);
+    if (code == SBH_CLOCK) { fly_close(); datetime_open(); }
     else if (code == SBH_SLIDE) { launch_explorer(L"pictures"); }
-    else if (code == SBH_PERF) launch(L"taskmgr.exe", NULL);
+    else if (code == SBH_PERF) taskmgr4074_open();
 }
 
 static const wchar_t *view_tip(int code)
@@ -1720,7 +1739,7 @@ static const wchar_t *view_tip(int code)
     case SBH_CLOCK: {
         SYSTEMTIME st;
         GetLocalTime(&st);
-        GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_LONGDATE, &st, NULL, buf, 300, NULL);
+        GetDateFormatEx(ui_zh ? L"zh-CN" : LOCALE_NAME_USER_DEFAULT, DATE_LONGDATE, &st, NULL, buf, 300, NULL);
         return buf;
     }
     case SBH_SLIDE_PREV: return tr(L"Previous Slide");
@@ -1740,7 +1759,7 @@ static const wchar_t *view_tip(int code)
         tc = g_wx_temp_c; str_copy(city, g_wx_city, 64); str_copy(desc, g_wx_desc, 64);
         if (g_rss_cs_init) LeaveCriticalSection(&g_rss_cs);
         int disp = g_wx_metric ? tc : (tc * 9 / 5 + 32);
-        _snwprintf(buf, 300, L"%s: %d°%s (%s)\n%s", city, disp, g_wx_metric ? L"C" : L"F", desc, tr(L"Click to refresh, right-click for city/unit"));
+        _snwprintf(buf, 300, L"%s: %d°%s (%s)\n%s", city, disp, g_wx_metric ? L"C" : L"F", tr(desc), tr(L"Click to refresh, right-click for city/unit"));
         return buf;
     }
     case SBH_MEDIA: return tr(L"Previous Track");

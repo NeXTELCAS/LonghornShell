@@ -10,7 +10,7 @@
 #endif
 #define CUR_VER_A 0u
 #define CUR_VER_B 1u
-#define CUR_VER_C 7u
+#define CUR_VER_C 8u
 #define CUR_VER_SUF ""
 #define WIDEN_LITERAL(x) L##x
 #define WIDEN(x) WIDEN_LITERAL(x)

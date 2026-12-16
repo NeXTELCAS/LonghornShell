@@ -20,9 +20,9 @@ Both architectures use **src/LonghornShell.ico**. The renderer in `src/artwork.h
 To render a sample desktop on Windows, run this in the project folder. The renderer uses demo data and writes a bitmap to the specified path.
 
 ```powershell
-.\dist\LonghornShell-v0.1.7-x64.exe "/preview=$PWD\jade.bmp"
+.\dist\LonghornShell-v0.1.8-x64.exe "/preview=$PWD\jade.bmp"
 # Optional pack / 可选素材包
-.\dist\LonghornShell-v0.1.7-x64.exe "/pack=$PWD\Theme-Longhorn-4074-v0.1.3.zip" "/preview=$PWD\longhorn.bmp"
+.\dist\LonghornShell-v0.1.8-x64.exe "/pack=$PWD\Theme-Longhorn-4074-v0.1.3.zip" "/preview=$PWD\longhorn.bmp"
 ```
 
 ### Repeatable Windows checks
@@ -30,7 +30,7 @@ To render a sample desktop on Windows, run this in the project folder. The rende
 Use a disposable English Windows 11 VM with a clean user profile and default settings. Close other programs and leave the test session in the foreground. Choose the EXE for the test architecture. Keep `Theme-Jade-v0.1.1.zip` beside the EXE for the resource test.
 
 ```powershell
-$exe = (Resolve-Path .\dist\LonghornShell-v0.1.7-arm64.exe).Path
+$exe = (Resolve-Path .\dist\LonghornShell-v0.1.8-arm64.exe).Path
 .\tools\test-control.ps1 -Shell $exe -DisposableVM
 .\tools\test-resources.ps1 -Shell $exe
 .\tools\test-glass.ps1 -Shell $exe

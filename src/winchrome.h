@@ -195,6 +195,16 @@ static void chrome_sync(void)
         GetWindowRect(fg, &r);
     int bar_h = S(26);
     RECT bar = { r.left, r.top, r.right, r.top + bar_h };
+    MONITORINFO mi = { .cbSize = sizeof(mi) };
+    if (GetMonitorInfoW(MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST), &mi)) {
+        if (bar.left < mi.rcWork.left) bar.left = mi.rcWork.left;
+        if (bar.right > mi.rcWork.right) bar.right = mi.rcWork.right;
+        if (g_sidebar_on && g_sb_on_primary) {
+            int sb_l = g_sbv.x, sb_r = g_sbv.x + g_sbv.w;
+            if (sb_l > mi.rcWork.left && bar.right > sb_l && bar.left < sb_l) bar.right = sb_l;
+            else if (sb_l <= mi.rcWork.left && bar.left < sb_r && bar.right > sb_r) bar.left = sb_r;
+        }
+    }
     if (bar.right - bar.left < S(200)) { chrome_hide(); return; }
     BOOL zoomed = IsZoomed(fg);
     BOOL changed = (fg != g_chrome_target) || (zoomed != g_chrome_zoomed) || memcmp(&bar, &g_chrome_rc, sizeof(RECT)) != 0;
