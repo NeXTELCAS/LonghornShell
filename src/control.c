@@ -1,4 +1,4 @@
-/* Independent portable control center (v0.1.8, left-right Jade layout with hover help & Experimental tab).
+/* Independent portable control center (v0.1.9, left-right Jade layout with hover help & Experimental tab).
    Only the Start button launches /start. */
 #define IDC_NAV 90
 #define BI(en,zh) (ui_zh ? L##zh : L##en)
@@ -609,7 +609,7 @@ static BOOL exp_ensure_component(HWND owner, const wchar_t *base, const wchar_t 
     BOOL ok=FALSE;
     if (buf) {
         wchar_t url1[256], url2[256];
-        _snwprintf(url1,ARRAYSIZE(url1),RELEASE_ROOT L"download/v0.1.8/%s-%s.%s",base,arch,ext);
+        _snwprintf(url1,ARRAYSIZE(url1),RELEASE_ROOT L"download/v0.1.9/%s-%s.%s",base,arch,ext);
         _snwprintf(url2,ARRAYSIZE(url2),RELEASE_ROOT L"latest/download/%s-%s.%s",base,arch,ext);
         url1[ARRAYSIZE(url1)-1]=0; url2[ARRAYSIZE(url2)-1]=0;
         DWORD r=github_get(url1,buf,cap,&got,NULL);
@@ -1014,7 +1014,7 @@ static void control_layout(void)
     if (win11) {
         /* Left navigation rail (x: 0..175) */
         for (int i=0;i<TAB_COUNT;i++) add(-1,IDC_NAV+i,tabs[i],JADE_TAB,12,64+i*40,152,34);
-        add(-1,940,BI("v0.1.8 · Portable\nChanges auto-save","v0.1.8 · 免安装便携版\n更改自动保存"),0,14,436,148,34);
+        add(-1,940,BI("v0.1.9 · Portable\nChanges auto-save","v0.1.9 · 免安装便携版\n更改自动保存"),0,14,436,148,34);
         add(-1,903,style_btn,JADE_PUSH,12,478,152,32);
         add(-1,IDCANCEL,BI("Close","关闭"),JADE_PUSH,12,516,152,32);
     } else {
@@ -1720,7 +1720,7 @@ static int control_main(void)
     g_rim=CreateWindowExW(WS_EX_LAYERED|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,L"LonghornControlRim",L"",WS_POPUP,0,0,1,1,g_hwnd,NULL,g_inst,NULL);
     if (!g_rim) return 1;
     g_pw_wnd=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST|WS_EX_LAYERED,L"LonghornPowerDlg",L"",WS_POPUP,0,0,1,1,NULL,NULL,g_inst,NULL);
-    control_log(BI("Longhorn Control v0.1.8 ready. Click Start Longhorn to switch desktops.","Longhorn 控制中心 v0.1.8 已就绪。点击“启动 Longhorn”才会切换桌面。"));
+    control_log(BI("Longhorn Control v0.1.9 ready. Click Start Longhorn to switch desktops.","Longhorn 控制中心 v0.1.9 已就绪。点击“启动 Longhorn”才会切换桌面。"));
     apply_control_style(g_ctrl_style);
     ShowWindow(g_hwnd,SW_SHOW); jade_rim(TRUE); SetTimer(g_hwnd,1,1200,NULL);
     if (reg_dword(L"AutoUpdate",0)) check_update();

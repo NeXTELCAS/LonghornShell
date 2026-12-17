@@ -37,7 +37,7 @@ static void jade_rim(BOOL redraw)
         TextFx fx = {.glow = 0xFFFFFFFF, .glow_r = S(4), .glow_boost = 115};
         RECT title = {S(88), S(9), w - S(100), S(38)}, sub = {S(89), S(37), w - S(28), S(59)};
         text_fx(c, g_font_title, tr(L"Longhorn Control"), title, DT_SINGLELINE | DT_VCENTER, 0xFF102D40, &fx);
-        text_fx(c, g_font_sub, L"Windows Code Name Longhorn   \x00B7   Build 4074   /   v0.1.8",
+        text_fx(c, g_font_sub, L"Windows Code Name Longhorn   \x00B7   Build 4074   /   v0.1.9",
                 sub, DT_SINGLELINE | DT_VCENTER, 0xFF0B3346, &fx);
         layered_update(g_rim, c, r.left - side, r.top - top, 255);
     }
@@ -100,7 +100,7 @@ static void jade_page(HDC dc)
         if (flag.px) draw_img_at(&c, &flag, S(18), S(18), S(20), S(17), 255);
         text_at(&c, g_font_bold, L"Longhorn", S(48), S(12), S(122), S(18),
                 DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF1A1A1A);
-        text_at(&c, g_font_sub, ui_zh ? L"\x63A7\x5236\x4E2D\x5FC3 \x00B7 v0.1.8" : L"Control \x00B7 v0.1.8",
+        text_at(&c, g_font_sub, ui_zh ? L"\x63A7\x5236\x4E2D\x5FC3 \x00B7 v0.1.9" : L"Control \x00B7 v0.1.9",
                 S(48), S(30), S(122), S(16),
                 DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, 0xFF5F5F5F);
         fill_rect(&c, S(14), S(54), S(148), 1, 0xFFE5E5E5);

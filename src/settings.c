@@ -8,7 +8,7 @@
  * Part of LonghornShell.exe; included by main.c after explorer.c.
  */
 
-#define LH_SHELL_VERSION L"0.1.8"
+#define LH_SHELL_VERSION L"0.1.9"
 
 enum { SP_HOME, SP_SYSTEM, SP_DEVICES, SP_NETWORK, SP_APPEARANCE, SP_PROGRAMS, SP_USERS, SP_TIME, SP_GAMING, SP_ACCESS, SP_PRIVACY, SP_UPDATE, SP_SOUNDS, SP_ABOUT, SP_COUNT };
 

@@ -85,7 +85,7 @@ static LRESULT CALLBACK wm_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 
 static void watermark_render(void)
 {
-    static const wchar_t *const L1 = L"Longhorn Shell v0.1.8", *const L2 = L"Evaluation copy. Build 4074.idx02.040425-1535";
+    static const wchar_t *const L1 = L"Longhorn Shell v0.1.9", *const L2 = L"Evaluation copy. Build 4074.idx02.040425-1535";
     HFONT f = font(12, FW_NORMAL);
     SIZE a = text_measure(f, L1, 0, DT_SINGLELINE), b = text_measure(f, L2, 0, DT_SINGLELINE);
     int w = (a.cx > b.cx ? a.cx : b.cx) + S(4), lh = S(15), h = 2 * lh + S(3);

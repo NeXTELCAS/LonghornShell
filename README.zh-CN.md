@@ -18,6 +18,8 @@
 
 *两张图都由 v0.1.2 使用示例账户绘制。导入素材包后，需另行选择并确认壁纸才能得到图示背景。*
 
+当前本地开发版本为 v0.1.9。请参阅 [v0.1.9 更新说明](docs/v0.1.9.md)和[构建指南](docs/build.md)。
+
 ## [下载 v0.1.8](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.8)
 
 **从 v0.1.3 起，Longhorn Shell 支持 Windows 10 和 Windows 11。** 免安装版支持简体中文和英文，EXE 未签名。

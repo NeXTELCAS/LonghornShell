@@ -18,6 +18,8 @@ Try the two-column Start menu, taskbar, Sidebar and glass windows of Longhorn bu
 
 *Both previews use the v0.1.2 renderer and a sample account. Importing a pack keeps your wallpaper until you select a new one.*
 
+The local development version is v0.1.9. See the [v0.1.9 notes](docs/v0.1.9.en.md) and the [build guide](docs/build.en.md).
+
 ## [Download v0.1.8](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.8)
 
 **Starting with v0.1.3, Longhorn Shell supports Windows 10 and Windows 11.** The portable EXEs are unsigned and available in English and Simplified Chinese.

@@ -15,7 +15,7 @@
 
 ## Release notes
 
-[v0.1.8 · Dual-theme Control Center and Build 4074 authenticity](v0.1.8.en.md)
+[v0.1.9 · Dual-theme Control Center and Build 4074 authenticity](v0.1.9.en.md)
 
 [v0.1.2 · Single EXE, updates, themes and taskbar](v0.1.2.en.md)
 
