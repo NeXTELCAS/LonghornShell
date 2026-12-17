@@ -122,7 +122,7 @@ static void tray_menu_cb(int id, MenuItem *it)
     GetCursorPos(&pt);
     if (id == TR_NATIVE) { win_taskbar_peek(); return; }
     if (id == TR_SETTINGS) { open_control(); return; }
-    if (id == TR_DATETIME) { datetime_open(); return; }
+    if (id == TR_DATETIME) { launch(L"control.exe", L"timedate.cpl"); return; }
     if (id == TR_CENTER) { tray_activate(TR_NOTIFY, pt.x, pt.y); return; }
     if (id == TR_EXIT) { PostMessageW(g_tb, WM_APP_EXIT, 0, 0); return; }
     if (id == TR_SHOW) { PostMessageW(g_tb, WM_APP_START, 0, 0); return; }

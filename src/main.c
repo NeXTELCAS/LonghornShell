@@ -78,8 +78,7 @@ static double g_force_scale;
 #include "properties.c"
 static void run4074_open(void);
 static void session_shutdown_prompt(BOOL preview_only);
-static void datetime_open(void);
-static void taskmgr4074_open(void);
+
 #include "startmenu.c"
 #include "tray.c"
 static void status_hide(void);
@@ -115,8 +114,7 @@ static void rss_start_fetch(void);
 #include "aurora_live.h"
 #include "session.c"
 #include "run_power.h"
-#include "datetime_dlg.h"
-#include "taskmgr4074.h"
+
 #include "toast.c"
 #include "pack_builder.h"
 #include "control.c"

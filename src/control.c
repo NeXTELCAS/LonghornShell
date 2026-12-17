@@ -3,7 +3,7 @@
 #define IDC_NAV 90
 #define BI(en,zh) (ui_zh ? L##zh : L##en)
 static HWND g_hwnd, g_edit_log;
-static HBRUSH g_log_brush, g_warn_brush, g_rail_brush;
+static HBRUSH g_log_brush, g_warn_brush, g_log_w11_brush, g_warn_w11_brush, g_win11_brush, g_jade_brush;
 static int g_cur_tab;
 static HFONT g_font,g_font_bold,g_font_sub,g_font_title;
 static wchar_t g_log_buf[8192];
@@ -322,6 +322,11 @@ static void hover_info(int id, const wchar_t **title, const wchar_t **desc, BOOL
         *desc=BI("Toggles the Control Center, Settings, and Explorer interface between Simplified Chinese and English immediately.",
                  "在简体中文与英文之间即时切换控制中心、Longhorn 设置以及资源管理器菜单的界面语言，并自动保存偏好。");
         return;
+    case 903:
+        *title=BI("Control Center Visual Style","控制中心界面风格");
+        *desc=BI("Switches this Control Center window live between Modern Windows 11 Fluent style (rounded native frame & left rail) and Longhorn 4074 Jade style (glass frame & top tab bar).",
+                 "实时切换控制中心窗口外观：在“现代 Windows 11 风格（原生圆角窗口与左侧导航栏）”和“Longhorn 4074 Jade 玻璃风格（4074 玻璃外框与顶部标签栏）”之间自由切换并自动记忆。");
+        return;
     case 914:
         *title=BI("Longhorn Settings","Longhorn 设置");
         *desc=BI("Opens the standalone Longhorn 4074 Jade Settings window to browse appearance, display, system, and shell options.",
@@ -516,7 +521,7 @@ static void hover_info(int id, const wchar_t **title, const wchar_t **desc, BOOL
         } else {
             *title=BI("Hover Tip","悬浮说明");
             *desc=BI("Move your mouse over any tab, checkbox, dropdown, or button to view a detailed explanation of what it changes and how it works.",
-                     "将鼠标指针悬浮在任意左侧栏目、复选框、下拉框或按钮上，这里会显示该选项的详细文字说明与生效方式。");
+                     "将鼠标指针悬浮在任意栏目、复选框、下拉框或按钮上，这里会显示该选项的详细文字说明与生效方式。");
         }
         return;
     }
@@ -526,7 +531,7 @@ static void update_hover(int id)
 {
     if (id==g_hover_id) return;
     g_hover_id=id;
-    RECT r={S(176),S(450),S(748),S(532)};
+    RECT r={S(12),S(474),S(748),S(552)};
     InvalidateRect(g_hwnd,&r,FALSE);
 }
 
@@ -992,10 +997,10 @@ static void control_layout(void)
     while (count) DestroyWindow(children[--count]);
     g_edit_log=NULL;
     g_ngroups=0;
+    BOOL win11=(g_ctrl_style==0);
     g_font=font(12,FW_NORMAL); g_font_bold=font(12,FW_BOLD);
     g_font_title=font(19,FW_BOLD); g_font_sub=font(12,FW_NORMAL);
 
-    /* ---- Left Sidebar Navigation Rail (x: 0..164) ---- */
     const wchar_t *tabs[]={
         BI("Overview","概览"),
         BI("Desktop & UI","桌面与窗口"),
@@ -1003,153 +1008,189 @@ static void control_layout(void)
         BI("Startup & power","启动与关机"),
         BI("Experimental","实验性")
     };
-    for (int i=0;i<TAB_COUNT;i++) add(-1,IDC_NAV+i,tabs[i],JADE_TAB,10,14+i*46,144,40);
-    add(-1,940,BI("v0.1.8 · Portable\nChanges auto-save","v0.1.8 · 免安装便携版\n更改自动保存"),0,14,454,136,34);
-    add(-1,IDCANCEL,BI("Close","关闭"),JADE_PUSH,14,496,136,32);
+    const wchar_t *style_btn=win11?BI("Style: Longhorn 4074","样式：Longhorn 4074"):
+        BI("Style: Windows 11","样式：现代 Windows 11");
 
-    /* ---- Tab 0: Overview (x: 178..746, w: 568) ---- */
-    group(0,178,12,568,100,BI("Current status","当前状态"));
-    add(0,905,L"",0,192,34,540,18);
-    add(0,901,L"",0,192,54,540,18);
-    add(0,906,L"",0,192,74,540,18);
-    add(0,930,L"",0,192,92,540,18);
+    if (win11) {
+        /* Left navigation rail (x: 0..175) */
+        for (int i=0;i<TAB_COUNT;i++) add(-1,IDC_NAV+i,tabs[i],JADE_TAB,12,64+i*40,152,34);
+        add(-1,940,BI("v0.1.8 · Portable\nChanges auto-save","v0.1.8 · 免安装便携版\n更改自动保存"),0,14,436,148,34);
+        add(-1,903,style_btn,JADE_PUSH,12,478,152,32);
+        add(-1,IDCANCEL,BI("Close","关闭"),JADE_PUSH,12,516,152,32);
+    } else {
+        /* Top horizontal glossy Jade tab strip (y: 0..46) + bottom-right utility buttons */
+        for (int i=0;i<TAB_COUNT;i++) add(-1,IDC_NAV+i,tabs[i],JADE_TAB,14+i*148,7,140,32);
+        add(-1,903,style_btn,JADE_PUSH,590,478,156,32);
+        add(-1,IDCANCEL,BI("Close","关闭"),JADE_PUSH,590,516,156,32);
+    }
 
-    group(0,178,118,568,94,BI("Quick actions","快捷操作"));
-    add(0,912,BI("Start Longhorn","启动 Longhorn"),JADE_PUSH,192,140,172,28);
-    add(0,913,BI("Restore Windows","恢复 Windows"),JADE_PUSH,376,140,172,28);
-    add(0,902,BI("简体中文","English"),JADE_PUSH,560,140,172,28);
-    add(0,914,tr(L"Settings"),JADE_PUSH,192,174,172,28);
-    add(0,915,BI("File Explorer","文件资源管理器"),JADE_PUSH,376,174,172,28);
-    add(0,970,BI("Check & download","检查并下载更新"),JADE_PUSH,560,174,172,28);
+    int px=win11?184:14, pw=win11?562:732, top=win11?12:54;
+    int ix=px+14, iw=pw-28;
+    int bw3=(iw-20)/3, bw2=(iw-10)/2;
 
-    group(0,178,218,568,60,BI("One-click presets (fine-tune in Desktop & windows)","一键预设（可在“桌面与窗口”微调单项）"));
-    add(0,954,BI("Classic 4074","纯净 4074 复古"),JADE_PUSH,192,240,172,28);
-    add(0,955,BI("Modern layout","现代布局"),JADE_PUSH,376,240,172,28);
-    add(0,958,BI("Extended glass","扩展 · 整窗半透明"),JADE_PUSH,560,240,172,28);
+    /* ---- Tab 0: Overview ---- */
+    group(0,px,top,pw,98,BI("Current status","当前状态"));
+    add(0,905,L"",0,ix,top+30,iw,16);
+    add(0,901,L"",0,ix,top+47,iw,16);
+    add(0,906,L"",0,ix,top+64,iw,16);
+    add(0,930,L"",0,ix,top+80,iw,16);
 
-    group(0,178,284,568,160,BI("Activity log & updates","操作日志与更新"));
-    add(0,971,BI("Auto-download updates on startup","启动时自动检查并下载更新"),JADE_CHECK,192,306,360,22);
-    add(0,972,BI("Open app folder","打开程序目录"),JADE_PUSH,580,304,152,26);
+    group(0,px,top+104,pw,94,BI("Quick actions","快捷操作"));
+    add(0,912,BI("Start Longhorn","启动 Longhorn"),JADE_PUSH,ix,top+132,bw3,28);
+    add(0,913,BI("Restore Windows","恢复 Windows"),JADE_PUSH,ix+bw3+10,top+132,bw3,28);
+    add(0,902,BI("简体中文","English"),JADE_PUSH,ix+(bw3+10)*2,top+132,iw-(bw3+10)*2,28);
+    add(0,914,tr(L"Settings"),JADE_PUSH,ix,top+165,bw3,28);
+    add(0,915,BI("File Explorer","文件资源管理器"),JADE_PUSH,ix+bw3+10,top+165,bw3,28);
+    add(0,970,BI("Check & download","检查并下载更新"),JADE_PUSH,ix+(bw3+10)*2,top+165,iw-(bw3+10)*2,28);
+
+    group(0,px,top+204,pw,62,BI("One-click presets (fine-tune in Desktop & windows)","一键预设（可在“桌面与窗口”微调单项）"));
+    add(0,954,BI("Classic 4074","纯净 4074 复古"),JADE_PUSH,ix,top+232,bw3,28);
+    add(0,955,BI("Modern layout","现代布局"),JADE_PUSH,ix+bw3+10,top+232,bw3,28);
+    add(0,958,BI("Extended glass","扩展 · 整窗半透明"),JADE_PUSH,ix+(bw3+10)*2,top+232,iw-(bw3+10)*2,28);
+
+    int log_card_y=top+272, log_card_h=470-log_card_y;
+    group(0,px,log_card_y,pw,log_card_h,BI("Activity log & updates","操作日志与更新"));
+    add(0,971,BI("Auto-download updates on startup","启动时自动检查并下载更新"),JADE_CHECK,ix,log_card_y+28,iw-168,22);
+    add(0,972,BI("Open app folder","打开程序目录"),JADE_PUSH,ix+iw-156,log_card_y+26,156,26);
     g_edit_log=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",g_log_buf,
         WS_CHILD|WS_VSCROLL|ES_MULTILINE|ES_AUTOVSCROLL|ES_READONLY,
-        S(192),S(336),S(540),S(98),g_hwnd,(HMENU)990,g_inst,NULL);
+        S(ix),S(log_card_y+58),S(iw),S(470-(log_card_y+58)-10),g_hwnd,(HMENU)990,g_inst,NULL);
     SendMessageW(g_edit_log,WM_SETFONT,(WPARAM)g_font,FALSE);
     pages[count]=0; children[count++]=g_edit_log;
 
-    /* ---- Tab 1: Desktop & windows (two columns inside right pane) ---- */
-    group(1,178,12,278,228,BI("Taskbar & Start menu","任务栏与开始菜单"));
-    group(1,178,244,278,142,BI("Pins, Run, cursors & multi-mon","固定、运行、光标与多屏"));
-    group(1,466,12,280,374,BI("Sidebar, windows & desktop","侧边栏、窗口与桌面"));
+    /* ---- Tab 1: Desktop & windows (two columns inside content pane) ---- */
+    int col_gap=10, col_w=(pw-col_gap)/2, c1x=px, c2x=px+col_w+col_gap;
+    int c1i=c1x+12, c2i=c2x+12, cw=col_w-24;
+    int g0_h=win11?240:216;
+    int g2_y=top+g0_h+6, g2_h=414-g2_y;
+    int g1_h=414-top;
+    group(1,c1x,top,col_w,g0_h,BI("Taskbar & Start menu","任务栏与开始菜单"));
+    group(1,c1x,g2_y,col_w,g2_h,BI("Pins, Run, cursors & multi-mon","固定、运行、光标与多屏"));
+    group(1,c2x,top,pw-col_w-col_gap,g1_h,BI("Sidebar, windows & desktop","侧边栏、窗口与桌面"));
 
-    int y0=29, y1=29, y2=277, y3=38;
+    int row_step=win11?17:15, row_h=win11?16:15;
+    int y0=top+(win11?30:28), y1=top+(win11?29:28), y2=g2_y+(win11?47:43), y3=top+36;
     for (int i=0;i<(int)ARRAYSIZE(options);++i) {
         const Option *o=&options[i];
         const wchar_t *txt=ui_zh?o->zh:o->en;
         if (o->group==0) {
-            add(1,1000+i,txt,JADE_CHECK,190,y0,256,16);
-            y0+=17;
+            add(1,1000+i,txt,JADE_CHECK,c1i,y0,cw,row_h);
+            y0+=row_step;
         } else if (o->group==1) {
-            add(1,1000+i,txt,JADE_CHECK,478,y1,258,16);
-            y1+=16;
+            add(1,1000+i,txt,JADE_CHECK,c2i,y1,pw-col_w-col_gap-24,row_h);
+            y1+=row_step;
         } else if (o->group==2) {
-            add(1,1000+i,txt,JADE_CHECK,190,y2,256,16);
-            y2+=17;
+            add(1,1000+i,txt,JADE_CHECK,c1i,y2,cw,row_h);
+            y2+=row_step;
         } else if (o->group==3) {
-            add(3,1000+i,txt,JADE_CHECK,192,y3,352,24);
+            add(3,1000+i,txt,JADE_CHECK,ix,y3,iw-196,24);
             y3+=34;
         }
     }
 
-    add(1,980,BI("Keep pinned app icons when closed","关闭所有窗口后仍保留固定应用图标"),JADE_CHECK,190,260,256,16);
-    add(1,985,BI("Sidebar edge","侧边栏位置"),0,190,331,114,16);
-    HWND sbc=add_combo(1,9891,190,348,116,100);
+    add(1,980,BI("Keep pinned app icons when closed","关闭所有窗口后仍保留固定应用图标"),JADE_CHECK,c1i,g2_y+(win11?30:28),cw,row_h);
+    int cb_lbl_y=win11?360:366, cb_y=win11?377:383;
+    int half_c=(cw-8)*42/100;
+    add(1,985,BI("Sidebar edge","侧边栏位置"),0,c1i,cb_lbl_y,half_c,15);
+    HWND sbc=add_combo(1,9891,c1i,cb_y,half_c,100);
     SendMessageW(sbc,CB_ADDSTRING,0,(LPARAM)BI("Right edge","右侧停靠"));
     SendMessageW(sbc,CB_ADDSTRING,0,(LPARAM)BI("Left edge","左侧停靠"));
 
-    add(1,987,BI("Window grouping","窗口合并方式"),0,312,331,134,16);
-    HWND grp=add_combo(1,988,312,348,134,130);
+    add(1,987,BI("Window grouping","窗口合并方式"),0,c1i+half_c+8,cb_lbl_y,cw-half_c-8,15);
+    HWND grp=add_combo(1,988,c1i+half_c+8,cb_y,cw-half_c-8,130);
     SendMessageW(grp,CB_ADDSTRING,0,(LPARAM)BI("Always combine","始终合并"));
     SendMessageW(grp,CB_ADDSTRING,0,(LPARAM)BI("Combine when full","任务栏已满时合并"));
     SendMessageW(grp,CB_ADDSTRING,0,(LPARAM)BI("Never combine","从不合并"));
     SendMessageW(grp,CB_ADDSTRING,0,(LPARAM)BI("Follow Windows","跟随 Windows"));
 
-    add(1,959,BI("Window glass","窗口玻璃"),0,478,348,96,18);
-    HWND gls=add_combo(1,949,576,345,160,120);
+    int c2w=pw-col_w-col_gap-24;
+    add(1,959,BI("Window glass","窗口玻璃"),0,c2i,win11?380:385,88,18);
+    HWND gls=add_combo(1,949,c2i+92,win11?377:382,c2w-92,120);
     SendMessageW(gls,CB_ADDSTRING,0,(LPARAM)BI("Clear Jade (default)","Jade 清透（默认）"));
     SendMessageW(gls,CB_ADDSTRING,0,(LPARAM)BI("Blurred (Blur)","模糊玻璃 (Blur)"));
     SendMessageW(gls,CB_ADDSTRING,0,(LPARAM)BI("Frosted (Acrylic)","亚克力磨砂 (Acrylic)"));
 
-    add(1,957,BI("Original 4074 · Solid panes","原版 4074 · 文件区实色"),JADE_PUSH,178,392,184,28);
-    add(1,956,BI("Extended · Translucent panes","扩展 · 整窗半透明"),JADE_PUSH,370,392,184,28);
-    add(1,953,BI("Folder Options...","文件夹选项..."),JADE_PUSH,562,392,184,28);
-    add(1,950,BI("Choosing a glass style enables Longhorn Explorer with Clear glass and previews it if running.","选择玻璃风格会启用 Longhorn 资源管理器并关闭模糊；外壳运行时立即打开预览。"),0,178,424,568,18);
+    int pbw=(pw-16)/3;
+    add(1,957,BI("Original 4074 · Solid panes","原版 4074 · 文件区实色"),JADE_PUSH,px,420,pbw,26);
+    add(1,956,BI("Extended · Translucent panes","扩展 · 整窗半透明"),JADE_PUSH,px+pbw+8,420,pbw,26);
+    add(1,953,BI("Folder Options...","文件夹选项..."),JADE_PUSH,px+(pbw+8)*2,420,pw-(pbw+8)*2,26);
+    add(1,950,BI("Choosing a glass style enables Longhorn Explorer with Clear glass and previews it if running.","选择玻璃风格会启用 Longhorn 资源管理器并关闭模糊；外壳运行时立即打开预览。"),0,px,450,pw,18);
 
     /* ---- Tab 2: Resources & themes ---- */
-    group(2,178,12,568,198,BI("Longhorn 4074  ·  Recommended pack","Longhorn 4074  ·  推荐原版素材包"));
-    add(2,936,BI("For study and research only. Rights belong to Microsoft and other owners. Redistribution permission is unverified. Download from GitHub (10.8 MiB, v0.1.3) or import a local ZIP.","仅供学习与研究使用。素材归微软及其他权利人所有，未核实再分发授权。可从 GitHub 下载（10.8 MiB，v0.1.3），也可导入已下载的 ZIP。"),0,192,34,540,44);
-    add(2,941,L"",JADE_PUSH,192,84,174,30);
-    add(2,932,BI("Import ZIP...","手动导入 ZIP..."),JADE_PUSH,376,84,172,30);
-    add(2,933,BI("Link folder...","关联文件夹..."),JADE_PUSH,558,84,174,30);
-    add(2,943,L"",0,192,120,540,22);
-    add(2,942,BI("Recommend Longhorn 4074 on startup when another pack is active","使用其他素材包时，启动控制中心会推荐 Longhorn 4074"),JADE_CHECK,192,146,540,22);
-    add(2,937,BI("Importing or switching packs keeps your current desktop wallpaper unchanged.","导入或切换素材包不会自动修改你的当前桌面壁纸。"),0,192,174,540,20);
+    int t2_c1h=win11?196:180;
+    group(2,px,top,pw,t2_c1h,BI("Longhorn 4074  ·  Recommended pack","Longhorn 4074  ·  推荐原版素材包"));
+    add(2,936,BI("For study and research only. Rights belong to Microsoft and other owners. Redistribution permission is unverified. Download from GitHub (10.8 MiB, v0.1.3) or import a local ZIP.","仅供学习与研究使用。素材归微软及其他权利人所有，未核实再分发授权。可从 GitHub 下载（10.8 MiB，v0.1.3），也可导入已下载的 ZIP。"),0,ix,top+32,iw,win11?42:34);
+    add(2,941,L"",JADE_PUSH,ix,top+(win11?80:70),bw3,28);
+    add(2,932,BI("Import ZIP...","手动导入 ZIP..."),JADE_PUSH,ix+bw3+10,top+(win11?80:70),bw3,28);
+    add(2,933,BI("Link folder...","关联文件夹..."),JADE_PUSH,ix+(bw3+10)*2,top+(win11?80:70),iw-(bw3+10)*2,28);
+    add(2,943,L"",0,ix,top+(win11?114:103),iw,20);
+    add(2,942,BI("Recommend Longhorn 4074 on startup when another pack is active","使用其他素材包时，启动控制中心会推荐 Longhorn 4074"),JADE_CHECK,ix,top+(win11?138:126),iw,22);
+    add(2,937,BI("Importing or switching packs keeps your current desktop wallpaper unchanged.","导入或切换素材包不会自动修改你的当前桌面壁纸。"),0,ix,top+(win11?166:152),iw,20);
 
-    group(2,178,220,568,224,BI("Theme manager, builder & slideshow","主题管理、打包器与相册"));
-    add(2,931,L"",0,192,242,540,20);
-    add_combo(2,944,192,268,280,170);
+    int t2_c2y=top+t2_c1h+(win11?8:6), t2_c2h=470-t2_c2y;
+    group(2,px,t2_c2y,pw,t2_c2h,BI("Theme manager, builder & slideshow","主题管理、打包器与相册"));
+    add(2,931,L"",0,ix,t2_c2y+30,iw,18);
+    add_combo(2,944,ix,t2_c2y+54,iw-266,170);
     theme_list();
-    add(2,945,BI("Switch","切换"),JADE_PUSH,482,266,100,28);
-    add(2,946,BI("Forget (keep files)","移除记录（保留文件）"),JADE_PUSH,590,266,142,28);
-    add(2,935,BI("Choose wallpaper...","选择壁纸..."),JADE_PUSH,192,302,174,28);
-    add(2,934,BI("Use Jade","使用 Jade"),JADE_PUSH,376,302,172,28);
-    add(2,947,BI("Open Themes","打开主题目录"),JADE_PUSH,558,302,174,28);
-    add(2,948,BI("Pack Theme ZIP...","打包主题 ZIP..."),JADE_PUSH,192,336,174,28);
-    add(2,9401,BI("Slideshow folder...","侧边栏相册目录..."),JADE_PUSH,376,336,172,28);
-    add(2,9402,BI("Aurora Preview","动态极光预览"),JADE_PUSH,558,336,174,28);
-    add(2,9403,BI("Apply 4074 Bliss Wallpaper","一键应用 4074 Bliss 壁纸"),JADE_PUSH,192,370,266,28);
-    add(2,9404,BI("Toggle 4074 Aero Cursors","切换 4074 Aero 光标方案"),JADE_PUSH,466,370,266,28);
-    add(2,938,BI("Pack a local folder into a theme ZIP, apply 4074 Bliss wallpaper, or toggle authentic 4074 Aero cursors.","支持一键打包本地主题 ZIP、应用 Build 4074 Bliss 桌面壁纸，或纯用户态切换原版 Aero 光标。"),0,192,404,540,34);
+    add(2,945,BI("Switch","切换"),JADE_PUSH,ix+iw-256,t2_c2y+52,92,28);
+    add(2,946,BI("Forget (keep files)","移除记录（保留文件）"),JADE_PUSH,ix+iw-156,t2_c2y+52,156,28);
+    add(2,935,BI("Choose wallpaper...","选择壁纸..."),JADE_PUSH,ix,t2_c2y+86,bw3,28);
+    add(2,934,BI("Use Jade","使用 Jade"),JADE_PUSH,ix+bw3+10,t2_c2y+86,bw3,28);
+    add(2,947,BI("Open Themes","打开主题目录"),JADE_PUSH,ix+(bw3+10)*2,t2_c2y+86,iw-(bw3+10)*2,28);
+    add(2,948,BI("Pack Theme ZIP...","打包主题 ZIP..."),JADE_PUSH,ix,t2_c2y+120,bw3,28);
+    add(2,9401,BI("Slideshow folder...","侧边栏相册目录..."),JADE_PUSH,ix+bw3+10,t2_c2y+120,bw3,28);
+    add(2,9402,BI("Aurora Preview","动态极光预览"),JADE_PUSH,ix+(bw3+10)*2,t2_c2y+120,iw-(bw3+10)*2,28);
+    add(2,9403,BI("Apply 4074 Bliss Wallpaper","一键应用 4074 Bliss 壁纸"),JADE_PUSH,ix,t2_c2y+154,bw2,28);
+    add(2,9404,BI("Toggle 4074 Aero Cursors","切换 4074 Aero 光标方案"),JADE_PUSH,ix+bw2+10,t2_c2y+154,iw-bw2-10,28);
+    add(2,938,BI("Pack a local folder into a theme ZIP, apply 4074 Bliss wallpaper, or toggle authentic 4074 Aero cursors.","支持一键打包本地主题 ZIP、应用 Build 4074 Bliss 桌面壁纸，或纯用户态切换原版 Aero 光标。"),0,ix,t2_c2y+188,iw,470-(t2_c2y+188)-6);
 
     /* ---- Tab 3: Startup & power ---- */
-    group(3,178,12,568,148,BI("Sign-in & exit screens","登录与退出效果"));
-    group(3,178,170,568,148,BI("Full-screen preview","全屏预览"));
+    group(3,px,top,pw,144,BI("Sign-in & exit screens","登录与退出效果"));
+    group(3,px,top+152,pw,144,BI("Full-screen preview","全屏预览"));
     const wchar_t *screens[]={
         BI("Welcome screen","欢迎画面"),
         BI("Restart","重新启动"),
         BI("Shut down","关机"),
         BI("Sign out","注销")
     };
-    for (int i=0;i<4;i++) add(3,960+i,screens[i],JADE_PUSH,192+138*i,194,128,30);
-    add(3,967,BI("Turn Off dialog (4074)","经典关机对话框 (4074)"),JADE_PUSH,192,232,266,30);
-    add(3,968,BI("Aurora screensaver","动态 Aurora 极光屏保"),JADE_PUSH,468,232,264,30);
-    add(3,964,BI("Preview anytime without starting the shell. Click or press Esc to return; no power action is performed.","无需启动外壳即可全屏预览。单击画面或按 Esc 立即返回，预览不会执行任何电源操作。"),0,192,270,540,40);
+    int bw4=(iw-30)/4;
+    for (int i=0;i<4;i++) add(3,960+i,screens[i],JADE_PUSH,ix+(bw4+10)*i,top+184,bw4,28);
+    add(3,967,BI("Turn Off dialog (4074)","经典关机对话框 (4074)"),JADE_PUSH,ix,top+218,bw2,28);
+    add(3,968,BI("Aurora screensaver","动态 Aurora 极光屏保"),JADE_PUSH,ix+bw2+10,top+218,iw-bw2-10,28);
+    add(3,964,BI("Preview anytime without starting the shell. Click or press Esc to return; no power action is performed.","无需启动外壳即可全屏预览。单击画面或按 Esc 立即返回，预览不会执行任何电源操作。"),0,ix,top+252,iw,36);
 
-    group(3,178,326,568,118,BI("Portable mode & recovery","免安装说明与恢复"));
-    add(3,965,BI("Portable edition runs alongside Explorer without administrator rights and never patches UEFI, BCD, or Windows system files.","免安装版与 Windows 资源管理器并行运行，无需管理员权限，不修改 UEFI、BCD 或任何系统文件。"),0,192,348,540,38);
-    add(3,966,BI("To exit at any time, click Restore Windows on Overview, choose Exit Longhorn Shell from the taskbar menu, or run LonghornShell.exe /restore.","随时可在“概览”点击“恢复 Windows”、在任务栏右键选择“退出 Longhorn Shell”，或运行 LonghornShell.exe /restore 恢复原生桌面。"),0,192,390,540,46);
+    int t3_c3y=top+304, t3_c3h=470-t3_c3y;
+    group(3,px,t3_c3y,pw,t3_c3h,BI("Portable mode & recovery","免安装说明与恢复"));
+    add(3,965,BI("Portable edition runs alongside Explorer without administrator rights and never patches UEFI, BCD, or Windows system files.","免安装版与 Windows 资源管理器并行运行，无需管理员权限，不修改 UEFI、BCD 或任何系统文件。"),0,ix,t3_c3y+30,iw,34);
+    add(3,966,BI("To exit at any time, click Restore Windows on Overview, choose Exit Longhorn Shell from the taskbar menu, or run LonghornShell.exe /restore.","随时可在“概览”点击“恢复 Windows”、在任务栏右键选择“退出 Longhorn Shell”，或运行 LonghornShell.exe /restore 恢复原生桌面。"),0,ix,t3_c3y+68,iw,470-(t3_c3y+68)-6);
 
     /* ---- Tab 4: Experimental (High Risk) ---- */
     add(4,991,BI("WARNING: May cause system crashes. Use at your own risk.",
-                 "警告：可能导致系统崩溃，后果自负"),0,192,20,540,20);
+                 "警告：可能导致系统崩溃，后果自负"),0,ix,top+6,iw,18);
     add(4,992,BI("Features below touch Windows sign-in architecture or protected system files. Test in a VM with snapshots.",
-                 "以下选项涉及 Windows 登录架构与系统受保护文件，仅建议在已做快照的虚拟机中测试。"),0,192,42,540,28);
+                 "以下选项涉及 Windows 登录架构与系统文件，仅建议在虚拟机快照中测试。"),0,ix,top+24,iw,30);
 
-    group(4,178,86,568,148,BI("Official Credential Provider (Logon User Tile)","官方 Credential Provider（登录框用户磁贴）"));
+    int t4_c1y=top+66, t4_c1h=win11?144:128;
+    group(4,px,t4_c1y,pw,t4_c1h,BI("Official Credential Provider (Logon User Tile)","官方 Credential Provider（登录框用户磁贴）"));
     add(4,993,BI("Uses Microsoft's official ICredentialProvider COM API to register a Longhorn-styled user tile on the sign-in screen without modifying LogonUI.exe. Requires Administrator (UAC) rights.",
-                 "通过微软官方 ICredentialProvider COM 接口在登录界面注册 Longhorn 风格用户磁贴，不修改 LogonUI.exe，需管理员 (UAC) 权限注册原生 COM DLL。"),0,192,108,540,46);
-    add(4,981,BI("Enable official Credential Provider logon tile experiment flag","启用官方 Credential Provider 登录磁贴实验配置标记"),JADE_CHECK,192,160,540,22);
-    add(4,982,BI("Register / Permission Guide...","查看权限与部署说明 / 注册磁贴..."),JADE_PUSH,192,190,260,30);
-    add(4,986,BI("Open Windows Lock Screen Settings","打开 Windows 锁屏界面设置"),JADE_PUSH,464,190,268,30);
+                 "通过微软官方 ICredentialProvider COM 接口在登录界面注册 Longhorn 风格用户磁贴，不修改 LogonUI.exe，需管理员 (UAC) 权限注册原生 COM DLL。"),0,ix,t4_c1y+30,iw,win11?42:34);
+    add(4,981,BI("Enable official Credential Provider logon tile experiment flag","启用官方 Credential Provider 登录磁贴实验配置标记"),JADE_CHECK,ix,t4_c1y+(win11?76:66),iw,22);
+    add(4,982,BI("Register / Permission Guide...","查看权限与部署说明 / 注册磁贴..."),JADE_PUSH,ix,t4_c1y+(win11?106:94),bw2,28);
+    add(4,986,BI("Open Windows Lock Screen Settings","打开 Windows 锁屏界面设置"),JADE_PUSH,ix+bw2+10,t4_c1y+(win11?106:94),iw-bw2-10,28);
 
-    group(4,178,244,568,200,BI("Replace LogonUI & System Components (1:1 Replication)","替换 LogonUI 等系统组件（1:1 复刻锁屏与登录）"));
+    int t4_c2y=t4_c1y+t4_c1h+8, t4_c2h=470-t4_c2y;
+    group(4,px,t4_c2y,pw,t4_c2h,BI("Replace LogonUI & System Components (1:1 Replication)","替换 LogonUI 等系统组件（1:1 复刻锁屏与登录）"));
     add(4,994,BI("VM RECOMMENDED · Critical risk: replacing LogonUI can crash Windows",
-                 "建议在虚拟机运行 · 极高风险：替换系统登录组件极易导致崩溃与黑屏"),0,192,266,540,20);
+                 "建议在虚拟机运行 · 极高风险：替换系统登录组件极易导致崩溃与黑屏"),0,ix,t4_c2y+30,iw,18);
     add(4,995,BI("1:1 lockscreen & logon replication replaces C:\\Windows\\System32\\LogonUI.exe and related components. Requires Administrator + TrustedInstaller ownership, and Windows Updates automatically revert it.",
-                 "实现 1:1 复刻原生锁屏/登录需要替换 C:\\Windows\\System32\\LogonUI.exe 等受保护系统组件。需授予管理员及 TrustedInstaller 权限，且 Windows 更新后会被自动还原。"),0,192,290,540,58);
-    add(4,983,BI("Replace LogonUI (VM)","替换 LogonUI（虚拟机）"),JADE_DANGER,192,356,196,34);
-    add(4,989,BI("Restore Original LogonUI","恢复原版 LogonUI"),JADE_PUSH,396,356,168,34);
-    add(4,984,BI("Safe 1:1 Preview","安全预览 1:1"),JADE_PUSH,572,356,160,34);
-    add(4,996,L"",0,192,400,540,34);
+                 "实现 1:1 复刻原生锁屏/登录需要替换 C:\\Windows\\System32\\LogonUI.exe 等受保护系统组件。需授予管理员及 TrustedInstaller 权限，且 Windows 更新后会被自动还原。"),0,ix,t4_c2y+50,iw,win11?52:44);
+    int b1w=(iw-20)*38/100, b2w=(iw-20)*32/100, b3w=iw-20-b1w-b2w;
+    int t4_by=t4_c2y+(win11?110:100);
+    add(4,983,BI("Replace LogonUI (VM)","替换 LogonUI（虚拟机）"),JADE_DANGER,ix,t4_by,b1w,32);
+    add(4,989,BI("Restore Original LogonUI","恢复原版 LogonUI"),JADE_PUSH,ix+b1w+10,t4_by,b2w,32);
+    add(4,984,BI("Safe 1:1 Preview","安全预览 1:1"),JADE_PUSH,ix+b1w+b2w+20,t4_by,b3w,32);
+    int t4_sy=t4_by+40;
+    add(4,996,L"",0,ix,t4_sy,iw,470-t4_sy-6);
 
     control_sync(); select_page(g_cur_tab);
     SendMessageW(g_hwnd,WM_SETREDRAW,TRUE,0);
@@ -1201,11 +1242,44 @@ static void control_size(RECT *suggested,UINT dpi)
     RECT a=m.rcWork;
     int w=a.right-a.left,h=a.bottom-a.top;
     g_s=g_force_scale>0?g_force_scale:dpi/96.0;
-    if (g_force_scale<=0) g_s=min(g_s,min(w/790.0,h/635.0));
-    int x=suggested?suggested->left:a.left+(w-S(760))/2;
-    int y=suggested?suggested->top:a.top+(h-S(540)+S(64))/2;
-    SetWindowPos(g_hwnd,NULL,x,y,S(760),S(540),SWP_NOZORDER|SWP_NOACTIVATE);
+    if (g_force_scale<=0) g_s=min(g_s,min(w/790.0,h/(g_ctrl_style==0?620.0:650.0)));
+    int cw=S(CTRL_W), ch=S(CTRL_H);
+    int ww=cw, wh=ch;
+    if (g_ctrl_style==0) {
+        RECT wr={0,0,cw,ch};
+        DWORD st=(DWORD)GetWindowLongPtrW(g_hwnd,GWL_STYLE);
+        DWORD ex=(DWORD)GetWindowLongPtrW(g_hwnd,GWL_EXSTYLE);
+        AdjustWindowRectEx(&wr,st,FALSE,ex);
+        ww=wr.right-wr.left;
+        wh=wr.bottom-wr.top;
+    }
+    int x=suggested?suggested->left:a.left+(w-ww)/2;
+    int y=suggested?suggested->top:a.top+(h-wh+(g_ctrl_style==0?0:S(64)))/2;
+    if (y<a.top+(g_ctrl_style==0?0:S(g_frame.top)+2)) y=a.top+(g_ctrl_style==0?0:S(g_frame.top)+2);
+    SetWindowPos(g_hwnd,NULL,x,y,ww,wh,SWP_NOZORDER|SWP_NOACTIVATE|SWP_FRAMECHANGED);
     control_layout();
+}
+static void apply_control_style(int style)
+{
+    g_ctrl_style=style?1:0;
+    reg_set_dword(L"ControlStyle",(DWORD)g_ctrl_style);
+    if (!g_hwnd) return;
+    BOOL vis=IsWindowVisible(g_hwnd);
+    DWORD st=(g_ctrl_style==0)
+        ?(WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_CLIPCHILDREN)
+        :(WS_POPUP|WS_SYSMENU|WS_MINIMIZEBOX|WS_CLIPCHILDREN);
+    if (vis) st|=WS_VISIBLE;
+    SetWindowLongPtrW(g_hwnd,GWL_STYLE,(LONG_PTR)st);
+    DWORD corner=(g_ctrl_style==0)?2:1;
+    DwmSetWindowAttribute(g_hwnd,33,&corner,sizeof(corner));
+    if (g_ctrl_style==0) {
+        COLORREF cap=RGB(243,243,243), txt=RGB(26,26,26);
+        DwmSetWindowAttribute(g_hwnd,35,&cap,sizeof(cap));
+        DwmSetWindowAttribute(g_hwnd,36,&txt,sizeof(txt));
+    }
+    SetWindowTextW(g_hwnd,tr(L"Longhorn Control"));
+    control_size(NULL,lh_dpi_window(g_hwnd));
+    jade_rim(TRUE);
 }
 static void download_done(DWORD result)
 {
@@ -1222,10 +1296,15 @@ static void download_done(DWORD result)
         BI("Download failed. Check your connection or import a local ZIP.","下载失败。请检查网络，或手动导入本地 ZIP。");
     SetDlgItemTextW(g_hwnd,943,status);
     control_log(status);
-    if (result==FETCH_OK) set_resources(g_hwnd,L"import",path);
-    else if (result!=FETCH_CANCEL) MessageBoxW(g_hwnd,status,L"Longhorn 4074",MB_ICONWARNING);
-    free(fetch_bytes); fetch_bytes=NULL;
-    control_sync();
+    if (result==FETCH_OK) {
+        set_resources(g_hwnd,L"import",path);
+        free(fetch_bytes); fetch_bytes=NULL;
+        control_sync();
+    } else {
+        free(fetch_bytes); fetch_bytes=NULL;
+        control_sync();
+        if (result!=FETCH_CANCEL) MessageBoxW(g_hwnd,status,L"Longhorn 4074",MB_ICONWARNING);
+    }
 }
 
 static void download_start(void)
@@ -1294,33 +1373,39 @@ static LRESULT CALLBACK control_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp)
     case WM_CTLCOLORSTATIC: {
         HWND ctl=(HWND)lp;
         int cid=GetDlgCtrlID(ctl);
+        BOOL win11=(g_ctrl_style==0);
         if (ctl==g_edit_log) {
-            SetTextColor((HDC)wp,RGB(16,47,66));
-            SetBkColor((HDC)wp,RGB(247,251,253));
-            return (LRESULT)(g_log_brush?g_log_brush:GetStockObject(WHITE_BRUSH));
+            SetTextColor((HDC)wp,win11?RGB(26,26,26):RGB(16,47,66));
+            SetBkColor((HDC)wp,win11?RGB(250,250,250):RGB(247,251,253));
+            HBRUSH br=win11?g_log_w11_brush:g_log_brush;
+            return (LRESULT)(br?br:GetStockObject(WHITE_BRUSH));
         }
         if (cid==991 || cid==992) {
-            SetTextColor((HDC)wp,cid==991?RGB(196,20,20):RGB(154,28,28));
-            SetBkColor((HDC)wp,RGB(255,238,238));
-            return (LRESULT)(g_warn_brush?g_warn_brush:GetStockObject(WHITE_BRUSH));
+            SetTextColor((HDC)wp,cid==991?RGB(196,43,28):RGB(122,28,22));
+            SetBkColor((HDC)wp,win11?RGB(253,243,242):RGB(255,238,238));
+            HBRUSH br=win11?g_warn_w11_brush:g_warn_brush;
+            return (LRESULT)(br?br:GetStockObject(WHITE_BRUSH));
         }
         if (cid==994) {
-            SetTextColor((HDC)wp,RGB(205,18,18));
+            SetTextColor((HDC)wp,RGB(196,43,28));
             SetBkColor((HDC)wp,RGB(255,255,255));
             return (LRESULT)GetStockObject(WHITE_BRUSH);
         }
-        if (cid==940) {
-            SetTextColor((HDC)wp,RGB(34,72,94));
-            SetBkColor((HDC)wp,RGB(217,232,240));
-            return (LRESULT)(g_rail_brush?g_rail_brush:GetStockObject(WHITE_BRUSH));
+        if (cid==940 || cid==950) {
+            SetTextColor((HDC)wp,win11?RGB(95,95,95):RGB(34,72,94));
+            SetBkColor((HDC)wp,win11?RGB(243,243,243):RGB(242,248,251));
+            HBRUSH br=win11?g_win11_brush:g_jade_brush;
+            return (LRESULT)(br?br:GetStockObject(WHITE_BRUSH));
         }
-        SetTextColor((HDC)wp,RGB(16,47,66)); SetBkColor((HDC)wp,RGB(255,255,255));
+        SetTextColor((HDC)wp,win11?RGB(26,26,26):RGB(16,47,66));
+        SetBkColor((HDC)wp,RGB(255,255,255));
         return (LRESULT)GetStockObject(WHITE_BRUSH);
     }
     case WM_APP_HOVER:
         update_hover((int)wp);
         return 0;
     case WM_MOVING: {
+        if (g_ctrl_style==0) return FALSE;
         RECT *r=(RECT*)lp;
         MONITORINFO mi={.cbSize=sizeof(mi)};
         if (GetMonitorInfoW(MonitorFromRect(r,MONITOR_DEFAULTTONEAREST),&mi)) {
@@ -1390,8 +1475,16 @@ static LRESULT CALLBACK control_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp)
         if (id==IDCANCEL) { DestroyWindow(h); return 0; }
         if (id==902) {
             reg_set_dword(L"LanguageZH",!ui_zh); ui_language_load(); control_notify();
+            SetWindowTextW(h,tr(L"Longhorn Control"));
             control_log(BI("Switched interface language to English.","已将界面语言切换为简体中文。"));
             PostMessageW(h,WM_APP+200,0,0); return 0;
+        }
+        if (id==903) {
+            apply_control_style(!g_ctrl_style);
+            control_log(g_ctrl_style==0
+                ?BI("Switched Control Center style to Modern Windows 11.","已将控制中心切换为现代 Windows 11 风格。")
+                :BI("Switched Control Center style to Longhorn 4074 Jade.","已将控制中心切换为 Longhorn 4074 Jade 玻璃风格。"));
+            return 0;
         }
         if (id==970) {
             control_log(BI("Checking GitHub for updates...","正在检查 GitHub 更新..."));
@@ -1580,7 +1673,10 @@ static LRESULT CALLBACK control_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp)
         InterlockedExchange(&cancel_fetch,1);
         if (g_log_brush) { DeleteObject(g_log_brush); g_log_brush=NULL; }
         if (g_warn_brush) { DeleteObject(g_warn_brush); g_warn_brush=NULL; }
-        if (g_rail_brush) { DeleteObject(g_rail_brush); g_rail_brush=NULL; }
+        if (g_log_w11_brush) { DeleteObject(g_log_w11_brush); g_log_w11_brush=NULL; }
+        if (g_warn_w11_brush) { DeleteObject(g_warn_w11_brush); g_warn_w11_brush=NULL; }
+        if (g_win11_brush) { DeleteObject(g_win11_brush); g_win11_brush=NULL; }
+        if (g_jade_brush) { DeleteObject(g_jade_brush); g_jade_brush=NULL; }
         PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(h,msg,wp,lp);
@@ -1603,7 +1699,11 @@ static int control_main(void)
     remember_theme(NULL);
     g_log_brush=CreateSolidBrush(RGB(247,251,253));
     g_warn_brush=CreateSolidBrush(RGB(255,238,238));
-    g_rail_brush=CreateSolidBrush(RGB(217,232,240));
+    g_log_w11_brush=CreateSolidBrush(RGB(250,250,250));
+    g_warn_w11_brush=CreateSolidBrush(RGB(253,243,242));
+    g_win11_brush=CreateSolidBrush(RGB(243,243,243));
+    g_jade_brush=CreateSolidBrush(RGB(242,248,251));
+    g_ctrl_style=reg_dword(L"ControlStyle",0)?1:0;
     const wchar_t *art[]={L"pl-computer",L"sm-settings",L"sm-paint",L"standby",L"lhflag",L"aurora",L"security"};
     for (int i=0;i<7;i++) img_load(art[i],&ctrl_images[i]);
     WNDCLASSW wc={.hInstance=g_inst,.lpfnWndProc=control_proc,.lpszClassName=L"LonghornControlWnd",
@@ -1621,7 +1721,7 @@ static int control_main(void)
     if (!g_rim) return 1;
     g_pw_wnd=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST|WS_EX_LAYERED,L"LonghornPowerDlg",L"",WS_POPUP,0,0,1,1,NULL,NULL,g_inst,NULL);
     control_log(BI("Longhorn Control v0.1.8 ready. Click Start Longhorn to switch desktops.","Longhorn 控制中心 v0.1.8 已就绪。点击“启动 Longhorn”才会切换桌面。"));
-    control_size(NULL,lh_dpi_window(g_hwnd));
+    apply_control_style(g_ctrl_style);
     ShowWindow(g_hwnd,SW_SHOW); jade_rim(TRUE); SetTimer(g_hwnd,1,1200,NULL);
     if (reg_dword(L"AutoUpdate",0)) check_update();
     if (g_old_exe[0]) PostMessageW(g_hwnd,CLEANUP_OLD_MESSAGE,0,0);

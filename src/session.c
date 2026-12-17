@@ -16,7 +16,7 @@ static RECT lo_dlg_rect(void)
 {
     RECT r;
     r.left = g_scr_w / 2 - S(156);
-    r.top = g_scr_h / 2 - S(246);
+    r.top = g_scr_h / 2 - S(120);
     if (r.top < S(10)) r.top = S(10);
     r.right = r.left + S(315);
     r.bottom = r.top + S(201);

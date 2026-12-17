@@ -1113,7 +1113,7 @@ static TextFx header_fx(const ExWin *e)
     TextFx fx;
     memset(&fx, 0, sizeof(fx));
     if (e->f.max) { fx.shadow = 0xCC000000; fx.sdy = S(1) > 0 ? S(1) : 1; fx.shadow_r = S(1); }
-    else { fx.glow = 0xFFFFFFFF; fx.glow_r = S(3); fx.glow_boost = 72; }
+    else { fx.glow = 0xFFFFFFFF; fx.glow_r = S(5); fx.glow_boost = 140; }
     return fx;
 }
 
@@ -1167,6 +1167,14 @@ static void paint_header(ExWin *e, Canvas *c)
     TextFx fx = header_fx(e);
     uint32_t ink = e->f.max ? 0xFFFFFFFF : (e->f.active ? 0xFF04053E : 0xB304053E);
     int right = e->f.w - S(100) - S(12) - (e->search_open ? S(190) : 0);
+    if (!e->f.max) {
+        int bg_r = e->f.w - S(106);
+        if (bg_r > S(140)) {
+            static const Stop hpill[] = { { 0, 0xCCF5FBFE }, { 520, 0xB8E8F4FA }, { 1000, 0xA4DCECF5 } };
+            fill_rrect_vgrad(c, S(81), S(14), bg_r - S(81), S(52), SF(7), hpill, 3);
+            stroke_rrect(c, S(81), S(14), bg_r - S(81), S(52), S(7), 0x88FFFFFF);
+        }
+    }
     RECT tr = { S(85), S(18), e->f.w - S(148), S(39) };
     if (e->ntabs == 1) text_fx(c, font(17, FW_NORMAL), e->title, tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, ink, &fx);
     ex_tabs(e, c, 0, 0);

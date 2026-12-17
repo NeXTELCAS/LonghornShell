@@ -99,9 +99,9 @@ static void watermark_render(void)
     /* Keep both lines clear of the tray and clock, including during a Windows taskbar preview. */
     BOOL sb_right = g_sidebar_on && g_sb_on_primary && reg_dword(L"SidebarSide", 0) == 0;
     int right = (sb_right ? g_scr_w - SB_W : g_scr_w) - S(6) + S(2);
-    int bottom = (g_tb_y > 0 ? g_tb_y : g_scr_h - TB_H) - S(10);
+    int bottom = (g_tb_y > 0 ? g_tb_y : g_scr_h - TB_H) - S(14);
     g_wm_x = right - w;
-    g_wm_y = bottom - 2 * lh;
+    g_wm_y = bottom - h;
 }
 
 /* Where the watermark window lives (HKCU\Software\NeXTELCAS\LonghornShell\WatermarkHost):

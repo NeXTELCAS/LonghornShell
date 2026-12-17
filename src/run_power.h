@@ -438,7 +438,7 @@ static void pw_paint(void)
             ui_zh ? L"\u53d6\u6d88" : L"Cancel", r.left, r.top, w - S(2), h - S(1),
             DT_SINGLELINE | DT_CENTER | DT_VCENTER, 0xFF25205F);
 
-    layered_update(g_pw_wnd, c, 0, 0, (BYTE)(g_pw_alpha > 255 ? 255 : g_pw_alpha));
+    layered_update(g_pw_wnd, c, g_pw_mon.left, g_pw_mon.top, (BYTE)(g_pw_alpha > 255 ? 255 : g_pw_alpha));
 }
 
 static void pw_close(void)

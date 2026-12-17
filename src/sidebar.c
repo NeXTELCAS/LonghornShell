@@ -348,7 +348,7 @@ static void wx_start_fetch(void)
 static void tiles_load_order(void)
 {
     wchar_t s[256];
-    reg_str(L"SidebarTiles", s, 256, L"feeds,clock,weather,perf,media,notes,slideshow,tray");
+    reg_str(L"SidebarTiles", s, 256, L"feeds,contacts,clock,slideshow,search,messages,tray");
     g_norder = 0;
     wchar_t *ctx = NULL;
     for (wchar_t *tok = wcstok(s, L",", &ctx); tok; tok = wcstok(NULL, L",", &ctx))
@@ -1089,7 +1089,7 @@ static LRESULT CALLBACK fly_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_LBUTTONDBLCLK:
         fly_close();
-        datetime_open();
+        launch(L"control.exe", L"timedate.cpl");
         return 0;
     }
     return DefWindowProcW(h, msg, wp, lp);
@@ -1548,7 +1548,7 @@ static void sb_menu_cb(int id, MenuItem *it)
         tiles_repaint_kind(TILE_FEEDS);
         break;
     }
-    case SBM_DATETIME: datetime_open(); break;
+    case SBM_DATETIME: launch(L"control.exe", L"timedate.cpl"); break;
     case SBM_FOLDER: { launch_explorer(L"pictures"); break; }
     case SBM_WINTRAY: win_taskbar_peek(); break;
     case SBM_REMOVE: case SBM_UP: case SBM_DOWN: {
@@ -1687,7 +1687,7 @@ static void view_click(View *v, int code)
         g_slide_paused = !g_slide_paused;
         tiles_repaint_kind(TILE_SLIDES);
         break;
-    case SBH_PERF: taskmgr4074_open(); break;
+    case SBH_PERF: launch(L"taskmgr.exe", NULL); break;
     case SBH_WEATHER: wx_start_fetch(); tiles_repaint_kind(TILE_WEATHER); break;
     case SBH_MEDIA: case SBH_MEDIA + 1: case SBH_MEDIA + 2: {
         if (!g_demo) {
@@ -1716,9 +1716,9 @@ static void view_click(View *v, int code)
 static void view_dblclick(View *v, int code)
 {
     (void)v;
-    if (code == SBH_CLOCK) { fly_close(); datetime_open(); }
+    if (code == SBH_CLOCK) { fly_close(); launch(L"control.exe", L"timedate.cpl"); }
     else if (code == SBH_SLIDE) { launch_explorer(L"pictures"); }
-    else if (code == SBH_PERF) taskmgr4074_open();
+    else if (code == SBH_PERF) launch(L"taskmgr.exe", NULL);
 }
 
 static const wchar_t *view_tip(int code)

@@ -693,7 +693,6 @@ static void task_menu(int i, int x, int y)
 #define TBM_TILEV     3
 #define TBM_DESKTOP   4
 #define TBM_TASKMGR   5
-#define TBM_LHTASKMGR 21
 #define TBM_SIDEBAR   6
 #define TBM_WINTRAY   7
 #define TBM_UPDATE    8
@@ -734,7 +733,6 @@ static void tb_menu_cb(int id, MenuItem *it)
     case TBM_TILEV: TileWindows(NULL, MDITILE_VERTICAL, NULL, 0, NULL); break;
     case TBM_DESKTOP: show_desktop(); break;
     case TBM_TASKMGR: launch(L"taskmgr.exe", NULL); break;
-    case TBM_LHTASKMGR: taskmgr4074_open(); break;
     case TBM_SIDEBAR: sidebar_set_open(!g_sidebar_on); break;
     case TBM_SBTOP: cfg.sidebar_top = !cfg.sidebar_top; reg_set_dword(L"SidebarOnTop", cfg.sidebar_top); apply_layout(); break;
     case TBM_WINTRAY: win_taskbar_peek(); break;
@@ -779,7 +777,6 @@ static void taskbar_menu(int x, int y)
     menu_add(m, tr(L"Tile Windows Vertically"), TBM_TILEV, 0);
     menu_add(m, tr(L"Show the Desktop"), TBM_DESKTOP, 0);
     menu_sep(m);
-    menu_add(m, tr(L"Longhorn Task Manager"), TBM_LHTASKMGR, 0);
     menu_add(m, tr(L"Task Manager"), TBM_TASKMGR, 0);
     menu_sep(m);
     menu_add(m, tr(L"Sidebar"), TBM_SIDEBAR, g_sidebar_on ? MI_CHECK : 0);
@@ -1210,7 +1207,7 @@ static LRESULT CALLBACK tb_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_APP_TASKMGR:
         if (g_sm_open) sm_close();
-        taskmgr4074_open();
+        launch(L"taskmgr.exe", NULL);
         return 0;
     case WM_APP_SWITCHER:
         if (g_sm_open) sm_close();
