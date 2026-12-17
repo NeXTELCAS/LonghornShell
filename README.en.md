@@ -2,9 +2,9 @@
 
 > **Longhorn asset notice · For study and research only.** The optional `Theme-Longhorn-4074-v0.1.3.zip` is a fan collection of wallpapers, Sidebar images, icons and sounds from several Longhorn builds. Some icons were extracted from screenshots. Microsoft and other rights holders retain their rights. **Redistribution permission has not been verified.** Apache-2.0 covers the code and original Jade pack. It does not cover this third-party collection. The restored Aero flag, the four-color Start flag and third-party imagery in previews are also excluded from the code license.
 
-[![Download Windows x64](https://img.shields.io/badge/Download-Windows%20x64-518AF7?style=for-the-badge&logo=github&logoColor=white&labelColor=202432)](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.8/LonghornShell-v0.1.8-x64.exe)  [![Download Windows arm64](https://img.shields.io/badge/Download-Windows%20arm64-518AF7?style=for-the-badge&logo=github&logoColor=white&labelColor=202432)](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.8/LonghornShell-v0.1.8-arm64.exe)
+[![Download Windows x64](https://img.shields.io/badge/Download-Windows%20x64-518AF7?style=for-the-badge&logo=github&logoColor=white&labelColor=202432)](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.9/LonghornShell-v0.1.9-x64.exe)  [![Download Windows arm64](https://img.shields.io/badge/Download-Windows%20arm64-518AF7?style=for-the-badge&logo=github&logoColor=white&labelColor=202432)](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.9/LonghornShell-v0.1.9-arm64.exe)
 
-[简体中文](README.md) · [Guides](docs/README.en.md) · [Themes repo](https://github.com/NeXTELCAS/LonghornShell-Themes) · [Release notes](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.8) · [Recovery](docs/recovery.en.md)
+[简体中文](README.md) · [Guides](docs/README.en.md) · [Themes repo](https://github.com/NeXTELCAS/LonghornShell-Themes) · [Release notes](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.9) · [Recovery](docs/recovery.en.md)
 
 Try the two-column Start menu, taskbar, Sidebar and glass windows of Longhorn build 4074 on Windows 10 and Windows 11. **Opening the EXE brings up Longhorn Control. Your desktop stays in place until you choose Start Longhorn.** No installer or administrator rights required.
 
@@ -18,22 +18,22 @@ Try the two-column Start menu, taskbar, Sidebar and glass windows of Longhorn bu
 
 *Both previews use the v0.1.2 renderer and a sample account. Importing a pack keeps your wallpaper until you select a new one.*
 
-The local development version is v0.1.9. See the [v0.1.9 notes](docs/v0.1.9.en.md) and the [build guide](docs/build.en.md).
+[v0.1.9 release notes](docs/v0.1.9.en.md)
 
-## [Download v0.1.8](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.8)
+## [Download v0.1.9](https://github.com/NeXTELCAS/LonghornShell/releases/tag/v0.1.9)
 
 **Starting with v0.1.3, Longhorn Shell supports Windows 10 and Windows 11.** The portable EXEs are unsigned and available in English and Simplified Chinese.
 
 Save your work and exit any running copy before testing. A spare Windows account or virtual machine is recommended.
 
-1. Check **Settings → System → About → System type**. Choose one file from the v0.1.8 release assets.
+1. Check **Settings → System → About → System type**. Choose one file from the v0.1.9 release assets.
 
    | Windows device | Portable download |
    | --- | --- |
-   | Intel or AMD, x64-based processor | [`LonghornShell-v0.1.8-x64.exe`](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.8/LonghornShell-v0.1.8-x64.exe) |
-   | Windows on Arm, including Windows 11 Arm VMs on Apple silicon | [`LonghornShell-v0.1.8-arm64.exe`](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.8/LonghornShell-v0.1.8-arm64.exe) |
+   | Intel or AMD, x64-based processor | [`LonghornShell-v0.1.9-x64.exe`](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.9/LonghornShell-v0.1.9-x64.exe) |
+   | Windows on Arm, including Windows 11 Arm VMs on Apple silicon | [`LonghornShell-v0.1.9-arm64.exe`](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.9/LonghornShell-v0.1.9-arm64.exe) |
 
-2. Compare the file's SHA-256 with [SHA256SUMS.txt](https://github.com/NeXTELCAS/LonghornShell/releases/latest/download/SHA256SUMS.txt). In PowerShell, run `Get-FileHash .\LonghornShell-v0.1.8-x64.exe -Algorithm SHA256` in the download folder. Substitute the Arm filename if needed.
+2. Compare the file's SHA-256 with [SHA256SUMS.txt](https://github.com/NeXTELCAS/LonghornShell/releases/download/v0.1.9/SHA256SUMS.txt). In PowerShell, run `Get-FileHash .\LonghornShell-v0.1.9-x64.exe -Algorithm SHA256` in the download folder. Substitute the Arm filename if needed.
 3. Open the downloaded EXE. In **Overview**, choose English or 简体中文. The setting applies to Longhorn Settings, the control center, property sheets and the main Start menu. Search Settings in either language. Some Explorer and Sidebar text remains English. Windows dialogs follow the system language.
 4. In **Desktop and windows**, choose **Restore Longhorn 4074** or **Modern layout**. The nine switches above the buttons update immediately. You can also adjust them individually. The options below keep their values. Return to **Overview → Start Longhorn**. Closing the control center leaves the running desktop active.
 
