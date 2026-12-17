@@ -66,5 +66,5 @@ static BOOL has_local_original(void)
 {
     wchar_t path[MAX_PATH];
     return (original_slot>=0 && pack_local(themes[original_slot].path)) ||
-        (theme_cache(path) && pack_file(path,ORIGINAL_BYTES));
+        (theme_cache(path,&original_download) && pack_file(path,ORIGINAL_BYTES));
 }

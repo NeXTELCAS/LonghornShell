@@ -19,6 +19,8 @@
 
 在启动提示或素材包页选择下载。程序会从独立的 [LonghornShell-Themes](https://github.com/NeXTELCAS/LonghornShell-Themes) 仓库下载约 10.8 MiB 的压缩包并用内置 SHA-256 校验。拒绝导入后，已校验的 ZIP 仍会保留。
 
+从 **素材包与主题** 点击 **复制 4074 下载链接** 可复制直链，点击 **下载 Jade ZIP** 会从主题仓库下载并校验模板。可用 **打开主题目录** 找到保存的 ZIP。
+
 **素材包 → 主题管理** 可管理最多 64 个导入或关联的主题。选中后点击 **切换**，也可点 **使用 Jade**。移除非当前主题的记录会保留文件。下载和导入的媒体保存在 `%LOCALAPPDATA%\LonghornShell\Themes`。程序会先校验并复用已有的 4074 素材或缓存 ZIP。旧版下载目录里的 ZIP 手动导入一次即可。
 
 **素材包只在内容更新时更改版本号，并与主程序分仓托管。** 所有官方及社区第三方创作者制作的主题包统一收录在 [LonghornShell-Themes](https://github.com/NeXTELCAS/LonghornShell-Themes)（也欢迎提交 PR 或 Issue 分享你的主题）。Longhorn 4074 素材包已更新至 v0.1.3（含 13 个原版 Aero 光标），Jade 模板仍为 v0.1.1。

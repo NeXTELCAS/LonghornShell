@@ -769,6 +769,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     wchar_t preview_pack[MAX_PATH]={0};
     int argc = 0;
     LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (argv && argc>1 && !_wcsicmp(argv[1],L"/apply-update")) {
+        int result=apply_staged_update(argc,argv);
+        LocalFree(argv);
+        return result;
+    }
+    const wchar_t *cleanup_update=NULL;
     for (int i = 1; argv && i < argc; i++) {
         const wchar_t *a = argv[i];
         /* Inspect media without changing preferences or starting a desktop. */
@@ -820,8 +826,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
             if (old) { WaitForSingleObject(old, 20000); CloseHandle(old); }
         }
         else if (!_wcsnicmp(a, L"/oldexe=", 8)) { str_copy(g_old_exe, a + 8, MAX_PATH); }
+        else if (!_wcsnicmp(a,L"/cleanup-update=",16)) cleanup_update=a+16;
         else if (!_wcsicmp(a, L"/restart-shell")) want_restart_shell = TRUE;
     }
+    if (cleanup_update) update_cleanup_helper(cleanup_update);
     if (argv) LocalFree(argv);
 
     DWORD path_length = GetModuleFileNameW(NULL, g_dir, MAX_PATH);

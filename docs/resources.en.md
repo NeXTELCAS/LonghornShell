@@ -19,6 +19,8 @@ Jade is the default on a fresh profile. Existing selections are preserved. The L
 
 Choose **Download** in the prompt or on the Resources page. The app downloads the 10.8 MiB archive from the dedicated [LonghornShell-Themes](https://github.com/NeXTELCAS/LonghornShell-Themes) repository and checks it against its embedded SHA-256. Declining import keeps the verified ZIP.
 
+In **Themes & packs**, use **Copy 4074 download link** to copy the direct URL, or **Download Jade ZIP** to save a verified template from the themes repository. Use **Open Themes** to find the ZIP.
+
 **Resources → Theme manager** keeps up to 64 imported or linked themes. Select one and choose **Switch**, or choose **Use Jade**. Forgetting an inactive theme keeps its files. Downloads and imported media are stored in `%LOCALAPPDATA%\LonghornShell\Themes`. The app checks saved 4074 media or the cached ZIP before downloading. If you have an older ZIP in Downloads, import it once.
 
 **Pack versions change only when their content changes, and packs are hosted separately from the app.** Official and third-party community theme packs are maintained in [LonghornShell-Themes](https://github.com/NeXTELCAS/LonghornShell-Themes) (contributions from third-party creators are welcome). The Longhorn 4074 pack is now v0.1.3 (with 13 authentic Aero cursors). The Jade template remains at v0.1.1.

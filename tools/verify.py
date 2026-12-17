@@ -2,11 +2,13 @@
 import argparse
 import hashlib
 from pathlib import Path
+import re
 import struct
 
 
 DIST = Path(__file__).resolve().parent.parent / 'dist'
 VERSION = '0.1.9'
+BUILD_REVISION = re.search(r'^#define BUILD_REVISION (\d+)u$', (DIST.parent/'src/update.h').read_text(), re.M)[1]
 
 
 def check(arch, machine, app):
@@ -23,7 +25,11 @@ def check(arch, machine, app):
     fields = ['0.1.9.4074', '0.1.9', 'NeXTELCAS', 'ResourceFolder', app+'.exe', '/start']
     fields += ['SettingsGlass', 'Exit Longhorn Shell', 'Find a setting', '查找设置', 'Apache-2.0.md',
                'Import ZIP...', 'Use Jade', 'Link folder...', 'Start Longhorn', 'Restore Windows', '启动 Longhorn', 'TaskGrouping', 'KeepPins', 'AutoUpdate', 'ThemePath%d',
-               '/NeXTELCAS/LonghornShell/releases/download/v%ls/%ls', '/oldexe=']
+               '/NeXTELCAS/LonghornShell/releases/download/v%ls/%ls', '/oldexe=', '/apply-update',
+               'Archive Versions', 'https://github.com/NeXTELCAS/LonghornShell',
+               'https://github.com/NeXTELCAS/LonghornShell-Themes',
+               'https://github.com/NeXTELCAS/LonghornShell-Themes/releases/download/longhorn-4074-v0.1.3/Theme-Longhorn-4074-v0.1.3.zip',
+               '/NeXTELCAS/LonghornShell-Themes/releases/download/jade-v0.1.1/Theme-Jade-v0.1.1.zip']
     for field in fields:
         if (field+'\0').encode('utf-16le') not in data:
             raise ValueError(f'Missing field {field}')
@@ -47,8 +53,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--write', action='store_true', help='generate checksums after a build')
     args = parser.parse_args()
-    sums = '# LonghornShell 0.1.9\n' + executable_hash('x64', 0x8664) + executable_hash('arm64', 0xaa64)
-    for extra in ('Theme-Jade-v0.1.1.zip', 'LonghornLogonUI-x64.exe', 'LonghornLogonUI-arm64.exe', 'LonghornCredProvider-x64.dll', 'LonghornCredProvider-arm64.dll'):
+    sums = f'# LonghornShell {VERSION}\n# Build revision {BUILD_REVISION}\n' + executable_hash('x64', 0x8664) + executable_hash('arm64', 0xaa64)
+    for extra in ('LonghornLogonUI-x64.exe', 'LonghornLogonUI-arm64.exe', 'LonghornCredProvider-x64.dll', 'LonghornCredProvider-arm64.dll'):
         p = DIST / extra
         if p.exists():
             sums += f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n'

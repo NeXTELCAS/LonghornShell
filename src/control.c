@@ -339,8 +339,8 @@ static void hover_info(int id, const wchar_t **title, const wchar_t **desc, BOOL
         return;
     case 970:
         *title=BI("Check & download updates","检查并下载更新");
-        *desc=BI("Queries GitHub Releases for a newer LonghornShell build, saves the versioned x64 or ARM64 executable in the current program folder, restarts into it, and prompts whether to delete the old version.",
-                 "连接 GitHub Releases 检查更新版本，将带版本号的 x64 / ARM64 新版保存到当前程序目录并重启至新版，随后弹窗确认是否删除旧版本。");
+        *desc=BI("Downloads and verifies the update, replaces this EXE in place, and restarts Longhorn Shell.",
+                 "下载并校验更新，原地替换当前 EXE，然后重启 Longhorn Shell。");
         return;
     case 954:
         *title=BI("Preset: Classic 4074","预设：纯净 4074 复古");
@@ -370,13 +370,38 @@ static void hover_info(int id, const wchar_t **title, const wchar_t **desc, BOOL
         return;
     case 971:
         *title=BI("Auto-download updates on startup","启动时自动检查并下载更新");
-        *desc=BI("When checked, opening Control Center automatically checks GitHub Releases in the background, saves the new versioned EXE into the current program folder, and restarts into it.",
-                 "勾选后，每次打开控制中心都会在后台自动检查 GitHub Releases，将带版本号的新版保存至当前程序目录并重启至新版，重启后询问是否删除旧版本。");
+        *desc=BI("Checks GitHub Releases and installs available updates when Control Center opens.",
+                 "打开控制中心时检查 GitHub Releases 并安装可用更新。");
         return;
     case 972:
         *title=BI("Open app folder","打开程序目录");
         *desc=BI("Opens the current program folder where versioned LonghornShell executables are stored.",
                  "在资源管理器中打开当前程序所在目录，方便查看或管理带版本号的 LonghornShell 可执行文件。");
+        return;
+    case 973:
+        *title=BI("Archive previous EXE","归档旧版 EXE");
+        *desc=BI("Copies the previous EXE to LocalAppData\\LonghornShell\\Archive Versions during updates.",
+                 "更新时将旧版 EXE 保存到 LocalAppData\\LonghornShell\\Archive Versions。");
+        return;
+    case 974:
+        *title=BI("Open archives","打开历史版本");
+        *desc=BI("Opens the folder containing your archived executables.","打开存放已归档 EXE 的目录。");
+        return;
+    case 975:
+        *title=BI("Project repository","打开项目仓库");
+        *desc=BI("Opens LonghornShell on GitHub.","在浏览器中打开 LonghornShell GitHub 仓库。");
+        return;
+    case 976:
+        *title=BI("Themes repository","打开主题仓库");
+        *desc=BI("Opens LonghornShell-Themes on GitHub.","在浏览器中打开 LonghornShell-Themes GitHub 仓库。");
+        return;
+    case 977:
+        *title=BI("Download Jade ZIP","下载 Jade ZIP");
+        *desc=BI("Saves the verified Jade template in the local Themes folder.","校验 Jade 模板 ZIP，并保存到本地 Themes 目录。");
+        return;
+    case 978:
+        *title=BI("Copy 4074 download link","复制 4074 下载链接");
+        *desc=BI("Copies the direct link to the Longhorn 4074 ZIP on GitHub.","复制 Longhorn 4074 ZIP 在 GitHub 上的直接下载地址。");
         return;
     case 980:
         *title=BI("Keep pinned app icons when closed","关闭所有窗口后仍保留固定应用图标");
@@ -612,10 +637,10 @@ static BOOL exp_ensure_component(HWND owner, const wchar_t *base, const wchar_t 
         _snwprintf(url1,ARRAYSIZE(url1),RELEASE_ROOT L"download/v0.1.9/%s-%s.%s",base,arch,ext);
         _snwprintf(url2,ARRAYSIZE(url2),RELEASE_ROOT L"latest/download/%s-%s.%s",base,arch,ext);
         url1[ARRAYSIZE(url1)-1]=0; url2[ARRAYSIZE(url2)-1]=0;
-        DWORD r=github_get(url1,buf,cap,&got,NULL);
+        DWORD r=github_get(url1,buf,cap,&got,NULL,0);
         if (r!=FETCH_OK || got<=4096 || buf[0]!='M' || buf[1]!='Z') {
             got=0;
-            r=github_get(url2,buf,cap,&got,NULL);
+            r=github_get(url2,buf,cap,&got,NULL,0);
         }
         if (r==FETCH_OK && got>4096 && buf[0]=='M' && buf[1]=='Z') {
             HANDLE f=CreateFileW(dest,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);
@@ -948,11 +973,17 @@ static void control_sync(void)
     _snwprintf(uinfo,ARRAYSIZE(uinfo),BI("Updates: %s","软件更新：%s"),update_label());
     SetDlgItemTextW(g_hwnd,930,uinfo);
     CheckDlgButton(g_hwnd,942,reg_dword(PACK_REMIND,1)?BST_CHECKED:BST_UNCHECKED);
-    SetDlgItemTextW(g_hwnd,941,fetch_thread?BI("Cancel download","取消下载"):has_local_original()?BI("Use saved 4074","使用本地 4074"):BI("Download Longhorn 4074","下载 Longhorn 4074"));
+    SetDlgItemTextW(g_hwnd,941,active_download==&original_download?BI("Cancel download","取消下载"):
+        has_local_original()?BI("Use saved 4074","使用本地 4074"):BI("Download Longhorn 4074","下载 Longhorn 4074"));
+    SetDlgItemTextW(g_hwnd,977,active_download==&jade_download?BI("Cancel download","取消下载"):
+        BI("Download Jade ZIP","下载 Jade ZIP"));
+    EnableWindow(GetDlgItem(g_hwnd,941),active_download!=&jade_download);
+    EnableWindow(GetDlgItem(g_hwnd,977),active_download!=&original_download);
     for (int id=932;id<=934;id++) EnableWindow(GetDlgItem(g_hwnd,id),!fetch_thread);
     EnableWindow(GetDlgItem(g_hwnd,902),!fetch_thread);
     EnableWindow(GetDlgItem(g_hwnd,970),!update_thread);
     CheckDlgButton(g_hwnd,971,reg_dword(L"AutoUpdate",0)?BST_CHECKED:BST_UNCHECKED);
+    CheckDlgButton(g_hwnd,973,reg_dword(ARCHIVE_SETTING,0)?BST_CHECKED:BST_UNCHECKED);
     CheckDlgButton(g_hwnd,980,reg_dword(L"KeepPins",1)?BST_CHECKED:BST_UNCHECKED);
     CheckDlgButton(g_hwnd,981,reg_dword(L"ExperimentalCredProvider",0)?BST_CHECKED:BST_UNCHECKED);
     wchar_t cur_lui[MAX_PATH]={0}, bak_lui[MAX_PATH]={0};
@@ -1050,11 +1081,15 @@ static void control_layout(void)
 
     int log_card_y=top+272, log_card_h=470-log_card_y;
     group(0,px,log_card_y,pw,log_card_h,BI("Activity log & updates","操作日志与更新"));
-    add(0,971,BI("Auto-download updates on startup","启动时自动检查并下载更新"),JADE_CHECK,ix,log_card_y+28,iw-168,22);
-    add(0,972,BI("Open app folder","打开程序目录"),JADE_PUSH,ix+iw-156,log_card_y+26,156,26);
+    add(0,971,BI("Update at startup","启动时自动更新"),JADE_CHECK,ix,log_card_y+28,bw3,22);
+    add(0,973,BI("Archive previous EXE","归档旧版 EXE"),JADE_CHECK,ix+bw3+10,log_card_y+28,bw3,22);
+    add(0,974,BI("Open archives","打开历史版本"),JADE_PUSH,ix+(bw3+10)*2,log_card_y+26,bw3,26);
+    add(0,972,BI("Open app folder","打开程序目录"),JADE_PUSH,ix,log_card_y+56,bw3,26);
+    add(0,975,BI("Project repository","打开项目仓库"),JADE_PUSH,ix+bw3+10,log_card_y+56,bw3,26);
+    add(0,976,BI("Themes repository","打开主题仓库"),JADE_PUSH,ix+(bw3+10)*2,log_card_y+56,bw3,26);
     g_edit_log=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",g_log_buf,
         WS_CHILD|WS_VSCROLL|ES_MULTILINE|ES_AUTOVSCROLL|ES_READONLY,
-        S(ix),S(log_card_y+58),S(iw),S(470-(log_card_y+58)-10),g_hwnd,(HMENU)990,g_inst,NULL);
+        S(ix),S(log_card_y+88),S(iw),S(470-(log_card_y+88)-10),g_hwnd,(HMENU)990,g_inst,NULL);
     SendMessageW(g_edit_log,WM_SETFONT,(WPARAM)g_font,FALSE);
     pages[count]=0; children[count++]=g_edit_log;
 
@@ -1125,7 +1160,8 @@ static void control_layout(void)
     add(2,933,BI("Link folder...","关联文件夹..."),JADE_PUSH,ix+(bw3+10)*2,top+(win11?80:70),iw-(bw3+10)*2,28);
     add(2,943,L"",0,ix,top+(win11?114:103),iw,20);
     add(2,942,BI("Recommend Longhorn 4074 on startup when another pack is active","使用其他素材包时，启动控制中心会推荐 Longhorn 4074"),JADE_CHECK,ix,top+(win11?138:126),iw,22);
-    add(2,937,BI("Importing or switching packs keeps your current desktop wallpaper unchanged.","导入或切换素材包不会自动修改你的当前桌面壁纸。"),0,ix,top+(win11?166:152),iw,20);
+    add(2,978,BI("Copy 4074 download link","复制 4074 下载链接"),JADE_PUSH,ix,top+(win11?164:150),bw2,26);
+    add(2,977,BI("Download Jade ZIP","下载 Jade ZIP"),JADE_PUSH,ix+bw2+10,top+(win11?164:150),iw-bw2-10,26);
 
     int t2_c2y=top+t2_c1h+(win11?8:6), t2_c2h=470-t2_c2y;
     group(2,px,t2_c2y,pw,t2_c2h,BI("Theme manager, builder & slideshow","主题管理、打包器与相册"));
@@ -1286,9 +1322,11 @@ static void download_done(DWORD result)
     WaitForSingleObject(fetch_thread,INFINITE);
     CloseHandle(fetch_thread);
     fetch_thread=NULL;
+    const ThemeDownload *theme=active_download;
+    active_download=NULL;
     if (cancelled()) result=FETCH_CANCEL;
     wchar_t path[MAX_PATH];
-    if (result==FETCH_OK && !save_download(path)) result=FETCH_DISK;
+    if (result==FETCH_OK && !save_download(path,theme)) result=FETCH_DISK;
     const wchar_t *status=result==FETCH_OK?BI("Verified ZIP saved to Themes.","已校验并保存到主题目录。"):
         result==FETCH_CANCEL?BI("Download cancelled.","已取消下载。"):
         result==FETCH_BAD?BI("Verification failed. Check the source or import manually.","文件校验失败，未保存。请检查来源或手动导入。"):
@@ -1296,50 +1334,55 @@ static void download_done(DWORD result)
         BI("Download failed. Check your connection or import a local ZIP.","下载失败。请检查网络，或手动导入本地 ZIP。");
     SetDlgItemTextW(g_hwnd,943,status);
     control_log(status);
-    if (result==FETCH_OK) {
-        set_resources(g_hwnd,L"import",path);
-        free(fetch_bytes); fetch_bytes=NULL;
-        control_sync();
-    } else {
-        free(fetch_bytes); fetch_bytes=NULL;
-        control_sync();
-        if (result!=FETCH_CANCEL) MessageBoxW(g_hwnd,status,L"Longhorn 4074",MB_ICONWARNING);
-    }
+    if (result==FETCH_OK && theme==&original_download) set_resources(g_hwnd,L"import",path);
+    free(fetch_bytes); fetch_bytes=NULL;
+    control_sync();
+    if (result!=FETCH_OK && result!=FETCH_CANCEL)
+        MessageBoxW(g_hwnd,status,theme==&jade_download?L"Jade":L"Longhorn 4074",MB_ICONWARNING);
 }
 
-static void download_start(void)
+static void download_start(const ThemeDownload *theme)
 {
+    if (g_demo || g_shotdir[0]) return;
     if (fetch_thread) {
-        InterlockedExchange(&cancel_fetch,1);
-        SetDlgItemTextW(g_hwnd,943,BI("Cancelling...","正在取消..."));
+        if (theme==active_download) {
+            InterlockedExchange(&cancel_fetch,1);
+            SetDlgItemTextW(g_hwnd,943,BI("Cancelling...","正在取消..."));
+        }
         return;
     }
     select_page(2);
-    InterlockedExchange(&cancel_fetch,0);
-    fetch_bytes=malloc(ORIGINAL_BYTES+1);
-    wchar_t path[MAX_PATH];
-    if (original_slot>=0) {
+    if (theme==&original_download && original_slot>=0) {
         ResourcePack *local=calloc(1,sizeof(*local));
         BOOL valid=local && pack_scan(local,themes[original_slot].path,TRUE) && original_pack(local);
         free(local);
-        if (valid) {
-            free(fetch_bytes); fetch_bytes=NULL;
-            set_resources(g_hwnd,L"switch",themes[original_slot].path); control_sync(); return;
-        }
+        if (valid) { set_resources(g_hwnd,L"switch",themes[original_slot].path); control_sync(); return; }
     }
-    if (fetch_bytes && theme_cache(path) && verified_file(path,fetch_bytes,ORIGINAL_BYTES,original_sha)) {
-        set_resources(g_hwnd,L"import",path);
+    InterlockedExchange(&cancel_fetch,0);
+    fetch_bytes=malloc(theme->size+1);
+    wchar_t path[MAX_PATH];
+    if (fetch_bytes && theme_cache(path,theme) && verified_file(path,fetch_bytes,theme->size,theme->sha)) {
+        if (theme==&original_download) set_resources(g_hwnd,L"import",path);
+        else {
+            const wchar_t *status=BI("Verified Jade ZIP is in Themes.","已校验，Jade ZIP 位于主题目录。");
+            SetDlgItemTextW(g_hwnd,943,status);
+            control_log(status);
+        }
         free(fetch_bytes); fetch_bytes=NULL; control_sync(); return;
     }
-    if (fetch_bytes) fetch_thread=CreateThread(NULL,0,fetch_original,g_hwnd,0,NULL);
+    active_download=theme;
+    if (fetch_bytes) fetch_thread=CreateThread(NULL,0,fetch_theme,g_hwnd,0,NULL);
     if (!fetch_thread) {
+        active_download=NULL;
         free(fetch_bytes); fetch_bytes=NULL;
         SetDlgItemTextW(g_hwnd,943,BI("Could not start the download.","无法启动下载。")); return;
     }
     SetDlgItemTextW(g_hwnd,943,BI("Connecting to GitHub...","正在连接 GitHub..."));
-    control_log(BI("Downloading Longhorn 4074 pack from GitHub...","正在从 GitHub 下载 Longhorn 4074 素材包..."));
+    control_log(theme==&jade_download?BI("Downloading Jade from LonghornShell-Themes...","正在从主题仓库下载 Jade..."):
+        BI("Downloading Longhorn 4074 from LonghornShell-Themes...","正在从主题仓库下载 Longhorn 4074..."));
     control_sync();
 }
+
 static void recommend_pack(void)
 {
     if (using_original || !reg_dword(PACK_REMIND,1) || g_demo || g_shotdir[0]) return;
@@ -1360,7 +1403,7 @@ static void recommend_pack(void)
     BOOL hide=FALSE;
     if (FAILED(TaskDialogIndirect(&config,&chosen,NULL,&hide))) return;
     if (hide) { reg_set_dword(PACK_REMIND,0); control_sync(); }
-    if (chosen==960) download_start();
+    if (chosen==960) download_start(&original_download);
     else if (chosen==961) { select_page(2); set_resources(g_hwnd,L"import",NULL); control_sync(); }
 }
 
@@ -1425,13 +1468,18 @@ static LRESULT CALLBACK control_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp)
             control_log(update_label());
             control_sync();
             if (update_state==2 && update_new_path[0]) {
-                if (!update_restart_into_new(h))
-                    control_log(BI("Saved new version, but failed to restart automatically.","新版已保存，但自动重启失败，请手动运行。"));
+                if (!update_restart_into_new(h)) {
+                    DeleteFileW(update_new_path);
+                    update_new_path[0]=0;
+                    update_state=3;
+                    control_log(BI("Could not start the update. The current EXE was kept.","无法启动更新，已保留当前 EXE。"));
+                    control_sync();
+                }
             }
         }
         return 0;
     case CLEANUP_OLD_MESSAGE:
-        update_prompt_delete_old(h);
+        update_prompt_archive_old(h);
         return 0;
     case OFFER_MESSAGE: recommend_pack(); return 0;
     case FETCH_MESSAGE: if (fetch_thread) download_done((DWORD)wp); return 0;
@@ -1491,8 +1539,27 @@ static LRESULT CALLBACK control_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp)
             check_update(); control_sync(); return 0;
         }
         if (id==971) { reg_set_dword(L"AutoUpdate",IsDlgButtonChecked(h,id)==BST_CHECKED); return 0; }
-        if (id==972) {
-            launch(g_dir,NULL);
+        if (id==972) { launch(g_dir,NULL); return 0; }
+        if (id==973) { reg_set_dword(ARCHIVE_SETTING,IsDlgButtonChecked(h,id)==BST_CHECKED); return 0; }
+        if (id==974) {
+            wchar_t path[MAX_PATH];
+            if (!app_dir(ARCHIVE_FOLDER,path) || !launch(path,NULL))
+                control_log(BI("Could not open the archive folder.","无法打开历史版本目录。"));
+            return 0;
+        }
+        if (id==975 || id==976) {
+            if (!launch(id==975?GITHUB_URL PROJECT_PATH:GITHUB_URL THEMES_PATH,NULL))
+                control_log(BI("Could not open the GitHub repository.","无法打开 GitHub 仓库。"));
+            return 0;
+        }
+        if (id==977) { download_start(&jade_download); return 0; }
+        if (id==978) {
+            const wchar_t url[]=GITHUB_URL ORIGINAL_PATH;
+            const wchar_t *status=clipboard_copy_text(h,url,ARRAYSIZE(url)-1)?
+                BI("4074 download link copied.","已复制 4074 下载链接。"):
+                BI("Could not copy the link.","无法复制下载链接。");
+            SetDlgItemTextW(h,943,status);
+            control_log(status);
             return 0;
         }
         if (id==947) {
@@ -1626,7 +1693,7 @@ static LRESULT CALLBACK control_proc(HWND h,UINT msg,WPARAM wp,LPARAM lp)
             else control_preview(0);
             return 0;
         }
-        if (id==941) { download_start(); return 0; }
+        if (id==941) { download_start(&original_download); return 0; }
         if (id==942) { reg_set_dword(PACK_REMIND,IsDlgButtonChecked(h,id)==BST_CHECKED); return 0; }
         if (id>=932 && id<=934) {
             set_resources(h,id==932?L"import":id==933?L"folder":L"reset",NULL); control_sync(); return 0;

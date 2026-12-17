@@ -41,7 +41,7 @@ Save your work and exit any running copy before testing. A spare Windows account
 
 ## Updates and taskbar
 
-**Overview → Check & download** saves the newer versioned EXE for your architecture directly in the current program folder after checking its SHA-256, restarts into the new version, and prompts whether to delete the previous version. Automatic checks at launch are off by default. The license is written to `%LOCALAPPDATA%\LonghornShell\License\Apache-2.0.md` on first launch.
+**Overview → Check & download** verifies the update against its SHA-256, replaces the current EXE at the same path, and restarts Longhorn Shell. Choose **Archive previous EXE** to keep a dated copy in `%LOCALAPPDATA%\LonghornShell\Archive Versions`. **Open archives** opens that folder. Automatic updates at startup are off by default. The license is written to `%LOCALAPPDATA%\LonghornShell\License\Apache-2.0.md` on first launch.
 
 **Taskbar** follows Windows grouping by default. Choose always, when full or never, or click **Follow Windows** to resume following changes. Click a combined icon repeatedly to cycle windows. You can keep pinned icons visible after closing an app. Longhorn reads the taskbar order through Windows UI Automation before switching desktops. Unmatched apps use pinned shortcuts, saved order and process start times. Windows may omit packaged apps or expose shortcuts in a different order from the native bar.
 
@@ -55,7 +55,7 @@ Both themes use a four-color XP-style Start flag. The application icon stays tra
 
 [Import guide and limits](docs/resources.en.md) · [Optional Jade template ZIP](https://github.com/NeXTELCAS/LonghornShell-Themes/releases/download/jade-v0.1.1/Theme-Jade-v0.1.1.zip) · [Browse & submit community themes](https://github.com/NeXTELCAS/LonghornShell-Themes)
 
-**Resources → Theme manager** keeps up to 64 imported or linked themes. Select one and choose **Switch**, or choose **Use Jade**. Forgetting an inactive theme keeps its files. Downloads and imported media are stored in `%LOCALAPPDATA%\LonghornShell\Themes`. The app checks saved 4074 media or the cached ZIP before downloading. If you have an older ZIP in Downloads, import it once.
+**Resources → Theme manager** keeps up to 64 imported or linked themes. Select one and choose **Switch**, or choose **Use Jade**. Forgetting an inactive theme keeps its files. Downloads and imported media are stored in `%LOCALAPPDATA%\LonghornShell\Themes`. The app checks saved 4074 media or the cached ZIP before downloading. **Copy 4074 download link** copies the direct ZIP URL. **Download Jade ZIP** gets a verified copy of the template from LonghornShell-Themes. If you have an older ZIP in Downloads, import it once.
 
 **Pack versions change only when their content changes, and packs are hosted separately from the app.** Official and third-party community packs live in [LonghornShell-Themes](https://github.com/NeXTELCAS/LonghornShell-Themes). The Longhorn 4074 pack is now v0.1.3 (adding 13 authentic Aero cursors). The Jade template remains at v0.1.1.
 

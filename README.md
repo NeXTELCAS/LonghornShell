@@ -41,7 +41,7 @@
 
 ## 更新与任务栏
 
-**概览 → 检查并下载更新** 会检查最新版，按当前架构下载带版本号的新版 EXE 并核对 SHA-256，直接保存到当前程序所在目录并自动重启至新版；重启完成后会弹窗询问是否删除旧版本文件。启动时自动检查默认关闭。首次打开控制中心会将许可证写到 `%LOCALAPPDATA%\LonghornShell\License\Apache-2.0.md`。
+**概览 → 检查并下载更新** 会校验新版的 SHA-256，原地替换当前 EXE 并重启。勾选 **归档旧版 EXE** 可在 `%LOCALAPPDATA%\LonghornShell\Archive Versions` 保留带时间戳的副本，点击 **打开历史版本** 即可查看。启动时自动更新默认关闭。首次打开控制中心会将许可证写到 `%LOCALAPPDATA%\LonghornShell\License\Apache-2.0.md`。
 
 **任务栏** 默认跟随 Windows 的合并设置。可以选择始终合并、已满时合并或从不合并，点击 **跟随当前系统设置** 即可恢复同步。连续点击合并图标可切换同一应用的窗口。可选关闭应用后保留固定图标。Longhorn 在切换前通过 Windows 辅助功能接口读取任务栏顺序，无法匹配时参考固定快捷方式、上次顺序和进程启动时间。部分商店应用可能没有快捷方式，固定项顺序也可能与原生任务栏不同。
 
@@ -55,7 +55,7 @@
 
 [导入教程与格式限制](docs/resources.md) · [下载 Jade 模板 ZIP](https://github.com/NeXTELCAS/LonghornShell-Themes/releases/download/jade-v0.1.1/Theme-Jade-v0.1.1.zip) · [浏览与提交第三方主题](https://github.com/NeXTELCAS/LonghornShell-Themes)
 
-**素材包 → 主题管理** 可管理最多 64 个导入或关联的主题。选中后点击 **切换**，也可点 **使用 Jade**。移除非当前主题的记录会保留文件。下载和导入的媒体保存在 `%LOCALAPPDATA%\LonghornShell\Themes`。程序会先校验并复用已有的 4074 素材或缓存 ZIP。旧版下载目录里的 ZIP 手动导入一次即可。
+**素材包 → 主题管理** 可管理最多 64 个导入或关联的主题。选中后点击 **切换**，也可点 **使用 Jade**。移除非当前主题的记录会保留文件。下载和导入的媒体保存在 `%LOCALAPPDATA%\LonghornShell\Themes`。程序会先校验并复用已有的 4074 素材或缓存 ZIP。点击 **复制 4074 下载链接** 可复制 ZIP 的直链，点击 **下载 Jade ZIP** 可从主题仓库下载并校验模板。旧版下载目录里的 ZIP 手动导入一次即可。
 
 **素材包只在内容更新时更改版本号，并与主程序分仓托管。** 所有官方及社区第三方主题包统一发布在 [LonghornShell-Themes](https://github.com/NeXTELCAS/LonghornShell-Themes) 仓库。Longhorn 4074 素材包已更新至 v0.1.3（新增 13 个原版 Aero 光标），Jade 模板仍为 v0.1.1。
 

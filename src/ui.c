@@ -123,20 +123,28 @@ static void tf_insert(TextField *t, const wchar_t *s, int len)
     t->anchor = t->caret;
 }
 
+static BOOL clipboard_copy_text(HWND owner,const wchar_t *text,size_t length)
+{
+    HGLOBAL data=GlobalAlloc(GMEM_MOVEABLE,(length+1)*sizeof(wchar_t));
+    if (!data) return FALSE;
+    wchar_t *dest=GlobalLock(data);
+    if (!dest) { GlobalFree(data); return FALSE; }
+    wmemcpy(dest,text,length);
+    dest[length]=0;
+    GlobalUnlock(data);
+    BOOL ok=FALSE;
+    if (OpenClipboard(owner)) {
+        ok=EmptyClipboard() && SetClipboardData(CF_UNICODETEXT,data)!=NULL;
+        CloseClipboard();
+    }
+    if (!ok) GlobalFree(data);
+    return ok;
+}
+
 static void tf_copy(const TextField *t, HWND h)
 {
     int a = t->anchor < t->caret ? t->anchor : t->caret, b = t->anchor < t->caret ? t->caret : t->anchor;
-    if (a == b || !OpenClipboard(h)) return;
-    EmptyClipboard();
-    HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, (size_t)(b - a + 1) * sizeof(wchar_t));
-    if (g) {
-        wchar_t *p = (wchar_t *)GlobalLock(g);
-        memcpy(p, t->s + a, (size_t)(b - a) * sizeof(wchar_t));
-        p[b - a] = 0;
-        GlobalUnlock(g);
-        SetClipboardData(CF_UNICODETEXT, g);
-    }
-    CloseClipboard();
+    if (a!=b) clipboard_copy_text(h,t->s+a,(size_t)(b-a));
 }
 
 static void tf_paste(TextField *t, HWND h)

@@ -3,7 +3,12 @@
 #include <winhttp.h>
 
 #define ORIGINAL_ZIP L"Theme-Longhorn-4074-v0.1.3.zip"
-#define ORIGINAL_PATH L"/NeXTELCAS/LonghornShell-Themes/releases/download/longhorn-4074-v0.1.3/" ORIGINAL_ZIP
+#define PROJECT_PATH L"/NeXTELCAS/LonghornShell"
+#define THEMES_PATH PROJECT_PATH L"-Themes"
+#define GITHUB_URL L"https://github.com"
+#define ORIGINAL_PATH THEMES_PATH L"/releases/download/longhorn-4074-v0.1.3/" ORIGINAL_ZIP
+#define JADE_ZIP L"Theme-Jade-v0.1.1.zip"
+#define JADE_PATH THEMES_PATH L"/releases/download/jade-v0.1.1/" JADE_ZIP
 #define PACK_REMIND L"RecommendLonghorn"
 #define OFFER_MESSAGE (WM_APP+201)
 #define FETCH_MESSAGE (WM_APP+202)
@@ -58,6 +63,16 @@ static BOOL original_pack(const ResourcePack *p)
     return total==MEDIA_BYTES && digest_matches(&hashes[0][0],sizeof(hashes),media_sha);
 }
 
+typedef struct {
+    const wchar_t *name, *path;
+    DWORD size;
+    const char *sha;
+} ThemeDownload;
+
+static const ThemeDownload original_download={ORIGINAL_ZIP,ORIGINAL_PATH,ORIGINAL_BYTES,original_sha};
+static const ThemeDownload jade_download={JADE_ZIP,JADE_PATH,960978,
+    "6f4042440b15b0de26818e484e260e71f961ff633e3e32c87090ba053e686422"};
+static const ThemeDownload *active_download;
 static BOOL using_original;
 static HANDLE fetch_thread;
 static LONG volatile cancel_fetch;
@@ -65,7 +80,7 @@ static BYTE *fetch_bytes;
 static BOOL cancelled(void) { return InterlockedCompareExchange(&cancel_fetch,0,0)!=0; }
 enum { FETCH_OK, FETCH_NETWORK, FETCH_BAD, FETCH_CANCEL, FETCH_DISK };
 
-static DWORD github_get(const wchar_t *path,BYTE *bytes,DWORD capacity,DWORD *length,HWND owner)
+static DWORD github_get(const wchar_t *path,BYTE *bytes,DWORD capacity,DWORD *length,HWND owner,DWORD total)
 {
     DWORD result=FETCH_NETWORK, status=0, cb=sizeof(status);
     HINTERNET session=WinHttpOpen(L"LonghornShell/0.1.9",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
@@ -97,8 +112,10 @@ static DWORD github_get(const wchar_t *path,BYTE *bytes,DWORD capacity,DWORD *le
             break;
         }
         used+=got;
-        DWORD percent=(DWORD)min(100ULL,(ULONGLONG)used*100ULL/(ULONGLONG)ORIGINAL_BYTES);
-        if (owner && percent!=last) { last=percent; PostMessageW(owner,FETCH_PROGRESS,percent,0); }
+        if (owner && total) {
+            DWORD percent=(DWORD)min(100ULL,(ULONGLONG)used*100ULL/total);
+            if (percent!=last) { last=percent; PostMessageW(owner,FETCH_PROGRESS,percent,0); }
+        }
     }
 done:
     if (request) WinHttpCloseHandle(request);
@@ -107,12 +124,13 @@ done:
     return result;
 }
 
-static DWORD WINAPI fetch_original(void *context)
+static DWORD WINAPI fetch_theme(void *context)
 {
     HWND owner=context;
     if (!fetch_bytes) { PostMessageW(owner,FETCH_MESSAGE,FETCH_DISK,0); return 0; }
-    DWORD n=0,result=github_get(ORIGINAL_PATH,fetch_bytes,ORIGINAL_BYTES+1,&n,owner);
-    if (result==FETCH_OK && (n!=ORIGINAL_BYTES || !digest_matches(fetch_bytes,n,original_sha))) result=FETCH_BAD;
+    const ThemeDownload *theme=active_download;
+    DWORD n=0,result=github_get(theme->path,fetch_bytes,theme->size+1,&n,owner,theme->size);
+    if (result==FETCH_OK && (n!=theme->size || !digest_matches(fetch_bytes,n,theme->sha))) result=FETCH_BAD;
     PostMessageW(owner,FETCH_MESSAGE,cancelled()?FETCH_CANCEL:result,0);
     return 0;
 }
@@ -128,20 +146,19 @@ static BOOL verified_file(const wchar_t *path,BYTE *bytes,DWORD size,const char 
     return ok && digest_matches(bytes,size,hash);
 }
 
-static BOOL theme_cache(wchar_t *path)
+static BOOL theme_cache(wchar_t *path,const ThemeDownload *theme)
 {
-    return pack_base(path) && PathAppendW(path,ORIGINAL_ZIP);
+    return pack_base(path) && PathAppendW(path,theme->name);
 }
 
-static BOOL save_download(wchar_t *path)
+static BOOL save_download(wchar_t *path,const ThemeDownload *theme)
 {
-    if (!theme_cache(path)) return FALSE;
-    if (write_new(path,fetch_bytes,ORIGINAL_BYTES)) return TRUE;
-    if (GetLastError()!=ERROR_FILE_EXISTS) return FALSE;
-    wchar_t tmp[MAX_PATH];
-    if (!pack_base(tmp) || !PathAppendW(tmp,L"4074-repair.tmp") ||
-        !write_new(tmp,fetch_bytes,ORIGINAL_BYTES)) return FALSE;
-    if (MoveFileExW(tmp,path,MOVEFILE_REPLACE_EXISTING)) return TRUE;
-    DeleteFileW(tmp);
+    wchar_t dir[MAX_PATH],temp[MAX_PATH],name[48];
+    GUID id;
+    if (!theme_cache(path,theme) || !pack_base(dir) || FAILED(CoCreateGuid(&id)) ||
+        !StringFromGUID2(&id,name,ARRAYSIZE(name)) || !PathCombineW(temp,dir,name) ||
+        !write_new(temp,fetch_bytes,theme->size)) return FALSE;
+    if (MoveFileExW(temp,path,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)) return TRUE;
+    DeleteFileW(temp);
     return FALSE;
 }
